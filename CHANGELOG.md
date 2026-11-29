@@ -2,6 +2,16 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- The Remote master shows the apps of a connected player (an Apple TV, say) next to the power button. Opening one also switches the TV to its input.
+
+### Fixed
+
+- Picking a connected player in the Remote master no longer loses the keyboard, channel, brightness and other buttons: the TV's remote stays, and the navigation buttons go to the player.
+
 ## [0.36.0] - 2026-11-28
 
 ### Changed

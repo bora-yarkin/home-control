@@ -139,7 +139,7 @@ test("it is a widget, every TV remote lets it take its keys, and the popup's tit
 test("when the speaker takes now playing's row, the default's inputs stay within reach beside power", () => {
   const src = read("remotemaster.js");
   assert.match(src, /inCard = !!onTap;/, "known from whether now playing opens the input list");
-  assert.match(src, /if \(free && inCard\) \{\s*var inputs = tvSources\(rmState\(x, x\.def\)\)/);
+  assert.match(src, /if \(row !== b && inCard\) \{\s*var inputs = tvSources\(rmState\(x, x\.def\)\)/);
   assert.match(src, /inputs\.style\.display = speakerHasRow\(\) \? "" : "none";/, "only while that row is the speaker's");
 });
 
@@ -239,4 +239,34 @@ test("a custom remote's typed text goes to the player its keyboard button names,
   assert.deepEqual(sent, [["media_player.box", "hello"]]);
   const model = readFileSync(new URL("../../custom_components/home_control/frontend/app/model.js", import.meta.url), "utf8");
   assert.match(model, /if \(r && r\.look === "native"\) out\.look = "native";/);
+});
+
+test("a picked supplementary player is the default's remote with its keys going to it, whatever the TV shows", () => {
+  const states = { "media_player.tv": st("on", { source: "TV" }), "media_player.apple": st("idle") };
+  const { ctx, sent } = world(states, { mediaRemoteKind: (id) => (id === "media_player.tv" ? "samsung" : "apple") });
+  const x = { def: "media_player.tv", subs: [{ id: "media_player.apple", src: "HDMI 1" }], spk: ["media_player.pod"] };
+  assert.equal(ctx.rmCombined(x, "media_player.tv"), true);
+  assert.equal(ctx.rmCombined(x, "media_player.apple"), true);
+  assert.equal(ctx.rmCombined(x, "media_player.pod"), false, "a speaker keeps its own controls");
+  assert.equal(ctx.rmHooks(x).ovr("back"), false, "not picked and off its input");
+  assert.equal(ctx.rmHooks(x, "media_player.apple").ovr("back"), true);
+  assert.deepEqual(plain(sent.pop()), ["remote.apple", "menu", 0]);
+  const bare = world(states).ctx;
+  assert.equal(bare.rmCombined(x, "media_player.apple"), false, "a default with no remote of its own gives none");
+});
+
+test("the apps offered are the picked player's, else the one on the screen's, and opening one shows its input", () => {
+  const states = { "media_player.tv": st("on", { source: "TV" }), "media_player.box": st("on"), "media_player.apple": st("idle") };
+  const lists = { "media_player.apple": ["Music", "YouTube"] };
+  const picked = [];
+  const { ctx } = world(states, { tvSourceList: (id) => lists[id] || [], tvPickSource: (id, v) => picked.push([id, v]) });
+  const x = { def: "media_player.tv", subs: [{ id: "media_player.box", src: "HDMI 2" }, { id: "media_player.apple", src: "HDMI 1" }], spk: [] };
+  assert.equal(ctx.rmAppsOf(x, ""), "media_player.apple", "the first that lists any");
+  assert.equal(ctx.rmAppsOf(x, "media_player.box"), "", "the picked one has none");
+  ctx.rmOpenApp(x, "media_player.apple", "Music");
+  assert.deepEqual(picked, [["media_player.apple", "Music"], ["media_player.tv", "HDMI 1"]]);
+  picked.length = 0;
+  states["media_player.tv"].attributes.source = "HDMI 1";
+  ctx.rmOpenApp(x, "media_player.apple", "YouTube");
+  assert.deepEqual(picked, [["media_player.apple", "YouTube"]], "already on the input");
 });
