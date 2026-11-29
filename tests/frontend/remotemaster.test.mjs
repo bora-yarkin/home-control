@@ -301,3 +301,21 @@ test("the apps tile says off, the app that is reported, or the home screen", () 
   states["media_player.apple"] = st("unavailable");
   assert.equal(ctx.rmAppNow("media_player.apple"), "unavailable");
 });
+
+test("picking another input or an app on the default turns off the players on other inputs", () => {
+  const states = { "media_player.tv": st("on"), "media_player.apple": st("idle"), "media_player.box": st("off"), "media_player.deck": st("on") };
+  const done = [];
+  const { ctx } = world(states, { setTimeout: (f) => f(), call: (d, s, data) => done.push([s, data.entity_id]) });
+  const x = { def: "media_player.tv", subs: [{ id: "media_player.apple", src: "HDMI 1" }, { id: "media_player.box", src: "HDMI 2" }, { id: "media_player.deck", src: "" }], spk: [] };
+  ctx.rmSourcePicked("media_player.tv", "Netflix");
+  assert.deepEqual(done, [], "no master is open");
+  vm.runInContext("RMS = { view: { area: { isConnected: true }, d: null } }", ctx);
+  ctx.RMS.view.d = { wx: x };
+  ctx.rmSourcePicked("media_player.tv", "HDMI 1");
+  assert.deepEqual(done, [], "its own input; the box is off already, the deck has no input chosen");
+  ctx.rmSourcePicked("media_player.other", "Netflix");
+  assert.deepEqual(done, [], "another TV's list");
+  ctx.rmSourcePicked("media_player.tv", "Netflix");
+  assert.deepEqual(done, [["turn_off", "media_player.apple"]]);
+  assert.match(read("media.js"), /function tvPickSource\(id, v\) \{[^}]*\}\);\s*rmSourcePicked\(id, v\);/);
+});

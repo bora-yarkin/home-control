@@ -96,6 +96,7 @@ function rapps(media, own) {
       },
       function (v) {
         call(dom(cfg.e), "select_option", { entity_id: cfg.e, option: v });
+        rmSourcePicked(media, v);
       },
       "apps",
       String

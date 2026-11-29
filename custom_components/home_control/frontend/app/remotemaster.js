@@ -491,6 +491,21 @@ function rmOpenApp(x, id, app) {
   });
 }
 
+/* An input or app was picked on a media player. In an open master whose default it is, the supplementary players plugged into other inputs are turned off, once the default has had time to switch away from them. */
+function rmSourcePicked(id, source) {
+  var view = RMS && RMS.view;
+  if (!view || !view.area.isConnected) return;
+  var x = view.d.wx;
+  if (rmState(x, x.def) !== id) return;
+  x.subs.forEach(function (s) {
+    var st = rmState(x, s.id);
+    if (!st || !s.src || s.src === source || !rmAwake(st)) return;
+    setTimeout(function () {
+      call("media_player", "turn_off", { entity_id: st });
+    }, 2000);
+  });
+}
+
 /* What the apps tile says a player is doing: unavailable, off, the app or input it reports, else its home screen. */
 function rmAppNow(id) {
   if (V_(id) === "unavailable") return _T("unavailable");

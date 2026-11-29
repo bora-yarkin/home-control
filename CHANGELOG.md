@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+### Changed
+
+- Picking another input or an app from the TV's list in the Remote master turns off the connected players on other inputs.
+
 ### Fixed
 
 - The connected player's apps tile in the Remote master reads *Off* or *Home screen* instead of "-".

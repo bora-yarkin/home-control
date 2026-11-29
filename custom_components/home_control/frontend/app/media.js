@@ -291,6 +291,7 @@ function tvSourceList(id) {
 
 function tvPickSource(id, v) {
   call("media_player", "select_source", { entity_id: id, source: v });
+  rmSourcePicked(id, v);
 }
 
 /* Where the apps go depends on the Now playing setting of the TV: as the artwork or off, a dropdown beside Power; as the normal row, the row itself opens the dropdown and the cell beside Power stays empty. */
