@@ -32,6 +32,6 @@ Or use a picture: upload a photo of your real remote (PNG, JPEG or WebP, up to 5
 
 ## Remote master
 
-One remote for a TV and everything plugged into it. Pick the default device, usually the TV, which also owns the power button. Add the other devices with the input each one uses, and choosing one switches the TV to that input. Buttons a device doesn't have stay with the TV. Speakers appear as volume sliders.
+One remote for a TV and everything plugged into it. Pick the default device, usually the TV, which also owns the power button. Add the other devices with the input of the TV each one is plugged into. While the TV shows that input, the touchpad, settings, keyboard, back, home and play/pause go to that device; everything else stays with the TV. Speakers appear as volume sliders.
 
-A menu next to the power button switches between devices, and it can remember your last choice. Each device can have its own name, icon and button roles, and you can build custom remotes inside the master.
+The menu in the popup's title picks a device, and it can remember your last choice. Picking an added player keeps the TV's remote and sends those buttons to the player, whatever the TV is showing. Next to the power button are the apps of the player you picked or the one on screen; opening one also switches the TV to its input. Each device can have its own name, icon and button roles, and you can build custom remotes inside the master.

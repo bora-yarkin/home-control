@@ -1121,7 +1121,11 @@ body.rwall .hsky{display:none}
 .rm-spk .ic{overflow:hidden}
 .pill.rm-spk .tx .nm,.pill.rm-spk .tx .sb{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rm-spk .tx{min-width:0}
-.rrow>.rm-beside{grid-column:2/-1;min-width:0}
+.rrow>.rm-beside,.rrow>.rm-apps{grid-column:2/-1;min-width:0}
+.rm-apps{margin-bottom:var(--sp)}
+.rrow>.rm-apps{margin:0}
+.rm-apps>.sel.tvsrc{margin:0;height:100%;min-height:54px;padding-top:0;padding-bottom:0}
+.rm-apps .nm,.rm-apps .sb{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rrow>.rm-beside>.rm-spk{min-height:54px;padding-top:0;padding-bottom:0}
 .rm-under,.rm-only{margin-bottom:var(--sp)}
 

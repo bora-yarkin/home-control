@@ -3,7 +3,8 @@
    remote) or a custom remote of the remote builder, one made inside the master or one of a page. Each keeps its own options (name, icon, now playing, linked entities, and for a custom
    remote the player that gives its state and which of its buttons are the touchpad, back, home ...).
    The popup is the default's own remote. While the default is on a supplementary device's input and that device is awake, the keys it has (touchpad, settings, keyboard, back, home,
-   play/pause) go to it; power, volume, mute, channel, backlight, the inputs and every key it lacks stay with the default. */
+   play/pause) go to it; power, volume, mute, channel, backlight, the inputs and every key it lacks stay with the default. A supplementary player picked from the title is the same
+   remote with its keys going to that player, on its input or not. A supplementary player's own apps are beside power. */
 
 var RM_MAX = 6;
 /* What the open popup is showing: { key, sel, view }. Cleared when the row opens it, so each opening starts anew. */
@@ -399,8 +400,8 @@ function rmSpeakerRow(id) {
   return row;
 }
 
-/* A place that holds the speaker's slider when `want()` names one, made anew only when the speaker changes. The slider can be made while the popup is open, so its live updates are kept here and run with the slot's own. */
-function rmSpeakerSlot(cls, want) {
+/* A place that holds what `make(id)` builds when `want()` names an id, made anew only when the id changes. It can be made while the popup is open, so its live updates are kept here and run with the slot's own. */
+function rmSlot(cls, want, make) {
   var box = mk("div", "rm-slot " + cls),
     now = null,
     mine = [];
@@ -415,7 +416,7 @@ function rmSpeakerSlot(cls, want) {
         var prev = CUR;
         CUR = mine;
         try {
-          box.appendChild(rmSpeakerRow(id));
+          box.appendChild(make(id));
         } finally {
           CUR = prev;
         }
@@ -430,11 +431,60 @@ function rmSpeakerSlot(cls, want) {
   return box;
 }
 
+/* The supplementary player whose apps are offered: the picked one, else the one on the screen, else the first that lists any. */
+function rmAppsOf(x, picked) {
+  var ids = picked
+    ? [picked]
+    : [rmOnScreen(x)].concat(
+        x.subs.map(function (s) {
+          return s.id;
+        })
+      );
+  return (
+    ids.filter(function (id) {
+      return id && !rmIsCustom(id) && wxVisible(id) && tvSourceList(id).length;
+    })[0] || ""
+  );
+}
+
+/* Opens an app on a supplementary player, and puts the default on that player's input so that it is seen. */
+function rmOpenApp(x, id, app) {
+  tvPickSource(id, app);
+  var s = x.subs.filter(function (m) {
+      return m.id === id;
+    })[0],
+    tv = x.def ? rmState(x, x.def) : "";
+  if (s && s.src && tv && rmAwake(tv) && A(tv).source !== s.src) tvPickSource(tv, s.src);
+}
+
+function rmAppsTile(x, id) {
+  var r = selectTile(
+    rmName(x, id),
+    function () {
+      return tvSourceList(id);
+    },
+    function () {
+      return A(id).source || A(id).app_name;
+    },
+    function (app) {
+      rmOpenApp(x, id, app);
+    },
+    "apps",
+    String
+  );
+  r.classList.add("tvsrc");
+  return r;
+}
+
 /* What the combined view adds to the default's remote: the keys that go to the player on the screen, what now playing shows, and the speaker. */
-function rmHooks(x) {
-  /* the player of what is on the screen */
+function rmHooks(x, picked) {
+  /* the supplementary player the keys are for */
+  function target() {
+    return picked || rmOnScreen(x);
+  }
+  /* the player of what is on the screen, or of the picked device */
   function screen() {
-    return rmState(x, rmOnScreen(x) || x.def);
+    return rmState(x, target() || x.def);
   }
   function nothingShown() {
     return !rmShows(screen());
@@ -447,7 +497,7 @@ function rmHooks(x) {
   var inCard = false;
   return {
     ovr: function (role, arg) {
-      var sub = rmOnScreen(x);
+      var sub = target();
       if (!sub) return false;
       var f = rmMemberKeys(x, sub)[role];
       if (!f) return false;
@@ -473,9 +523,13 @@ function rmHooks(x) {
           }
         });
       wrap.appendChild(
-        rmSpeakerSlot("rm-only", function () {
-          return nothingShown() ? rmSpeaker(x, screen()) : "";
-        })
+        rmSlot(
+          "rm-only",
+          function () {
+            return nothingShown() ? rmSpeaker(x, screen()) : "";
+          },
+          rmSpeakerRow
+        )
       );
       function up() {
         var on = screen(),
@@ -488,23 +542,40 @@ function rmHooks(x) {
       reg(up);
       b.appendChild(wrap);
     },
-    /* beside power when that room is free, under the row when the input list has it */
+    /* The supplementary player's apps are beside power in a ready-made remote, under the row when the TV's own list is there. The speaker takes that room when it is still free, else goes under. */
     beside: function (b, row) {
+      var built = row !== b && row.classList.contains("rrow");
+      if (built && rmAppsOf(x, picked)) {
+        var apps = rmSlot(
+          "rm-apps",
+          function () {
+            return rmAppsOf(x, picked);
+          },
+          function (id) {
+            return rmAppsTile(x, id);
+          }
+        );
+        (row.querySelector(".tvsrc") ? b : row).appendChild(apps);
+      }
       var free = row !== b && !row.querySelector(".tvsrc"),
-        slot = rmSpeakerSlot(free ? "rm-beside" : "rm-under", function () {
-          return nothingShown() ? "" : rmSpeaker(x, screen());
-        });
+        slot = rmSlot(
+          free ? "rm-beside" : "rm-under",
+          function () {
+            return nothingShown() ? "" : rmSpeaker(x, screen());
+          },
+          rmSpeakerRow
+        );
       if (free) row.appendChild(slot);
       else b.appendChild(slot);
-      /* now playing gave its row to the speaker, and the inputs with it: they are offered beside power meanwhile */
-      if (free && inCard) {
+      /* now playing gave its row to the speaker, and the inputs with it: they are offered here meanwhile */
+      if (row !== b && inCard) {
         var inputs = tvSources(rmState(x, x.def)),
           up = function () {
             inputs.style.display = speakerHasRow() ? "" : "none";
           };
         up();
         reg(up);
-        row.appendChild(inputs);
+        (free ? row : b).appendChild(inputs);
       }
     },
   };
@@ -542,14 +613,14 @@ function rmSelected(key, d) {
 }
 
 /* A custom remote as the master's popup shows it. As the default it is the combined view: now playing and the speaker above it, and the buttons that are its roles go to the device on the screen. */
-function rmCustomBuild(area, x, sel) {
+function rmCustomBuild(area, x, sel, picked) {
   var c = rmCustom(x, sel);
   if (!c || !c.rm) return;
   if (sel !== x.def) {
     remotePage(area, c.rid, c);
     return;
   }
-  var hooks = rmHooks(x),
+  var hooks = rmHooks(x, picked),
     own = rmRoleActs(x, sel),
     copy = JSON.parse(JSON.stringify(c.rm)),
     st = rmState(x, sel),
@@ -592,16 +663,29 @@ function rmCustomBuild(area, x, sel) {
   }
 }
 
-/* One device's remote, put into `area`: the default as the combined view, any other as its own remote, and its Advanced settings as the device's own popup has them. */
+/* Whether a device is shown as the default's remote: the default, and a supplementary player when the default has a remote of its own to give it. */
+function rmCombined(x, sel) {
+  if (sel === x.def) return true;
+  var sub = x.subs.some(function (s) {
+    return s.id === sel;
+  });
+  return sub && !rmIsCustom(sel) && !!x.def && rmExists(x, x.def) && (rmIsCustom(x.def) || !!mediaRemoteKind(x.def));
+}
+
+/* One device's remote, put into `area`: the default and the supplementary players as the combined view, any other as its own remote, and the picked device's Advanced settings as its own popup has them. */
 function rmBuild(area, d, sel) {
   var x = d.wx,
-    np = rmOpt(x, sel).np;
+    exists = rmExists(x, sel),
+    combined = exists && rmCombined(x, sel),
+    shown = combined ? x.def : sel,
+    picked = combined && sel !== x.def ? sel : "",
+    np = rmOpt(x, shown).np;
   RMNP = {};
-  if (np) RMNP[sel] = np;
+  if (np) RMNP[shown] = np;
   try {
-    if (!rmExists(x, sel)) area.appendChild(pill("info", _T("unavailable"), {}));
-    else if (rmIsCustom(sel)) rmCustomBuild(area, x, sel);
-    else if (sel === x.def) mediaPopup(area, sel, rmHooks(x));
+    if (!exists) area.appendChild(pill("info", _T("unavailable"), {}));
+    else if (rmIsCustom(shown)) rmCustomBuild(area, x, shown, picked);
+    else if (combined) mediaPopup(area, shown, rmHooks(x, picked));
     else if (x.spk.indexOf(sel) >= 0) mediaGeneric(area, sel, "media");
     else mediaPopup(area, sel);
   } finally {
