@@ -319,3 +319,31 @@ test("picking another input or an app on the default turns off the players on ot
   assert.deepEqual(done, [["turn_off", "media_player.apple"]]);
   assert.match(read("media.js"), /function tvPickSource\(id, v\) \{[^}]*\}\);\s*rmSourcePicked\(id, v\);/);
 });
+
+test("a player is turned off only after the default has left its input", () => {
+  const states = { "media_player.tv": st("on", { source: "HDMI 1" }), "media_player.apple": st("playing") };
+  const done = [];
+  let tick = null,
+    now = 0;
+  const { ctx } = world(states, {
+    Date: { now: () => now },
+    setTimeout: (f) => f(),
+    setInterval: (f) => ((tick = f), 1),
+    clearInterval: () => (tick = null),
+    call: (d, s, data) => done.push([s, data.entity_id]),
+  });
+  vm.runInContext("RMS = { view: { area: { isConnected: true }, d: null } }", ctx);
+  ctx.RMS.view.d = { wx: { def: "media_player.tv", subs: [{ id: "media_player.apple", src: "HDMI 1" }], spk: [] } };
+  ctx.rmSourcePicked("media_player.tv", "Netflix");
+  tick();
+  assert.deepEqual(done, [], "still showing the player");
+  states["media_player.tv"].attributes.source = "Netflix";
+  tick();
+  assert.deepEqual(done, [["turn_off", "media_player.apple"]]);
+  done.length = 0;
+  states["media_player.tv"].attributes.source = "HDMI 1";
+  ctx.rmSourcePicked("media_player.tv", "TV");
+  now = 30000;
+  tick();
+  assert.deepEqual(done, [], "the TV never switched");
+});

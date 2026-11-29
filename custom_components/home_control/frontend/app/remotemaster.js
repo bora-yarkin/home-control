@@ -491,7 +491,7 @@ function rmOpenApp(x, id, app) {
   });
 }
 
-/* An input or app was picked on a media player. In an open master whose default it is, the supplementary players plugged into other inputs are turned off, once the default has had time to switch away from them. */
+/* An input or app was picked on a media player. In an open master whose default it is, the supplementary players plugged into other inputs are turned off, but only after the default has switched: turning one off while its input is still shown can take the default down with it (HDMI-CEC). A default that does not leave the input keeps the player on. */
 function rmSourcePicked(id, source) {
   var view = RMS && RMS.view;
   if (!view || !view.area.isConnected) return;
@@ -500,9 +500,19 @@ function rmSourcePicked(id, source) {
   x.subs.forEach(function (s) {
     var st = rmState(x, s.id);
     if (!st || !s.src || s.src === source || !rmAwake(st)) return;
-    setTimeout(function () {
-      call("media_player", "turn_off", { entity_id: st });
-    }, 2000);
+    function left() {
+      return rmAwake(id) && A(id).source !== s.src;
+    }
+    rmWhen(
+      left,
+      function () {
+        /* a TV may report the new input before the picture has changed */
+        setTimeout(function () {
+          if (left()) call("media_player", "turn_off", { entity_id: st });
+        }, 3000);
+      },
+      20000
+    );
   });
 }
 

@@ -6,7 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ### Changed
 
-- Picking another input or an app from the TV's list in the Remote master turns off the connected players on other inputs.
+- Picking another input or an app from the TV's list in the Remote master turns off the connected players on other inputs, after the TV has switched.
 
 ### Fixed
 
