@@ -2,6 +2,17 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semantic versioning](https://semver.org/).
 
+## [0.38.0] - 2026-11-29
+
+### Changed
+
+- Picking another input or an app from the TV's list in the Remote master turns off the connected players on other inputs, after the TV has switched.
+
+### Fixed
+
+- The connected player's apps tile in the Remote master reads *Off* or *Home screen* instead of "-".
+- Choosing an app there turns on the TV and the player if they are off, switches the input and then opens the app.
+
 ## [0.37.0] - 2026-11-29
 
 ### Added

@@ -263,10 +263,87 @@ test("the apps offered are the picked player's, else the one on the screen's, an
   const x = { def: "media_player.tv", subs: [{ id: "media_player.box", src: "HDMI 2" }, { id: "media_player.apple", src: "HDMI 1" }], spk: [] };
   assert.equal(ctx.rmAppsOf(x, ""), "media_player.apple", "the first that lists any");
   assert.equal(ctx.rmAppsOf(x, "media_player.box"), "", "the picked one has none");
+  states["media_player.apple"].state = "idle";
   ctx.rmOpenApp(x, "media_player.apple", "Music");
-  assert.deepEqual(picked, [["media_player.apple", "Music"], ["media_player.tv", "HDMI 1"]]);
+  assert.deepEqual(picked, [["media_player.tv", "HDMI 1"], ["media_player.apple", "Music"]]);
   picked.length = 0;
   states["media_player.tv"].attributes.source = "HDMI 1";
   ctx.rmOpenApp(x, "media_player.apple", "YouTube");
   assert.deepEqual(picked, [["media_player.apple", "YouTube"]], "already on the input");
+});
+
+test("opening an app turns on what is off, switches the input, then opens it", () => {
+  const states = { "media_player.tv": st("off", { source: "HDMI 1" }), "media_player.apple": st("off") };
+  const done = [];
+  const { ctx } = world(states, {
+    setTimeout: (f) => f(),
+    call: (d, s, data) => {
+      done.push([s, data.entity_id]);
+      if (s === "turn_on") states[data.entity_id].state = "on";
+    },
+    tvPickSource: (id, v) => done.push(["source", id, v]),
+  });
+  const x = { def: "media_player.tv", subs: [{ id: "media_player.apple", src: "HDMI 1" }], spk: [] };
+  ctx.rmOpenApp(x, "media_player.apple", "Music");
+  assert.deepEqual(done, [["turn_on", "media_player.tv"], ["source", "media_player.tv", "HDMI 1"], ["turn_on", "media_player.apple"], ["source", "media_player.apple", "Music"]]);
+});
+
+test("the apps tile says off, the app that is reported, or the home screen", () => {
+  const states = { "media_player.apple": st("off") };
+  const { ctx } = world(states);
+  assert.equal(ctx.rmAppNow("media_player.apple"), "off");
+  states["media_player.apple"] = st("standby");
+  assert.equal(ctx.rmAppNow("media_player.apple"), "off");
+  states["media_player.apple"] = st("idle");
+  assert.equal(ctx.rmAppNow("media_player.apple"), "home_screen");
+  states["media_player.apple"] = st("playing", { app_name: "Music" });
+  assert.equal(ctx.rmAppNow("media_player.apple"), "Music");
+  states["media_player.apple"] = st("unavailable");
+  assert.equal(ctx.rmAppNow("media_player.apple"), "unavailable");
+});
+
+test("picking another input or an app on the default turns off the players on other inputs", () => {
+  const states = { "media_player.tv": st("on"), "media_player.apple": st("idle"), "media_player.box": st("off"), "media_player.deck": st("on") };
+  const done = [];
+  const { ctx } = world(states, { setTimeout: (f) => f(), call: (d, s, data) => done.push([s, data.entity_id]) });
+  const x = { def: "media_player.tv", subs: [{ id: "media_player.apple", src: "HDMI 1" }, { id: "media_player.box", src: "HDMI 2" }, { id: "media_player.deck", src: "" }], spk: [] };
+  ctx.rmSourcePicked("media_player.tv", "Netflix");
+  assert.deepEqual(done, [], "no master is open");
+  vm.runInContext("RMS = { view: { area: { isConnected: true }, d: null } }", ctx);
+  ctx.RMS.view.d = { wx: x };
+  ctx.rmSourcePicked("media_player.tv", "HDMI 1");
+  assert.deepEqual(done, [], "its own input; the box is off already, the deck has no input chosen");
+  ctx.rmSourcePicked("media_player.other", "Netflix");
+  assert.deepEqual(done, [], "another TV's list");
+  ctx.rmSourcePicked("media_player.tv", "Netflix");
+  assert.deepEqual(done, [["turn_off", "media_player.apple"]]);
+  assert.match(read("media.js"), /function tvPickSource\(id, v\) \{[^}]*\}\);\s*rmSourcePicked\(id, v\);/);
+});
+
+test("a player is turned off only after the default has left its input", () => {
+  const states = { "media_player.tv": st("on", { source: "HDMI 1" }), "media_player.apple": st("playing") };
+  const done = [];
+  let tick = null,
+    now = 0;
+  const { ctx } = world(states, {
+    Date: { now: () => now },
+    setTimeout: (f) => f(),
+    setInterval: (f) => ((tick = f), 1),
+    clearInterval: () => (tick = null),
+    call: (d, s, data) => done.push([s, data.entity_id]),
+  });
+  vm.runInContext("RMS = { view: { area: { isConnected: true }, d: null } }", ctx);
+  ctx.RMS.view.d = { wx: { def: "media_player.tv", subs: [{ id: "media_player.apple", src: "HDMI 1" }], spk: [] } };
+  ctx.rmSourcePicked("media_player.tv", "Netflix");
+  tick();
+  assert.deepEqual(done, [], "still showing the player");
+  states["media_player.tv"].attributes.source = "Netflix";
+  tick();
+  assert.deepEqual(done, [["turn_off", "media_player.apple"]]);
+  done.length = 0;
+  states["media_player.tv"].attributes.source = "HDMI 1";
+  ctx.rmSourcePicked("media_player.tv", "TV");
+  now = 30000;
+  tick();
+  assert.deepEqual(done, [], "the TV never switched");
 });

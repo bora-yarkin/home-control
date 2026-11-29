@@ -1418,6 +1418,7 @@ LANGS["tr"] = {
   "can_t_reach_home_assistant": "Home Assistant'a ulaşılamıyor",
   "k": " K · ",
   "unavailable": "Kullanılamıyor",
+  "home_screen": "Ana ekran",
   "off": "Kapalı",
   "cancel": "Vazgeç",
   "confirm": "Onayla",

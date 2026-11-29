@@ -1425,6 +1425,7 @@ var EN = {
   "can_t_reach_home_assistant": "Can’t reach Home Assistant",
   "k": " K · ",
   "unavailable": "Unavailable",
+  "home_screen": "Home screen",
   "off": "Off",
   "cancel": "Cancel",
   "confirm": "Confirm",
