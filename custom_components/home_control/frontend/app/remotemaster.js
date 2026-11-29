@@ -447,14 +447,56 @@ function rmAppsOf(x, picked) {
   );
 }
 
-/* Opens an app on a supplementary player, and puts the default on that player's input so that it is seen. */
+/* Runs `then` once `ready()` says so, looking twice a second, or after `ms` at the latest. */
+function rmWhen(ready, then, ms) {
+  if (ready()) return then();
+  var until = Date.now() + ms,
+    t = setInterval(function () {
+      if (!ready() && Date.now() < until) return;
+      clearInterval(t);
+      then();
+    }, 500);
+}
+
+/* Wakes a player that is off and runs `then` once it is awake and had `settle` ms to take commands; at once for one that is awake. */
+function rmWake(id, settle, then) {
+  if (rmAwake(id)) return then(false);
+  call("media_player", "turn_on", { entity_id: id });
+  rmWhen(
+    function () {
+      return rmAwake(id);
+    },
+    function () {
+      setTimeout(function () {
+        then(true);
+      }, settle);
+    },
+    20000
+  );
+}
+
+/* Opens an app on a supplementary player so that it is seen: the default is turned on and put on that player's input, and the player is turned on and opens the app. */
 function rmOpenApp(x, id, app) {
-  tvPickSource(id, app);
   var s = x.subs.filter(function (m) {
       return m.id === id;
     })[0],
     tv = x.def ? rmState(x, x.def) : "";
-  if (s && s.src && tv && rmAwake(tv) && A(tv).source !== s.src) tvPickSource(tv, s.src);
+  if (s && s.src && tv)
+    rmWake(tv, 3000, function (woke) {
+      /* a TV just turned on may still report the input it had */
+      if (woke || A(tv).source !== s.src) tvPickSource(tv, s.src);
+    });
+  rmWake(id, 1500, function () {
+    tvPickSource(id, app);
+  });
+}
+
+/* What the apps tile says a player is doing: unavailable, off, the app or input it reports, else its home screen. */
+function rmAppNow(id) {
+  if (V_(id) === "unavailable") return _T("unavailable");
+  if (!rmAwake(id)) return _T("off");
+  var a = A(id);
+  return a.source || a.app_name || _T("home_screen");
 }
 
 function rmAppsTile(x, id) {
@@ -464,7 +506,7 @@ function rmAppsTile(x, id) {
       return tvSourceList(id);
     },
     function () {
-      return A(id).source || A(id).app_name;
+      return rmAppNow(id);
     },
     function (app) {
       rmOpenApp(x, id, app);
