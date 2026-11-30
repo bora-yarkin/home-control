@@ -175,3 +175,21 @@ test("a brightness slider dims an active scene as a whole when the scene's lit l
   kind.active = () => false;
   assert.equal(dim(["light.a", "light.b"], 20, true), false, "no active scene: plain brightness");
 });
+
+// The names of plugin API version 1 as published. A plus integration is built against them and released on its own, so within version 1 none is ever removed or renamed: add names freely,
+// but never delete a line here. A change that cannot keep them is version 2.
+const VERSION_1 = [
+  "version hass t attrs state isOn registry isAdmin call callRaw toggle toast refresh el icon row count confirm open back closeLayer guard sheet popGuard editing room serviceResponse",
+  "addStrings registerPage addStyles registerSettings registerSceneKind registerSceneMaker registerSceneImport registerWidget registerDeviceKind registerGroupCheck registerPlayback registerLightStyle registerAreaHooks",
+  "ui.attachSlide ui.briControl ui.callLive ui.cap ui.closeSheet ui.cssRgb ui.cssToRgb ui.deviceGet ui.deviceSet ui.dom ui.dropRow ui.ic ui.inkRow ui.kelvinRgb ui.lightMembers ui.liveStopOn ui.liveXyRgb ui.pinPop ui.pop ui.sep ui.sliderRow ui.switchPill ui.pageFill",
+  "scenes.hidden scenes.setHidden scenes.importFrom scenes.editLights areas.roomLights areas.open areas.clamp areas.identifyOff areas.rebuild areas.editor areas.openExternal",
+].join(" ").split(" ");
+
+test("every name of plugin API version 1 is still there", () => {
+  const { HC } = page();
+  const gone = VERSION_1.filter((name) => {
+    const [first, second] = name.split(".");
+    return !(second ? second in HC[first] : first in HC);
+  });
+  assert.deepEqual(gone, []);
+});
