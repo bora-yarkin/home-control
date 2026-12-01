@@ -31,7 +31,7 @@ function page(extra = {}) {
 }
 
 const documented = ["version", "hass", "attrs", "state", "isOn", "registry", "isAdmin", "call", "callRaw", "toggle", "toast", "refresh", "el", "icon", "row", "count", "confirm", "open", "back", "closeLayer", "guard", "popGuard", "sheet", "t", "addStrings", "registerPage", "registerSettings", "registerAreaHooks", "editing", "room", "serviceResponse", "addStyles", "registerSceneKind", "registerSceneMaker", "registerSceneImport", "registerDeviceKind", "registerGroupCheck", "registerPlayback", "registerLightStyle", "registerWidget"];
-const documentedUi = ["attachSlide", "briControl", "callLive", "cap", "closeSheet", "cssRgb", "cssToRgb", "deviceGet", "deviceSet", "dom", "dropRow", "ic", "inkRow", "kelvinRgb", "lightMembers", "liveStopOn", "liveXyRgb", "pinPop", "pop", "seg", "sep", "sliderRow", "switchPill", "pageFill"];
+const documentedUi = ["attachSlide", "briControl", "callLive", "cap", "closeSheet", "cssRgb", "cssToRgb", "deviceGet", "deviceSet", "dom", "dropRow", "ic", "inkRow", "kelvinRgb", "lightMembers", "liveStopOn", "liveXyRgb", "pinPop", "pop", "sep", "sliderRow", "switchPill", "pageFill"];
 const documentedScenes = ["hidden", "setHidden", "importFrom", "editLights"];
 const documentedAreas = ["open", "openExternal", "editor", "rebuild", "roomLights", "clamp", "identifyOff"];
 
@@ -181,7 +181,7 @@ test("a brightness slider dims an active scene as a whole when the scene's lit l
 const VERSION_1 = [
   "version hass t attrs state isOn registry isAdmin call callRaw toggle toast refresh el icon row count confirm open back closeLayer guard sheet popGuard editing room serviceResponse",
   "addStrings registerPage addStyles registerSettings registerSceneKind registerSceneMaker registerSceneImport registerWidget registerDeviceKind registerGroupCheck registerPlayback registerLightStyle registerAreaHooks",
-  "ui.attachSlide ui.briControl ui.callLive ui.cap ui.closeSheet ui.cssRgb ui.cssToRgb ui.deviceGet ui.deviceSet ui.dom ui.dropRow ui.ic ui.inkRow ui.kelvinRgb ui.lightMembers ui.liveStopOn ui.liveXyRgb ui.pinPop ui.pop ui.seg ui.sep ui.sliderRow ui.switchPill ui.pageFill",
+  "ui.attachSlide ui.briControl ui.callLive ui.cap ui.closeSheet ui.cssRgb ui.cssToRgb ui.deviceGet ui.deviceSet ui.dom ui.dropRow ui.ic ui.inkRow ui.kelvinRgb ui.lightMembers ui.liveStopOn ui.liveXyRgb ui.pinPop ui.pop ui.sep ui.sliderRow ui.switchPill ui.pageFill",
   "scenes.hidden scenes.setHidden scenes.importFrom scenes.editLights areas.roomLights areas.open areas.clamp areas.identifyOff areas.rebuild areas.editor areas.openExternal",
 ].join(" ").split(" ");
 
