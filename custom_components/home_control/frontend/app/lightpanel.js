@@ -1501,8 +1501,14 @@ function lpFxRun(S, id, draft) {
   }
   var st = name === "off" ? {} : draft || lpFxLook(id),
     step = name === "off" ? 0 : st.speed,
-    /* in a scene editor a light keeps its brightness, unless the look has one of its own */
-    bri = name === "off" ? 0 : S.keepBri ? st.bri : lpFxBri(name, st),
+    /* In a scene editor a light keeps its brightness, unless the look has one of its own. It is sent with the effect: some effects change a light's brightness themselves. */
+    keep = name !== "off" && S.keepBri && !st.bri,
+    kept = keep
+      ? lights.map(function (e) {
+          return { entity_id: e, brightness: V_(e) === "on" ? A(e).brightness : undefined };
+        })
+      : [],
+    bri = name === "off" || keep ? 0 : lpFxBri(name, st),
     /* A colour or a speed with an effect is the plus integration's to play (Home Assistant's light entity takes neither): the lights it owns, one by one. */
     src = (lpFxCat(name) || {}).src,
     ours =
@@ -1518,6 +1524,13 @@ function lpFxRun(S, id, draft) {
     if (step) d.speed = lpFxBridgeSpeed(name, step);
     call(src.id, src.set_effect, d);
     if (bri) call("light", "turn_on", { entity_id: lights, brightness_pct: bri });
+    kept.forEach(function (k) {
+      if (k.brightness) call("light", "turn_on", k);
+    });
+  } else if (keep) {
+    kept.forEach(function (k) {
+      call("light", "turn_on", k.brightness ? { entity_id: k.entity_id, effect: name, brightness: k.brightness } : { entity_id: k.entity_id, effect: name });
+    });
   } else {
     var t = { entity_id: lights, effect: name };
     if (bri) t.brightness_pct = bri;

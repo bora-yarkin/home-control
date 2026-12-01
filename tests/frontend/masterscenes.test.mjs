@@ -98,3 +98,32 @@ test("an effect offers its Create tile only where colour and speed are actually 
   assert.deepEqual([...ctx.lpFxOwners(["light.pair", "light.zoned"])], ["light.hue", "light.zoned"]);
   assert.match(read("lightpanel.js"), /a\.el\.style\.display = lpFxCanVary\(S, a\.effect\) \? "" : "none";/);
 });
+
+test("an effect chosen in a scene editor is sent with the light's own brightness", () => {
+  const calls = [];
+  const states = { "light.a": { effect_list: ["candle"], brightness: 128 } };
+  const ctx = vm.createContext({
+    lpFxEffectOf: (id) => id,
+    lpFxLight: (x) => x,
+    lpFxLook: () => ({}),
+    lpFxCat: () => ({ bri: 26 }),
+    lpFxBri: () => 26,
+    lpFxSaveMore() {},
+    liveStopOn() {},
+    LPFXRUN: {},
+    LPFXTMP: {},
+    FX: {},
+    A: (id) => states[id] || {},
+    V_: () => "on",
+    call: (domain, service, data) => calls.push(JSON.parse(JSON.stringify(data))),
+    Array,
+  });
+  vm.runInContext(piece("lightpanel.js", "function lpFxRun(S, id, draft)", "/* The effects page of the live scene maker"), ctx);
+  const S = (keepBri) => ({ keepBri, target: () => ({ cmd: ["light.a"] }) });
+  ctx.lpFxRun(S(true), "candle");
+  ctx.lpFxRun(S(false), "candle");
+  assert.deepEqual(calls, [
+    { entity_id: "light.a", effect: "candle", brightness: 128 },
+    { entity_id: ["light.a"], effect: "candle", brightness_pct: 26 },
+  ]);
+});

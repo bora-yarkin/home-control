@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+### Fixed
+
+- An effect chosen in the scene lights editor is sent with the light's brightness, so an effect that dims a light by itself (candle) no longer does.
+
 ## [0.39.1] - 2026-12-01
 
 ### Fixed
