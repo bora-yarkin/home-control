@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ### Added
 
+- Plugin API: a plugin can give the dashboard the pictures its pages use (`registerIcons`).
 - Plugin API: the lights editor can show a plugin's own buttons that change all its lights, and says when it was left without saving.
 
 ### Fixed

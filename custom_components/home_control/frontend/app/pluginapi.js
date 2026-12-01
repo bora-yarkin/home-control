@@ -223,6 +223,12 @@ window.HomeControl = {
       if (EN[k] === undefined) EN[k] = dict[k];
     });
   },
+  /* Pictures a plugin's pages use that the dashboard has none of (name -> the inside of a 24 by 24 svg). A name the dashboard has keeps the dashboard's picture. */
+  registerIcons: function (icons) {
+    Object.keys(icons).forEach(function (name) {
+      if (!IC[name]) IC[name] = icons[name];
+    });
+  },
   registerPage: function (key, titleKey, icon, builder) {
     PLUGIN_PAGES[key] = [titleKey, icon, builder];
   },
