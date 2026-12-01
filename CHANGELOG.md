@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+## [0.39.0] - 2026-12-01
+
 ### Added
 
 - Plugin API: a plugin can give the dashboard the pictures its pages use (`registerIcons`).
