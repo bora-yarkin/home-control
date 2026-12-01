@@ -1464,11 +1464,23 @@ function lpFxCanVary(S, effect) {
   return !!(
     src &&
     src.set_effect &&
-    lightIndividuals(S.target().cmd.map(lpFxLight)).some(function (e) {
+    lpFxOwners(S.target().cmd.map(lpFxLight)).some(function (e) {
       var list = A(e).effect_list;
       return Array.isArray(list) && list.indexOf(effect) >= 0 && fxMatches(src, e);
     })
   );
+}
+
+/* The lights that play an effect: the single lights of what is given, where a light made of zones is one light (its zones take no effect of their own). */
+function lpFxOwners(ids, depth) {
+  var out = [];
+  ids.forEach(function (id) {
+    var members = (depth || 0) < 3 && !zoneMembers(id).length ? lightMembers(id) : [];
+    (members.length ? lpFxOwners(members, (depth || 0) + 1) : [id]).forEach(function (x) {
+      if (out.indexOf(x) < 0) out.push(x);
+    });
+  });
+  return out;
 }
 
 /* Starts a variant (or "off") on what is selected, in its colour and speed when it has them (the bridge takes both for an effect, Home Assistant's light entity does not). `draft` is a look being edited, run in place of the saved one. */
@@ -1489,12 +1501,13 @@ function lpFxRun(S, id, draft) {
   }
   var st = name === "off" ? {} : draft || lpFxLook(id),
     step = name === "off" ? 0 : st.speed,
-    bri = name === "off" ? 0 : lpFxBri(name, st),
+    /* in a scene editor a light keeps its brightness, unless the look has one of its own */
+    bri = name === "off" ? 0 : S.keepBri ? st.bri : lpFxBri(name, st),
     /* A colour or a speed with an effect is the plus integration's to play (Home Assistant's light entity takes neither): the lights it owns, one by one. */
     src = (lpFxCat(name) || {}).src,
     ours =
       src && src.set_effect && (st.hs || st.k || step)
-        ? lightIndividuals(lights).filter(function (e) {
+        ? lpFxOwners(lights).filter(function (e) {
             return fxMatches(src, e);
           })
         : [];
@@ -2041,7 +2054,8 @@ function lpDynamicLights() {
     var kind = id.indexOf("scene.") === 0 ? pluginSceneKind(id) : null;
     if (kind && kind.lights && kind.dynamic(id) && kind.active(id))
       (kind.lights(id) || []).forEach(function (e) {
-        set[e] = 1;
+        /* a light that says no scene moves it is believed: a plugin's scene stays the active one while it is held still (its editor) */
+        if (A(e).dynamics !== "none") set[e] = 1;
       });
   });
   return set;
@@ -2789,6 +2803,7 @@ function lightPanel(b, root, o) {
   /* colours that only stand still (an auto scene): their own brightness, no way of playing to choose */
   S.still = !!o.still;
   S.members = o.members || null;
+  S.keepBri = !!o.keepBri;
   S.groupTiles = !!o.groups;
   S.mode = lpFirstMode(root, colorOk, whiteOk);
   S.restore = LPBACK && LPBACK.root === root.key ? LPBACK : null;
