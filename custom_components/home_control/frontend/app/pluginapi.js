@@ -192,7 +192,7 @@ window.HomeControl = {
     setHidden: pluginLate("sceneEntSetHidden"),
     /* Imports a live scene from a registered source into the live scene editor. */
     importFrom: pluginLate("liveImportFrom"),
-    /* The light popup of several lights as an editor: `{ name, icon, lights, onSave(acts), after }`. The lights follow every change; the checkmark calls onSave with what each light shows (see app/lighteditor.js). */
+    /* The light popup of several lights as an editor: `{ name, icon, lights, candidates(), onSave(acts, lights), onCancel(), actions, after }`. The lights follow every change; the checkmark calls onSave with what each light shows (see app/lighteditor.js). */
     editLights: pluginLate("openLightsEditor"),
   },
   /* The area editor, for a plugin that owns areas of its own. */

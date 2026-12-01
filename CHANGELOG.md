@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+### Added
+
+- Plugin API: the lights editor can show a plugin's own buttons that change all its lights, and says when it was left without saving.
+
 ### Fixed
 
 - Lights streamed to by a TV or computer sync app show that they are syncing, not only during Spotify sync (with Hue Plus).

@@ -6,7 +6,10 @@
    (the bridge); o.discard() undoes what was previewed. o.done is what the checkmark goes on to after saving (the page before, unless the editor closes the popup). o.inner marks a page that is only one step of a larger edit (the choices of a device): going back from it to the rest of the edit does not ask, closing does. */
 function guardUnsaved(o) {
   function guard(leave) {
-    if (!o.dirty()) return false;
+    if (!o.dirty()) {
+      if (o.clean) o.clean();
+      return false;
+    }
     if (o.inner && leave === popBack) return false;
     askSheet(_T("unsaved_changes"), [
       {

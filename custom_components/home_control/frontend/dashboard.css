@@ -719,6 +719,10 @@ body.pinhdr:not(.editing) .wrap::before{content:"";position:fixed;top:0;left:0;r
 .lp-bar-r{margin-left:auto;display:flex;align-items:center;gap:10px}
 .lp-bri{position:relative;flex:0 0 auto}
 .lp-style{width:52px;height:50px;border-radius:25px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:var(--f-card);border:1px solid var(--f-line);color:var(--ink);cursor:pointer;transition:opacity .25s}
+.lp-act{width:52px;height:50px;padding:0;border-radius:25px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:var(--f-card);border:1px solid var(--f-line);color:var(--ink);cursor:pointer;transition:opacity .25s}
+.lp-act svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.lp-act.busy{opacity:.5;pointer-events:none}
+.lp-stage.bri-open .lp-act{opacity:.25;pointer-events:none}
 .lp-style svg,.lp-mode svg{width:26px;height:26px;fill:currentColor;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
 .lp-mode{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 8px 12px;border-radius:16px;background:var(--f-raise);color:var(--ink);cursor:pointer;transition:background .2s,color .2s}
 .lp-mode.picked{background:var(--ink);color:var(--f-bg)}
