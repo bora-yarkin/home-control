@@ -78,7 +78,8 @@ test("an effect offers its Create tile only where colour and speed are actually 
   const states = { "light.hue": { effect_list: ["candle", "fromfile", "unknown"] }, "light.govee": { effect_list: ["candle", "fromfile"] } };
   const ctx = vm.createContext({
     lpFxCat: (n) => cat[n] || null,
-    lightIndividuals: (l) => l,
+    zoneMembers: () => [],
+    lightMembers: () => [],
     lpFxLight: (x) => x,
     A: (id) => states[id] || {},
     fxMatches: (src, e) => e === "light.hue",
@@ -91,5 +92,9 @@ test("an effect offers its Create tile only where colour and speed are actually 
   assert.equal(ctx.lpFxCanVary(on("light.govee"), "candle"), false, "its colour is never sent to this light");
   assert.equal(ctx.lpFxCanVary(on("light.hue"), "fromfile"), false, "a file's effects have nothing to send them with");
   assert.equal(ctx.lpFxCanVary(on("light.hue"), "unknown"), false);
+  // a light made of zones is one light for effects: its zones list none
+  ctx.zoneMembers = (id) => (id === "light.zoned" ? ["light.zoned_1"] : []);
+  ctx.lightMembers = (id) => (id === "light.zoned" ? ["light.zoned_1"] : id === "light.pair" ? ["light.hue", "light.zoned"] : []);
+  assert.deepEqual([...ctx.lpFxOwners(["light.pair", "light.zoned"])], ["light.hue", "light.zoned"]);
   assert.match(read("lightpanel.js"), /a\.el\.style\.display = lpFxCanVary\(S, a\.effect\) \? "" : "none";/);
 });

@@ -662,6 +662,8 @@ function lightsMasterPopup(b, sid) {
   lightPanel(b, lpMasterNode(sid, ids), {
     room: savedRoomOf(lightIndividuals(ids)),
     members: LMASTER_MEMBERS[sid] || null,
+    /* the lights editor: choosing an effect there does not change a light's brightness */
+    keepBri: sid === "edit",
     /* The lights row follows the circle: a group is one tile until it is separated (the master's choice). */
     groups: !!(masterSec(sid) || {}).mgl,
   });

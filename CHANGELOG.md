@@ -4,6 +4,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+## [0.39.1] - 2026-12-01
+
+### Fixed
+
+- A light made of zones (a gradient light) offers effects in a colour of your choice again (*Create …*), and plays a coloured effect.
+- Choosing an effect in the scene's lights editor keeps the light's brightness.
+- Lights held still in a scene editor read *Static*, not *Dynamics*.
+
 ## [0.39.0] - 2026-12-01
 
 ### Added
