@@ -2,6 +2,12 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- Lights streamed to by a TV or computer sync app show that they are syncing, not only during Spotify sync (with Hue Plus).
+
 ## [0.38.0] - 2026-11-29
 
 ### Changed

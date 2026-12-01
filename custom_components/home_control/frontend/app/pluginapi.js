@@ -174,6 +174,7 @@ window.HomeControl = {
     liveXyRgb: pluginLate("liveXyRgb"),
     pinPop: pluginLate("pinPop"),
     pop: pluginLate("pop"),
+    seg: pluginLate("seg"),
     sep: pluginLate("sep"),
     sliderRow: pluginLate("sliderRow"),
     switchPill: pluginLate("switchPill"),
