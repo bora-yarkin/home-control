@@ -112,6 +112,7 @@ var IC = {
   powerset: "<path d='M12 3v8'/><path d='M7 6.500a8 8 0 1 0 10 0'/>",
   note: "<path d='M9 18V5l11-2v13'/><circle cx='6' cy='18' r='3'/><circle cx='17' cy='16' r='3'/>",
   syncring: "<path d='M17.500 6.500a8 8 0 1 0 2.300 5.500'/><circle cx='12' cy='12' r='3'/>",
+  shuffle: "<path d='M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5'/>",
   eq: "<path d='M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4'/>",
   pulsebars: "<path d='M4 12h.01M8 9v6M12 12h.01M16 6v12M20 12h.01'/>",
   wave1: "<path d='M2 12c2.500-1.500 4.500-1.500 7 0s4.500 1.500 7 0 4.500-1.500 6 0'/>",

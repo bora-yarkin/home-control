@@ -257,7 +257,8 @@ function lightRow(id, showRoom, inPopup) {
         /* While an effect or the Spotify sync plays the icon shows a stop button, and it stops that instead of turning the light off. */
         var syn = pluginPlays(id),
           fxl = V_(id) === "on" ? lightEffectLights(id) : [];
-        if (syn) call("switch", "turn_off", { entity_id: syn.entity });
+        /* a sync with no switch of its own (a TV app, a computer) cannot be stopped from here */
+        if (syn && syn.entity) call("switch", "turn_off", { entity_id: syn.entity });
         else if (fxl.length) call("light", "turn_on", { entity_id: fxl, effect: "off" });
         else toggleEnt(id);
       } else showPopup("light:" + id, true);
@@ -267,7 +268,7 @@ function lightRow(id, showRoom, inPopup) {
     var syn = pluginPlays(id),
       on = V_(id) === "on" || !!syn,
       icon = r.querySelector(".ic"),
-      playing = on && (!!syn || lightEffectLights(id).length > 0);
+      playing = on && (!!(syn && syn.entity) || lightEffectLights(id).length > 0);
     icon.classList.toggle("fx", playing);
     if (playing && !icon.querySelector(".ic-stop")) icon.appendChild(mk("span", "ic-stop", "<i></i>"));
     r.classList.toggle("on", on);
@@ -286,7 +287,7 @@ function lightRow(id, showRoom, inPopup) {
       (on && la.color_mode === "color_temp" && la.color_temp_kelvin
         ? Math.round(la.color_temp_kelvin) + _T("k")
         : "") +
-      (syn && V_(id) !== "on" ? syn.label : stAgo(id));
+      (syn && (V_(id) !== "on" || !syn.entity) ? syn.label : stAgo(id));
     cd.style.display = rgb && full ? "" : "none";
     var cc = full ? rgb && cssRgb(rgb) : on && PAGEFILL;
     if (cc) {
@@ -467,7 +468,7 @@ function masterPlaying(ids) {
   var out = { effects: [], syncs: [] };
   lightUnits(ids).forEach(function (u) {
     var syn = pluginPlays(u);
-    if (syn && out.syncs.indexOf(syn.entity) < 0) out.syncs.push(syn.entity);
+    if (syn && syn.entity && out.syncs.indexOf(syn.entity) < 0) out.syncs.push(syn.entity);
     if (V_(u) === "on")
       lightEffectLights(u).forEach(function (e) {
         if (out.effects.indexOf(e) < 0) out.effects.push(e);

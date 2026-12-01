@@ -192,7 +192,7 @@ window.HomeControl = {
     setHidden: pluginLate("sceneEntSetHidden"),
     /* Imports a live scene from a registered source into the live scene editor. */
     importFrom: pluginLate("liveImportFrom"),
-    /* The light popup of several lights as an editor: `{ name, icon, lights, onSave(acts), after }`. The lights follow every change; the checkmark calls onSave with what each light shows (see app/lighteditor.js). */
+    /* The light popup of several lights as an editor: `{ name, icon, lights, candidates(), onSave(acts, lights), onCancel(), actions, after }`. The lights follow every change; the checkmark calls onSave with what each light shows (see app/lighteditor.js). */
     editLights: pluginLate("openLightsEditor"),
   },
   /* The area editor, for a plugin that owns areas of its own. */
@@ -221,6 +221,12 @@ window.HomeControl = {
   addStrings: function (dict) {
     Object.keys(dict).forEach(function (k) {
       if (EN[k] === undefined) EN[k] = dict[k];
+    });
+  },
+  /* Pictures a plugin's pages use that the dashboard has none of (name -> the inside of a 24 by 24 svg). A name the dashboard has keeps the dashboard's picture. */
+  registerIcons: function (icons) {
+    Object.keys(icons).forEach(function (name) {
+      if (!IC[name]) IC[name] = icons[name];
     });
   },
   registerPage: function (key, titleKey, icon, builder) {

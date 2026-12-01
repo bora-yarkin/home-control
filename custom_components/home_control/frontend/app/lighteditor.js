@@ -99,12 +99,18 @@ function lightEditDef() {
   };
 }
 
-/* The same for several lights at once (a room's, a scene's): the light popup of the group, opened over whatever asks for it. Every light may be switched on from it, the lights follow each change at once, and the checkmark keeps what they show: o.onSave(acts) gets one act for each light and answers true (or a promise of true) when it kept them, false when it did not (the popup stays open). Leaving after a change asks; discarding puts the lights back as they were. o: { name, icon, lights, candidates() (other lights that can be added), onSave(acts, lights), after }. With `candidates` the tiles can be taken out of the scene (one light stays) and lights of that list added. */
+/* The same for several lights at once (a room's, a scene's): the light popup of the group, opened over whatever asks for it. Every light may be switched on from it, the lights follow each change at once, and the checkmark keeps what they show: o.onSave(acts) gets one act for each light and answers true (or a promise of true) when it kept them, false when it did not (the popup stays open). Leaving after a change asks; discarding puts the lights back as they were. o: { name, icon, lights, candidates() (other lights that can be added), onSave(acts, lights), onCancel(), actions, after }. `actions` is a list of { icon, label, run(lights) }, round buttons in the panel's bar that change them all at once: `run` sets the lights (answering false, or a promise that fails, when it did not) and the checkmark keeps what they then show. `onCancel` is told when the editor is left without saving. With `candidates` the tiles can be taken out of the scene (one light stays) and lights of that list added. */
 var LIE = null;
 
 function openLightsEditor(o) {
-  LIE = { name: o.name, icon: o.icon, lights: o.lights.slice(), onSave: o.onSave, candidates: o.candidates || null };
-  var lights = LIE.lights;
+  LIE = { name: o.name, icon: o.icon, lights: o.lights.slice(), onSave: o.onSave, onCancel: o.onCancel || null, actions: o.actions || [], candidates: o.candidates || null };
+  lightsSteady(LIE.lights, function () {
+    showPopup("lights-edit", true, o.after || true);
+  });
+}
+
+/* Calls `done` once the lights have stopped changing. */
+function lightsSteady(lights, done) {
   /* The popup groups the lights that look the same when it opens. Lights changed just before (a scene played to edit it) report one by one, so it waits until they have stopped changing, or the grouping would be of how they were and not of how they are. */
   var last = JSON.stringify(lightSnapshot(lights)),
     steady = Date.now(),
@@ -117,7 +123,7 @@ function openLightsEditor(o) {
       steady = now;
     }
     if (now - steady >= 600 || now - began >= 4000) {
-      showPopup("lights-edit", true, o.after || true);
+      done();
       return;
     }
     setTimeout(check, 150);
@@ -131,7 +137,10 @@ function lightsEditDef() {
     icon: le.icon || "lights",
     build: function (b) {
       var snap = lightSnapshot(le.lights),
-        first = le.lights.slice();
+        first = le.lights.slice(),
+        acted = false,
+        cancelled = false,
+        pending = null;
       LMASTER["edit"] = le.lights;
       LMASTER_NAME["edit"] = le.name;
       LMASTER_ALL["edit"] = true;
@@ -139,7 +148,51 @@ function lightsEditDef() {
       function redraw() {
         LMASTER["edit"] = le.lights;
         b.textContent = "";
+        draw();
+      }
+      function draw() {
         lightsMasterPopup(b, "edit");
+        /* The actions are round buttons of the panel's own bar, before the brightness; a panel without that bar (no colour to set) has them under it. */
+        var bar = b.querySelector && b.querySelector(".lp-bar-r");
+        le.actions.forEach(function (action) {
+          var button = mk("button", "lp-act", svg(action.icon));
+          button.type = "button";
+          button.setAttribute("aria-label", action.label);
+          button.title = action.label;
+          button.addEventListener("click", function () {
+            run(action, button);
+          });
+          if (bar) bar.insertBefore(button, bar.lastChild);
+          else b.appendChild(button);
+        });
+      }
+      /* One action at a time. The popup is drawn again when the lights have taken it, because which of them look alike has changed. */
+      function run(action, row) {
+        if (pending) return;
+        row.classList.add("busy");
+        row.setAttribute("aria-busy", "true");
+        pending = new Promise(function (resolve) {
+          function failed() {
+            pending = null;
+            row.classList.remove("busy");
+            row.setAttribute("aria-busy", "false");
+            resolve();
+          }
+          Promise.resolve(action.run(le.lights.slice())).then(function (ok) {
+            if (ok === false) return failed();
+            acted = true;
+            lightsSteady(le.lights, function () {
+              pending = null;
+              if (LIE === le && POPGUARD) redraw();
+              resolve();
+            });
+          }, failed);
+        });
+      }
+      function cancel() {
+        if (cancelled) return;
+        cancelled = true;
+        if (le.onCancel) le.onCancel();
       }
       LMASTER_MEMBERS["edit"] = le.candidates
         ? {
@@ -163,13 +216,18 @@ function lightsEditDef() {
             },
           }
         : null;
-      lightsMasterPopup(b, "edit");
+      draw();
       guardUnsaved({
         dirty: function () {
-          return JSON.stringify(lightSnapshot(le.lights)) !== JSON.stringify(snap) || le.lights.join() !== first.join();
+          return acted || !!pending || JSON.stringify(lightSnapshot(le.lights)) !== JSON.stringify(snap) || le.lights.join() !== first.join();
         },
+        clean: cancel,
         save: function (leave) {
-          return Promise.resolve(le.onSave(lightUnits(le.lights).map(lightAct), le.lights.slice())).then(function (ok) {
+          var kept = function () {
+            return le.onSave(lightUnits(le.lights).map(lightAct), le.lights.slice());
+          };
+          /* an action still reaching the lights is waited for, so that what is kept is what it made */
+          return Promise.resolve(pending ? pending.then(kept) : kept()).then(function (ok) {
             if (ok === false) return false;
             POPGUARD = null;
             leave();
@@ -178,6 +236,7 @@ function lightsEditDef() {
         },
         discard: function () {
           lightRestore(snap);
+          cancel();
         },
       });
     },
