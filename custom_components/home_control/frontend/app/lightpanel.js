@@ -2333,6 +2333,23 @@ function lpTileDoing(n, dyn) {
   return words.length > 1 ? _T("tile_mixed") : words[0] || "";
 }
 
+/* How much darker a lit tile gets from its top to its bottom (the panel under the switch included), measured on a tile of the Hue app: the share of the colour at 0, 10, ... 100 % of the height. */
+var LP_SHADE = [1, 0.996, 0.978, 0.944, 0.896, 0.848, 0.795, 0.75, 0.69, 0.617, 0.545];
+
+function lpTileGradient(c) {
+  return (
+    "linear-gradient(180deg," +
+    LP_SHADE.map(function (f, i) {
+      return cssRgb(
+        c.map(function (v) {
+          return v * f;
+        })
+      ) + " " + i * 10 + "%";
+    }).join(",") +
+    ")"
+  );
+}
+
 function lpTileColours(n) {
   var one = n.cmd.length === 1 ? lightStops(n.cmd[0]) : null;
   if (one && one.length > 1) return one;
@@ -2440,10 +2457,7 @@ function lpTray(S) {
           t.el.classList.add("fx");
           t.el.style.background = "";
         } else
-          t.el.style.background =
-            "linear-gradient(180deg," + cssRgb(cs[0]) + "," + cssRgb(cs[0].map(function (v) {
-              return v * 0.86;
-            })) + ")";
+          t.el.style.background = lpTileGradient(cs[0]);
       } else t.el.style.background = "";
       t.el.classList.toggle("lt", !!cs && lum > 0.62);
     });

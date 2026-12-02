@@ -6,7 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ### Changed
 
-- The white wheel, and the colour a white temperature shows in on a tile or marker, are the Hue app's (read off its screenshot), with a temperature placed on the wheel by its mirek as the app does, instead of a physical blackbody colour, which was too orange.
+- The white wheel, and the colour a white temperature shows in on a tile or marker, are the Hue app's (read off its screenshot), with a temperature placed on the wheel by its mirek as the app does, and a lit tile darkens from its top to its bottom as the app's does (calibrated on a tile of a light at 2700 K), instead of a physical blackbody colour, which was too orange.
 
 ## [0.41.0] - 2026-12-02
 
