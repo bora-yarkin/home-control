@@ -968,8 +968,8 @@ body.pinhdr:not(.editing) .wrap::before{content:"";position:fixed;top:0;left:0;r
 .lp-tile>*{flex-shrink:0}
 .lp-tile>.lp-tn{flex:0 1 auto}
 .lp-tile>.lp-sw{margin-top:7.34px}
-/* a tile lit with a colour: the panel under the switch is a shade darker than the colour (a white tint cannot show on a light colour) */
-.lp-tile.on:not(.syncglow)::before{background:linear-gradient(rgb(0 0 0/.16) 0,rgb(0 0 0/.16) 1px,rgb(0 0 0/.09) 1px,rgb(0 0 0/.07) 100%)}
+/* a tile lit with a colour: its own gradient already darkens through the panel, so the panel only has its top line */
+.lp-tile.on:not(.syncglow)::before{background:linear-gradient(rgb(0 0 0/.06) 0,rgb(0 0 0/.06) 1px,transparent 1px)}
 /* Press and hold, from the Hue app's recording: the tile shrinks a little while pressed; held, it becomes a slider whose fill is a light gradient (fixed to the tile, shown from the bottom up to the level) over the tile's own colour darkened, with the percentage in a pill above the tile; on release the content fades back in. */
 .lp-tile{transition:box-shadow .2s,color .2s,transform .15s}
 .lp-tile.pressing{transform:scale(.95);box-shadow:0 0 0 5px rgba(6,8,10,.45)}

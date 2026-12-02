@@ -176,7 +176,13 @@ function lpTrackTick() {
 
 /* The colours of every white wheel: warm at the top, white, cool at the bottom, the same for all lights. A light's own range only decides where on the wheel it sits, so the wheels do not change colour with the lights in a popup (a master with a deep orange bulb used to be red). */
 function lpWhiteWheel() {
-  return "linear-gradient(180deg," + cssRgb(kelvinRgb(2200)) + ",#fff 70%,#d3f0ff)";
+  return (
+    "linear-gradient(180deg," +
+    KELVIN_WHEEL.map(function (s) {
+      return cssRgb(s[1]) + " " + s[0] * 100 + "%";
+    }).join(",") +
+    ")"
+  );
 }
 
 function lpKrange(n) {
@@ -218,7 +224,7 @@ function lpSpot(mode, ref, R, krange, i, count, kelvin) {
     return [R + (many ? 0.16 * R * Math.sin(spread) : 0), R - (many ? 0.16 * R * Math.cos(spread) : 0)];
   }
   var kv = kelvin || (ref ? lpKelvin(ref) : null),
-    y = kv ? Math.max(0, Math.min(2 * R, ((kv - krange[0]) / (krange[1] - krange[0])) * 2 * R)) : R;
+    y = kv ? kelvinPos(kv, krange[0], krange[1]) * 2 * R : R;
   return [R, y];
 }
 
@@ -386,7 +392,7 @@ function lpFinger(circ, mode, krange, count, e) {
   return {
     x: count > 1 ? Math.max(0, Math.min(2 * R, dx + R)) : R,
     y: y,
-    data: { color_temp_kelvin: Math.round((krange[0] + (y / (2 * R)) * (krange[1] - krange[0])) / 10) * 10 },
+    data: { color_temp_kelvin: Math.round(kelvinAt(y / (2 * R), krange[0], krange[1]) / 10) * 10 },
   };
 }
 
@@ -1955,7 +1961,7 @@ function lpFxColourPopup(b, name) {
         d = (st.hs[1] / 100) * R;
       lpPlace(m, R + d * Math.sin(a), R - d * Math.cos(a));
     } else if (mode === "white" && st.k)
-      lpPlace(m, R, Math.max(0, Math.min(2 * R, ((st.k - krange[0]) / (krange[1] - krange[0])) * 2 * R)));
+      lpPlace(m, R, kelvinPos(st.k, krange[0], krange[1]) * 2 * R);
     m.pin.style.visibility = m.dot.style.visibility = (mode === "color" ? st.hs : st.k) ? "" : "hidden";
   }
   function run() {
@@ -2327,6 +2333,23 @@ function lpTileDoing(n, dyn) {
   return words.length > 1 ? _T("tile_mixed") : words[0] || "";
 }
 
+/* How much darker a lit tile gets from its top to its bottom (the panel under the switch included), measured on a tile of the Hue app: the share of the colour at 0, 10, ... 100 % of the height. */
+var LP_SHADE = [1, 0.996, 0.978, 0.944, 0.896, 0.848, 0.795, 0.75, 0.69, 0.617, 0.545];
+
+function lpTileGradient(c) {
+  return (
+    "linear-gradient(180deg," +
+    LP_SHADE.map(function (f, i) {
+      return cssRgb(
+        c.map(function (v) {
+          return v * f;
+        })
+      ) + " " + i * 10 + "%";
+    }).join(",") +
+    ")"
+  );
+}
+
 function lpTileColours(n) {
   var one = n.cmd.length === 1 ? lightStops(n.cmd[0]) : null;
   if (one && one.length > 1) return one;
@@ -2434,10 +2457,7 @@ function lpTray(S) {
           t.el.classList.add("fx");
           t.el.style.background = "";
         } else
-          t.el.style.background =
-            "linear-gradient(180deg," + cssRgb(cs[0]) + "," + cssRgb(cs[0].map(function (v) {
-              return v * 0.86;
-            })) + ")";
+          t.el.style.background = lpTileGradient(cs[0]);
       } else t.el.style.background = "";
       t.el.classList.toggle("lt", !!cs && lum > 0.62);
     });
