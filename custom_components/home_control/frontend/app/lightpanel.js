@@ -224,7 +224,7 @@ function lpSpot(mode, ref, R, krange, i, count, kelvin) {
     return [R + (many ? 0.16 * R * Math.sin(spread) : 0), R - (many ? 0.16 * R * Math.cos(spread) : 0)];
   }
   var kv = kelvin || (ref ? lpKelvin(ref) : null),
-    y = kv ? Math.max(0, Math.min(2 * R, ((kv - krange[0]) / (krange[1] - krange[0])) * 2 * R)) : R;
+    y = kv ? kelvinPos(kv, krange[0], krange[1]) * 2 * R : R;
   return [R, y];
 }
 
@@ -392,7 +392,7 @@ function lpFinger(circ, mode, krange, count, e) {
   return {
     x: count > 1 ? Math.max(0, Math.min(2 * R, dx + R)) : R,
     y: y,
-    data: { color_temp_kelvin: Math.round((krange[0] + (y / (2 * R)) * (krange[1] - krange[0])) / 10) * 10 },
+    data: { color_temp_kelvin: Math.round(kelvinAt(y / (2 * R), krange[0], krange[1]) / 10) * 10 },
   };
 }
 
@@ -1961,7 +1961,7 @@ function lpFxColourPopup(b, name) {
         d = (st.hs[1] / 100) * R;
       lpPlace(m, R + d * Math.sin(a), R - d * Math.cos(a));
     } else if (mode === "white" && st.k)
-      lpPlace(m, R, Math.max(0, Math.min(2 * R, ((st.k - krange[0]) / (krange[1] - krange[0])) * 2 * R)));
+      lpPlace(m, R, kelvinPos(st.k, krange[0], krange[1]) * 2 * R);
     m.pin.style.visibility = m.dot.style.visibility = (mode === "color" ? st.hs : st.k) ? "" : "hidden";
   }
   function run() {
