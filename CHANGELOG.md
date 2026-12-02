@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+### Changed
+
+- The white wheel, and the colour a white temperature shows in on a tile or marker, are the Hue app's (read off its screenshot) instead of a physical blackbody colour, which was too orange.
+
 ## [0.41.0] - 2026-12-02
 
 ### Added

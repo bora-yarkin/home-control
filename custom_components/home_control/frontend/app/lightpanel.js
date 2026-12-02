@@ -176,7 +176,13 @@ function lpTrackTick() {
 
 /* The colours of every white wheel: warm at the top, white, cool at the bottom, the same for all lights. A light's own range only decides where on the wheel it sits, so the wheels do not change colour with the lights in a popup (a master with a deep orange bulb used to be red). */
 function lpWhiteWheel() {
-  return "linear-gradient(180deg," + cssRgb(kelvinRgb(2200)) + ",#fff 70%,#d3f0ff)";
+  return (
+    "linear-gradient(180deg," +
+    KELVIN_WHEEL.map(function (s) {
+      return cssRgb(s[1]) + " " + s[0] * 100 + "%";
+    }).join(",") +
+    ")"
+  );
 }
 
 function lpKrange(n) {
