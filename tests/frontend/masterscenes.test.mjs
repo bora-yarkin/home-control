@@ -2,7 +2,7 @@
 // Found while building a real dashboard on 0.25.0: every lights master has its Scenes tab, stored scenes are never cut short, and an effect offers a variant only where one can be played.
 // Run: node --test tests/frontend
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 
@@ -97,4 +97,62 @@ test("an effect offers its Create tile only where colour and speed are actually 
   ctx.lightMembers = (id) => (id === "light.zoned" ? ["light.zoned_1"] : id === "light.pair" ? ["light.hue", "light.zoned"] : []);
   assert.deepEqual([...ctx.lpFxOwners(["light.pair", "light.zoned"])], ["light.hue", "light.zoned"]);
   assert.match(read("lightpanel.js"), /a\.el\.style\.display = lpFxCanVary\(S, a\.effect\) \? "" : "none";/);
+});
+
+test("an effect chosen in a scene editor is sent with the light's own brightness", () => {
+  const calls = [];
+  const states = { "light.a": { effect_list: ["candle"], brightness: 128 } };
+  const ctx = vm.createContext({
+    lpFxEffectOf: (id) => id,
+    lpFxLight: (x) => x,
+    lpFxLook: () => ({}),
+    lpFxCat: () => ({ bri: 26 }),
+    lpFxBri: () => 26,
+    lpFxSaveMore() {},
+    liveStopOn() {},
+    LPFXRUN: {},
+    LPFXTMP: {},
+    FX: {},
+    A: (id) => states[id] || {},
+    V_: () => "on",
+    call: (domain, service, data) => calls.push(JSON.parse(JSON.stringify(data))),
+    Array,
+  });
+  vm.runInContext(piece("lightpanel.js", "function lpFxRun(S, id, draft)", "/* The effects page of the live scene maker"), ctx);
+  const S = (keepBri) => ({ keepBri, target: () => ({ cmd: ["light.a"] }) });
+  ctx.lpFxRun(S(true), "candle");
+  ctx.lpFxRun(S(false), "candle");
+  assert.deepEqual(calls, [
+    { entity_id: "light.a", effect: "candle", brightness: 128 },
+    { entity_id: ["light.a"], effect: "candle", brightness_pct: 26 },
+  ]);
+});
+
+test("a tile is synced when a sync plays on every light of it that is on", () => {
+  const on = { "light.a": true, "light.b": true, "light.c": false };
+  const playing = { "light.a": true, "light.b": true };
+  const ctx = vm.createContext({
+    lpLeaves: (n) => n.kids,
+    isOn: (id) => on[id],
+    pluginPlays: (id) => playing[id] || null,
+  });
+  vm.runInContext(piece("lightpanel.js", "function lpTileSyncing(n)", "/* The same for a tile"), ctx);
+  const tile = (...ids) => ({ kids: ids.map((id) => ({ cmd: [id] })) });
+  assert.equal(ctx.lpTileSyncing(tile("light.a", "light.b")), true);
+  assert.equal(ctx.lpTileSyncing(tile("light.a", "light.c")), true, "a light that is off does not count");
+  assert.equal(ctx.lpTileSyncing(tile("light.c")), false, "nothing is on");
+  playing["light.b"] = false;
+  assert.equal(ctx.lpTileSyncing(tile("light.a", "light.b")), false, "one light that is on plays something else");
+});
+
+test("every function the tray's tile painting calls is defined somewhere in the app", () => {
+  const src = read("lightpanel.js");
+  const everything = readdirSync(APP)
+    .filter((f) => f.endsWith(".js"))
+    .map(read)
+    .join("\n");
+  const paint = src.slice(src.indexOf("function lpTray(S)"), src.indexOf("var curSig = null;"));
+  const called = new Set([...paint.matchAll(/\b(lp[A-Z][A-Za-z]+)\(/g)].map((m) => m[1]));
+  const missing = [...called].filter((name) => !new RegExp(`function ${name}\\(`).test(everything) && !new RegExp(`\\b${name}\\s*=`).test(everything));
+  assert.deepEqual(missing, []);
 });

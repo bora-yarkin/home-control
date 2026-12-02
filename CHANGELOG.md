@@ -4,6 +4,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+## [0.40.0] - 2026-12-02
+
+### Changed
+
+- A light tile shows its colours as a gradient from the top left to the bottom right that moves across it: the colours of the scene that runs on its lights, the colours of its effect, or those of its lights when they differ.
+- A light a sync plays on shows a plain tile with a white glow that breathes over its top part, every four seconds, copied from the Hue app (measured on a recording of it).
+
+### Fixed
+
+- An effect chosen in the scene lights editor is sent with the light's brightness, so an effect that dims a light by itself (candle) no longer does.
+
 ## [0.39.1] - 2026-12-01
 
 ### Fixed

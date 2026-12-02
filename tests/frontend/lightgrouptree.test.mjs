@@ -128,7 +128,9 @@ test("a group whose lights run at different colours shows them as a gradient, an
   assert.equal(w.sandbox.lpGroupColours({ kids: [{ cmd: ["light.l"] }, { cmd: ["light.l"] }] }), null, "alike: one colour");
   const two = w.sandbox.lpGroupColours({ kids: [{ cmd: ["light.l"] }, { cmd: ["light.r"] }] });
   assert.equal(two.length, 2, "different: the colours of its lights");
-  assert.match(panel, /"linear-gradient\(" \+ \(grp \? "135deg" : "180deg"\)/);
+  // the colours are drawn as the tile's moving gradient, from the top left to the bottom right
+  assert.match(panel, /lpLiveGradient\(t\.fxl, cs\.map\(cssRgb\)\)/);
+  assert.match(panel, /"linear-gradient\(135deg," \+ colours\.concat\(\[colours\[0\]\]\)\.join\(","\)/);
 });
 
 test("a tap on a group tile opens it beside its tile, with an arrow that closes it, and neither double tap nor long press separates anything", () => {
