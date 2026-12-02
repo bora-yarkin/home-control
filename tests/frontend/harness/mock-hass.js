@@ -279,6 +279,30 @@ export function makeHass(query, home = null) {
     home_and_away: { configured: true, clients: [] },
   };
 
+  // `?play=1` puts the lights of the page in the three states a tile shows besides plain on and off, so each can be looked at without a real home: every third light a sync plays on (its mode is "streaming"), then lights that play a live scene (the Arctic aurora is switched on in its room, and every light says it plays a palette), then lights that hold one colour. The first lights are left off for a tile with nothing playing.
+  if (query.get("play") === "1") {
+    const leaves = Object.keys(states).filter((id) => id.startsWith("light.") && !states[id].attributes.is_hue_group && states[id].state !== "unavailable").sort();
+    // The sides, zones and parts of one lamp (Light L, Light R, Strip Zone 2) are one tile, so they take the same state.
+    const lamp = (id) => String(states[id].attributes.friendly_name || id).replace(/\s+(L|R|Top|Bottom|Front|Back|Zone\s*\d+|\d+)$/i, "").toLowerCase();
+    const lamps = [...new Set(leaves.map(lamp))];
+    leaves.forEach((id) => {
+      const a = states[id].attributes;
+      const mode = lamps.indexOf(lamp(id)) % 3;
+      states[id] = {
+        ...states[id],
+        state: "on",
+        attributes: {
+          ...a,
+          brightness: [255, 190, 130][mode],
+          effect: "off",
+          dynamics: mode === 1 ? "dynamic_palette" : "none",
+          ...(mode === 0 ? { mode: "streaming" } : {}),
+        },
+      };
+    });
+    if (states["select.living_room_scene"]) states["select.living_room_scene"] = { ...states["select.living_room_scene"], state: "Arctic aurora" };
+  }
+
   // What the Siri and HomeKit page changes: the entities on the pretend HomeKit Bridge's list, and the entities of published live scenes.
   const sharing = { made: query.get("bridge") !== "none", published: {}, types: {}, tv: {}, exposed: new Set(Object.keys(states).filter((id) => id.startsWith("scene.")).slice(0, 2)) };
 
