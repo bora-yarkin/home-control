@@ -156,3 +156,14 @@ test("every function the tray's tile painting calls is defined somewhere in the 
   const missing = [...called].filter((name) => !new RegExp(`function ${name}\\(`).test(everything) && !new RegExp(`\\b${name}\\s*=`).test(everything));
   assert.deepEqual(missing, []);
 });
+
+test("pressing and holding a tile makes it a brightness slider that commits on release and swallows the tap", () => {
+  const src = read("lightpanel.js");
+  const hold = src.slice(src.indexOf("function lpTileHold("), src.indexOf("function lpTileSyncing("));
+  assert.match(src, /lpTileHold\(S, n, el\);\s*el\.addEventListener\("click"/);
+  assert.match(hold, /else if \(v > 0 && !pluginSceneDim\(ids, v, false\)\) callLive\("lph:" \+ n\.key/);
+  assert.match(hold, /pointerup[\s\S]*stop\(e, true\)/);
+  assert.match(hold, /pointercancel[\s\S]*stop\(e, false\)/);
+  assert.match(hold, /e\.target\.closest\("\.lp-sw, \.lp-rm"\)/);
+  assert.match(hold, /"click",\s*function \(e\) \{\s*if \(!swallow\) return;[\s\S]*e\.stopPropagation\(\)/);
+});

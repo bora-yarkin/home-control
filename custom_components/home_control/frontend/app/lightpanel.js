@@ -2117,6 +2117,146 @@ function lpTileLevels(n) {
   return words.join(" · ");
 }
 
+/* Pressing and holding a tile turns it into a brightness slider until the finger lets go: dragging up or down changes the brightness of its lights from what it was, and on release the tile is as before (the release is not a tap). Not on the switch, and not when the finger moves before the hold is recognised (that is a scroll of the tray). */
+var LP_HOLD_MS = 450,
+  LP_HOLD_SLOP = 10,
+  /* the slider does not follow the finger one to one (measured on the Hue app's recording): it stays put until the finger has moved LP_HOLD_STICK px, and then trails it, settling about LP_HOLD_LAG ms behind */
+  LP_HOLD_STICK = 8,
+  LP_HOLD_LAG = 100;
+function lpTileHold(S, n, el) {
+  var bar = mk("div", "lp-hb", "<i></i>"),
+    fill = bar.firstChild,
+    label = mk("div", "lp-hp");
+  el.appendChild(bar);
+  el.appendChild(label);
+  var timer = 0,
+    holding = false,
+    swallow = false,
+    x0 = 0,
+    y0 = 0,
+    start = 0,
+    target = 0,
+    shown = 0,
+    clock = 0,
+    frame = 0,
+    pct = 0;
+  function draw() {
+    fill.style.height = pct + "%";
+    label.textContent = pct > 0 ? pct + "%" : _T("off");
+  }
+  function send(v, final) {
+    var ids = n.cmd,
+      data = { entity_id: lightTargets(ids, lpAll(S)), brightness_pct: v };
+    if (final) {
+      if (v <= 0) call("light", "turn_off", { entity_id: data.entity_id });
+      else if (!pluginSceneDim(ids, v, true)) call("light", "turn_on", data);
+    } else if (v > 0 && !pluginSceneDim(ids, v, false)) callLive("lph:" + n.key, "light", "turn_on", data);
+  }
+  /* each frame the fill moves a share of the way to where the finger is, so it eases in and out */
+  function follow() {
+    if (frame) return;
+    clock = performance.now();
+    frame = requestAnimationFrame(function step(now) {
+      frame = 0;
+      shown += (target - shown) * (1 - Math.exp(-(now - clock) / LP_HOLD_LAG));
+      clock = now;
+      if (Math.abs(target - shown) < 0.2) shown = target;
+      var next = Math.round(shown);
+      if (next !== pct) {
+        pct = next;
+        draw();
+        if (holding) send(pct, false);
+      }
+      if (shown !== target) frame = requestAnimationFrame(step);
+    });
+  }
+  function stop(e, final) {
+    clearTimeout(timer);
+    el.classList.remove("pressing");
+    if (!holding) return;
+    holding = false;
+    swallow = true;
+    el.classList.remove("holding");
+    if (e && e.pointerId !== undefined && el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+    cancelAnimationFrame(frame);
+    frame = 0;
+    pct = Math.round(target);
+    draw();
+    if (final) send(pct, true);
+  }
+  el.addEventListener("pointerdown", function (e) {
+    if (e.button || e.target.closest(".lp-sw, .lp-rm")) return;
+    swallow = false;
+    x0 = e.clientX;
+    y0 = e.clientY;
+    clearTimeout(timer);
+    el.classList.add("pressing");
+    timer = setTimeout(function () {
+      holding = true;
+      el.classList.remove("pressing");
+      start = lightsMasterPct(n.cmd);
+      target = shown = pct = start;
+      draw();
+      /* the tray clips what leaves it, so the pill is placed on the screen, above the tile. A popup that is moving or scaled becomes the pill's containing block, so the pill is put at two places to learn where and at what scale it lands. */
+      /* the tile is full size at once: while it still scaled it would be the pill's containing block */
+      el.classList.add("holding");
+      var box = el.getBoundingClientRect(),
+        wantX = box.left + box.width / 2,
+        wantY = box.top - 27;
+      function landed(x, y) {
+        label.style.left = x + "px";
+        label.style.top = y + "px";
+        var g = label.getBoundingClientRect();
+        return { x: g.left + g.width / 2, y: g.top };
+      }
+      var a0 = landed(0, 0),
+        a1 = landed(100, 100);
+      label.style.left = ((wantX - a0.x) * 100) / (a1.x - a0.x) + "px";
+      label.style.top = ((wantY - a0.y) * 100) / (a1.y - a0.y) + "px";
+      el.setPointerCapture(e.pointerId);
+    }, LP_HOLD_MS);
+  });
+  el.addEventListener("pointermove", function (e) {
+    if (!holding) {
+      if (timer && Math.hypot(e.clientX - x0, e.clientY - y0) > LP_HOLD_SLOP) {
+        clearTimeout(timer);
+        el.classList.remove("pressing");
+      }
+      return;
+    }
+    var dy = y0 - e.clientY,
+      moved = Math.sign(dy) * Math.max(Math.abs(dy) - LP_HOLD_STICK, 0);
+    target = Math.max(0, Math.min(100, start + (moved / el.getBoundingClientRect().height) * 100));
+    follow();
+  });
+  el.addEventListener("pointerup", function (e) {
+    stop(e, true);
+  });
+  el.addEventListener("pointercancel", function (e) {
+    stop(e, false);
+  });
+  /* the tray scrolls sideways under a finger: once the hold is on, the finger belongs to the slider */
+  el.addEventListener(
+    "touchmove",
+    function (e) {
+      if (holding) e.preventDefault();
+    },
+    { passive: false }
+  );
+  el.addEventListener("contextmenu", function (e) {
+    if (holding || swallow) e.preventDefault();
+  });
+  el.addEventListener(
+    "click",
+    function (e) {
+      if (!swallow) return;
+      swallow = false;
+      e.stopPropagation();
+    },
+    true
+  );
+}
+
 /* Whether a sync plays on a tile: on all of its lights that are on, and on at least one. */
 function lpTileSyncing(n) {
   var on = lpLeaves(n).filter(function (l) {
@@ -2496,6 +2636,7 @@ function lpTray(S) {
     var levels = mk("div", "lp-ts lp-tl");
     el.appendChild(levels);
     el.appendChild(sw);
+    lpTileHold(S, n, el);
     el.addEventListener("click", function () {
       S.reveal(n);
       /* A tap on a group opens it beside its tile: its lights come out to the right of it. Tapping it again closes it. */

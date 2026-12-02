@@ -4,6 +4,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+## [0.41.0] - 2026-12-02
+
+### Added
+
+- **Press and hold a light tile** (in the lights panel) and it becomes a brightness slider until you let go, as in the Hue app: the tile shrinks a little when pressed, then shows a light fill from the bottom up to the level over the tile's colour darkened, with the percentage in a pill above it. Drag up or down to change the brightness of its lights; the fill stays put until the finger has moved a little and then trails it. On release the tile is as it was, and the release is not a tap.
+- The harness shows the states a tile has besides on and off with `?play=1` (sync, a live scene, one colour).
+
+### Changed
+
+- Every light tile has the Hue app's separator above its switch, and the tile is a little taller (157 px, from 150) so the space between the brightness line and the separator is the same as the space between the separator and the switch. On a tile lit with a colour the panel under the separator is a shade darker than the colour.
+
 ## [0.40.0] - 2026-12-02
 
 ### Changed
