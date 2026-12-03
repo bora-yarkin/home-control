@@ -396,31 +396,45 @@ function robotCard(b) {
   });
   ch.appendChild(all);
   ch.appendChild(clr);
-  rooms.forEach(function (r) {
-    var t = mk("div", "room pane", ic("home") + "<span></span>");
-    t.lastChild.textContent = r.label;
-    t._id = r.id;
-    if (ISADMIN) {
-      var gz = mk("span", "rb-g", svg("tune"));
-      gz.title = _T("room_preferences");
-      gz.addEventListener("click", function (e) {
-        e.stopPropagation();
-        showPopup("rb-room:" + r.id, true);
-      });
-      t.appendChild(gz);
-      t._gz = gz;
-    }
-    t.addEventListener("click", function () {
-      var i = RB.rooms.indexOf(r.id);
-      if (i >= 0) RB.rooms.splice(i, 1);
-      else RB.rooms.push(r.id);
-      paintRooms();
+  /* The tiles are drawn again whenever the vacuum's list of rooms changes (a door opened and a room came, a new map), so a popup that is open follows it; a room that is gone is no longer chosen. */
+  var roomsSig = null;
+  function drawRooms() {
+    rooms = rbRooms();
+    var sig = JSON.stringify(rooms.map(function (r) { return [r.id, r.label]; }));
+    if (sig === roomsSig) return;
+    roomsSig = sig;
+    RB.rooms = RB.rooms.filter(function (id) {
+      return rooms.some(function (r) { return r.id === id; });
     });
-    tiles.appendChild(t);
-  });
+    tiles.innerHTML = "";
+    rooms.forEach(function (r) {
+      var t = mk("div", "room pane", ic("home") + "<span></span>");
+      t.lastChild.textContent = r.label;
+      t._id = r.id;
+      if (ISADMIN) {
+        var gz = mk("span", "rb-g", svg("tune"));
+        gz.title = _T("room_preferences");
+        gz.addEventListener("click", function (e) {
+          e.stopPropagation();
+          showPopup("rb-room:" + r.id, true);
+        });
+        t.appendChild(gz);
+        t._gz = gz;
+      }
+      t.addEventListener("click", function () {
+        var i = RB.rooms.indexOf(r.id);
+        if (i >= 0) RB.rooms.splice(i, 1);
+        else RB.rooms.push(r.id);
+        paintRooms();
+      });
+      tiles.appendChild(t);
+    });
+    paintRooms();
+  }
   b.appendChild(hd);
   b.appendChild(tiles);
-  paintRooms();
+  drawRooms();
+  reg(drawRooms);
   reg(paintRooms);
   function optSec(label, ent, key) {
     var o = A(ent).options || [];
