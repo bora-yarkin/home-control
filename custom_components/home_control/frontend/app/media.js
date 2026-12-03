@@ -311,7 +311,7 @@ function tvSourceMenu(media) {
         function (v) {
           tvPickSource(media, v);
         },
-        String
+        optionFmt(media, "source", String)
       );
   };
 }
@@ -329,7 +329,7 @@ function tvSources(id) {
       tvPickSource(id, v);
     },
     "apps",
-    String
+    optionFmt(id, "source", String)
   );
   r.classList.add("tvsrc");
   return r;
@@ -1068,7 +1068,7 @@ function mediaExtras(b, id) {
     controls.push(ctlSelect(_T("repeat"), function () { return ["off", "all", "one"]; }, function () { return A(id).repeat || "off"; }, function (v) { call("media_player", "repeat_set", { entity_id: id, repeat: v }); }, function (v) { return _T("repeat_" + v); }));
   /* SELECT_SOUND_MODE (65536) */
   if (f & 65536 && (A(id).sound_mode_list || []).length)
-    controls.push(ctlSelect(_T("sound_mode"), function () { return A(id).sound_mode_list || []; }, function () { return A(id).sound_mode; }, function (v) { call("media_player", "select_sound_mode", { entity_id: id, sound_mode: v }); }, String));
+    controls.push(ctlSelect(_T("sound_mode"), function () { return A(id).sound_mode_list || []; }, function () { return A(id).sound_mode; }, function (v) { call("media_player", "select_sound_mode", { entity_id: id, sound_mode: v }); }, optionFmt(id, "sound_mode", String)));
   domControls(b, controls, id);
   /* GROUPING (524288): the other players that can group, each joined or not. */
   if (f & 524288)

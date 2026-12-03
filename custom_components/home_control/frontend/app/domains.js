@@ -42,6 +42,70 @@ function domWord(v) {
   return cap(String(v).replace(/_/g, " "));
 }
 
+/* ---- names for the choices of a dropdown (decision D-48) ----
+   The lists of choices a device offers, by type of entity: [list id, the choices, the title of the list]. A person names a choice on the item's settings page (app/customize.js); the name is saved on the item as names[list][choice] and shown wherever the choice is shown, while what is sent to Home Assistant is still the choice itself. A dropdown that takes its choices from a device asks optionFmt. */
+function optionSourceTv(id) {
+  return typeof tvSourceList === "function" ? tvSourceList(id) : A(id).source_list || [];
+}
+
+var OPTION_SOURCES = {
+  climate: [
+    ["hvac_mode", function (id) { return A(id).hvac_modes; }, function () { return _T("mode"); }],
+    ["fan_mode", function (id) { return A(id).fan_modes; }, function () { return _T("fan"); }],
+    ["swing_mode", function (id) { return A(id).swing_modes; }, function () { return _T("swing"); }],
+    ["swing_horizontal_mode", function (id) { return A(id).swing_horizontal_modes; }, function () { return _T("swing_horizontal"); }],
+    ["preset_mode", function (id) { return A(id).preset_modes; }, function () { return _T("preset"); }],
+  ],
+  fan: [["preset_mode", function (id) { return A(id).preset_modes; }, function () { return _T("mode"); }]],
+  humidifier: [["mode", function (id) { return A(id).available_modes; }, function () { return _T("mode"); }]],
+  water_heater: [["operation_mode", function (id) { return A(id).operation_list; }, function () { return _T("mode"); }]],
+  media_player: [
+    ["source", optionSourceTv, function () { return _T("apps"); }],
+    ["sound_mode", function (id) { return A(id).sound_mode_list; }, function () { return _T("sound_mode"); }],
+  ],
+  vacuum: [["fan_speed", function (id) { return A(id).fan_speed_list; }, function () { return _T("vac_fan_speed"); }]],
+  siren: [["tone", function (id) { var t = A(id).available_tones; return Array.isArray(t) ? t : t ? Object.keys(t) : []; }, function () { return _T("tone"); }]],
+  select: [["option", function (id) { return A(id).options; }, function (id) { return A(id).friendly_name || id; }]],
+  input_select: [["option", function (id) { return A(id).options; }, function (id) { return A(id).friendly_name || id; }]],
+};
+
+/* The lists an entity has to name: [{list, title, choices}], only those with choices. */
+function optionLists(id) {
+  return (OPTION_SOURCES[dom(id)] || [])
+    .map(function (x) {
+      var c = x[1](id);
+      return { list: x[0], title: x[2](id), choices: Array.isArray(c) ? c : [] };
+    })
+    .filter(function (x) {
+      return x.choices.length;
+    });
+}
+
+/* The name given to one choice of one list of an entity, from the first item on any page that names it, else "". */
+function optionName(id, list, v) {
+  var lists = allSectionLists().concat(
+    Object.keys(UI.devs || {}).map(function (r) {
+      return [{ devs: UI.devs[r] || [] }];
+    })
+  );
+  for (var i = 0; i < lists.length; i++)
+    for (var j = 0; j < (lists[i] || []).length; j++) {
+      var devs = lists[i][j].devs || [];
+      for (var k = 0; k < devs.length; k++) {
+        var n = devs[k].id === id && devs[k].names && devs[k].names[list];
+        if (n && typeof n[v] === "string" && n[v]) return n[v];
+      }
+    }
+  return "";
+}
+
+/* The text of a choice in a dropdown: its name, else what the dropdown showed before (`base`, default: the choice with a capital). */
+function optionFmt(id, list, base) {
+  return function (v) {
+    return optionName(id, list, v) || (base ? base(v) : cap(String(v)));
+  };
+}
+
 function ctlSwitch(label, icon, on, set) {
   return { t: "switch", label: label, icon: icon, on: on, set: set };
 }
@@ -76,7 +140,8 @@ function ctlAttrSelect(id, label, listAttr, curAttr, service, key) {
       var data = {};
       data[key] = v;
       domCall(id, service, data);
-    }
+    },
+    optionFmt(id, key, domWord)
   );
 }
 
@@ -252,7 +317,8 @@ var DOMAINS = {
             },
             function (v) {
               domCall(id, "turn_on", { tone: Array.isArray(tones) ? v : tones[v] });
-            }
+            },
+            optionFmt(id, "tone", domWord)
           )
         );
       }

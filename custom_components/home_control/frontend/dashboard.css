@@ -319,6 +319,7 @@ body.editing .dock .di{touch-action:none}
 .sqw svg{width:20px;height:20px;fill:none;stroke:var(--ink2);stroke-width:1.8;stroke-linecap:round;flex:none}
 .sq{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--ink);font:inherit;font-size:16px;padding:13px 0;-webkit-user-select:text;user-select:text}
 .sq::placeholder{color:var(--ink2)}
+.sqk{flex:0 0 38%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink2);font-size:14px}
 .skl i{display:block;height:64px;border-radius:var(--r-l);margin:0 0 10px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12)}
 body.lg .wrap{zoom:1.18}
 body.lg .dock .di{padding:10px 18px;font-size:var(--fs-m);min-width:74px}

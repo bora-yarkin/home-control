@@ -617,7 +617,8 @@ function vacGeneric(b, id) {
         function (v) {
           call("vacuum", "set_fan_speed", { entity_id: id, fan_speed: v });
         },
-        "fan"
+        "fan",
+        optionFmt(id, "fan_speed")
       )
     );
     b.appendChild(g);

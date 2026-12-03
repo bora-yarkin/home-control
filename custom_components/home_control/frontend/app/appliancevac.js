@@ -779,7 +779,8 @@ function vacapPage(b, d) {
         function (v) {
           call("vacuum", "set_fan_speed", { entity_id: vacuum, fan_speed: v });
         },
-        "fan"
+        "fan",
+        optionFmt(vacuum, "fan_speed")
       )
     );
   apMark(b, "run");
