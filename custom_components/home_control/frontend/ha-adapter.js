@@ -326,6 +326,8 @@ function serviceResponse(domain,service,serviceData){
 /* ---- camera ---- */
 
 var camera={
+ /* What Home Assistant says the camera can do: {frontend_stream_types, two_way_audio}. Whatever the brand, two_way_audio says whether it takes the microphone. */
+ capabilities:function(id){return ws({type:"camera/capabilities",entity_id:id})},
  clientConfig:function(id){return ws({type:"camera/webrtc/get_client_config",entity_id:id})},
  /* Starts a WebRTC session; `callback` receives its events. Resolves to the function that ends it. */
  offer:function(id,sdp,callback){return subscribe({type:"camera/webrtc/offer",entity_id:id,offer:sdp},callback)},

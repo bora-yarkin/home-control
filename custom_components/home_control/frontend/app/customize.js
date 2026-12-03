@@ -315,10 +315,10 @@ function optionPlain(id, list, choice) {
   if (dom(id) === "siren" || dom(id) === "humidifier" || dom(id) === "water_heater") return domWord(choice);
   if (list === "source" || list === "sound_mode") return String(choice);
   if (list === "room") {
-    var found = vacLiveRooms(id).filter(function (r) {
-      return r.id === String(choice);
+    var found = vacRoomsOf(id).filter(function (r) {
+      return r.k === String(choice);
     })[0];
-    return (found && found.name) || _T("vac_room_n", { n: choice });
+    return found && found.l !== found.k ? found.l : _T("vac_room_n", { n: choice });
   }
   return cap(String(choice));
 }

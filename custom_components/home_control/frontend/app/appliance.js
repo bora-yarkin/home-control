@@ -827,7 +827,7 @@ function apPage(b, aid) {
       return apHas(s[k]);
     });
   b.__parts = [];
-  /* The robot vacuum has a page of its own, drawn as the Xiaomi vacuum's card (appliancevac.js). */
+  /* The robot vacuum has a page of its own (appliancevac.js). */
   if (ap.type === "vacuum") {
     vacapPage(b, d);
     apMark(b, "rows");

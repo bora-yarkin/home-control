@@ -405,7 +405,7 @@ function cleanCfg(c) {
         .slice(0, 120)
         .forEach(function (id) {
           var p = c.rb[id];
-          /* a Xiaomi room by its number; a vacuum appliance's room as "<appliance>:<room>" */
+          /* a vacuum's room by its number (kept from before vacuums were appliances); a vacuum appliance's room as "<appliance>:<room>" */
           if (!/^(\d{1,3}|[a-z0-9_]{1,40}:[A-Za-z0-9_-]{1,24})$/.test(id) || !p || typeof p !== "object") return;
           var q = {};
           ["mode", "fan", "water"].forEach(function (k) {

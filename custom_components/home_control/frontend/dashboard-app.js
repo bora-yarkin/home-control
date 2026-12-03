@@ -4,7 +4,7 @@
  it loads, a file may use what the files before it define; what the files after it define is only for code that runs later (clicks, timers, refresh).
  app/main.js is last and starts the application.
 
- integrations.js   everything specific to one integration (xiaomi_miot, samsungtv_smart, ...)
+ integrations.js   everything specific to one family of devices (samsungtv_smart, apple_tv, ...)
  app/*.js          the application; the first line of each file says what it holds */
 
 /* Files next to this one are requested with the same ?v= as this file, so a new version number refreshes all of them. */

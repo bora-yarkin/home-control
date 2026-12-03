@@ -48,6 +48,39 @@ function optionSourceTv(id) {
   return typeof tvSourceList === "function" ? tvSourceList(id) : A(id).source_list || [];
 }
 
+/* The rooms a map entity names, as [{k, l}] by number: its `rooms` attribute, {number: {number, name}}, which the map integrations of the Xiaomi Cloud Map Extractor family (it draws the maps of Roborock, Dreame, Viomi, Xiaomi and other vacuums) publish; l is the name, else the number. */
+function vacRoomsOfMap(map) {
+  var rooms = map && apHas(map) ? A(map).rooms : null;
+  if (!rooms || typeof rooms !== "object") return [];
+  return Object.keys(rooms)
+    .map(function (k) {
+      var r = rooms[k] || {},
+        n = r.number !== undefined ? r.number : k;
+      return { k: String(n), l: String(r.name || n) };
+    })
+    .filter(function (r) {
+      return /^[A-Za-z0-9_-]{1,24}$/.test(r.k);
+    })
+    .sort(function (a, b) {
+      return Number(a.k) - Number(b.k) || a.k.localeCompare(b.k);
+    });
+}
+
+/* The rooms of a vacuum: those its appliances' maps name. */
+function vacRoomsOf(id) {
+  var seen = {},
+    out = [];
+  itemsFor(id).forEach(function (d) {
+    vacRoomsOfMap(d.ap && d.ap.slots && d.ap.slots.map).forEach(function (r) {
+      if (!seen[r.k]) {
+        seen[r.k] = 1;
+        out.push(r);
+      }
+    });
+  });
+  return out;
+}
+
 var OPTION_SOURCES = {
   climate: [
     ["hvac_mode", function (id) { return A(id).hvac_modes; }, function () { return _T("mode"); }],
@@ -65,7 +98,7 @@ var OPTION_SOURCES = {
   ],
   vacuum: [
     ["fan_speed", function (id) { return A(id).fan_speed_list; }, function () { return _T("vac_fan_speed"); }],
-    ["room", function (id) { return typeof vacLiveRooms === "function" ? vacLiveRooms(id).map(function (r) { return r.id; }) : []; }, function () { return _T("rooms"); }],
+    ["room", function (id) { return vacRoomsOf(id).map(function (r) { return r.k; }); }, function () { return _T("rooms"); }],
   ],
   siren: [["tone", function (id) { var t = A(id).available_tones; return Array.isArray(t) ? t : t ? Object.keys(t) : []; }, function () { return _T("tone"); }]],
   select: [["option", function (id) { return A(id).options; }, function (id) { return A(id).friendly_name || id; }]],

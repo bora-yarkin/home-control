@@ -354,24 +354,34 @@ function camIntercom(box, id) {
 
 /* ---- push to talk: hold the microphone button while talking ---- */
 
-/* An integration that can carry a dashboard's microphone to this camera (Tapo Talk) publishes `talk_path` on one of its entities and names the cameras in `talk_cameras` (docs/intercom-contract.md): the microphone goes there, as for a door call. A camera without one is talked to through its own WebRTC session. */
-function camTalkPath(id) {
-  var st = H().states,
-    found = null;
-  Object.keys(st).some(function (e) {
-    var a = st[e].attributes || {};
-    if (typeof a.talk_path === "string" && IXPATH.test(a.talk_path) && a.talk_path.indexOf("..") < 0 && Array.isArray(a.talk_cameras) && a.talk_cameras.indexOf(id) >= 0) {
-      found = a.talk_path;
-      return true;
-    }
-    return false;
-  });
-  return found;
+/* Whether a camera takes audio from the dashboard, as Home Assistant says it: `camera/capabilities` answers two_way_audio for the camera, whatever its brand. Asked once for each camera; a camera that cannot be asked is taken as not taking audio. */
+var CAMTALK = {};
+
+function camTalkCan(id) {
+  if (!CAMTALK[id])
+    CAMTALK[id] = window.HA.camera.capabilities(id).then(
+      function (c) {
+        return !!c && c.two_way_audio === true;
+      },
+      function () {
+        return false;
+      }
+    );
+  return CAMTALK[id];
 }
 
+/* The microphone button of a camera: always when its settings say On, never when they say Off, and by default (Automatic) when Home Assistant says the camera takes audio. */
 function camTalkButton(box, id, group) {
-  var d = UIDEV[id];
-  if (!d || !d.talk || !window.CameraTalk) return;
+  var d = UIDEV[id],
+    mode = d && d.talk;
+  if (mode === "off" || !window.CameraTalk) return;
+  if (mode === 1) return camTalkAdd(id, group);
+  camTalkCan(id).then(function (can) {
+    if (can && group.isConnected !== false) camTalkAdd(id, group);
+  });
+}
+
+function camTalkAdd(id, group) {
   var b = mk("div", "rnd pane", svg("mic")),
     session = null,
     held = false;
@@ -391,17 +401,12 @@ function camTalkButton(box, id, group) {
     e.stopPropagation();
     e.preventDefault();
     if (held) return;
-    var path = camTalkPath(id);
-    if (path && window.IntercomTalk && !window.IntercomTalk.available()) {
-      toast(_T("dc_talk_needs_https"));
-      return;
-    }
     held = true;
     b.classList.add("act", "wait");
     try {
       b.setPointerCapture(e.pointerId);
     } catch (x) {}
-    var s = path ? ixTalkOpen(path) : window.CameraTalk.start(id);
+    var s = window.CameraTalk.start(id);
     session = s;
     s.ready.then(
       function () {
@@ -443,20 +448,27 @@ function profileSettings(box, d, key) {
   if (d.kind === "vacuum") vacProfileEditor(box, d, key);
   if (d.kind === "camera") {
     box.appendChild(sep(_T("px_intercom"), "cam"));
+    box.appendChild(hintRow(_T("px_push_to_talk_sub")));
     box.appendChild(
-      pill("mic", _T("px_push_to_talk"), {
-        on: function () {
-          return !!d.talk;
+      selectTile(
+        _T("px_push_to_talk"),
+        function () {
+          return ["auto", "on", "off"];
         },
-        sub: function () {
-          return _T("px_push_to_talk_sub");
+        function () {
+          return d.talk === 1 ? "on" : d.talk === "off" ? "off" : "auto";
         },
-        tap: function () {
-          if (d.talk) delete d.talk;
-          else d.talk = 1;
+        function (v) {
+          if (v === "on") d.talk = 1;
+          else if (v === "off") d.talk = "off";
+          else delete d.talk;
           uiChanged();
         },
-      })
+        "mic",
+        function (v) {
+          return _T("px_talk_" + v);
+        }
+      )
     );
     ["ix.answer", "ix.reject", "ix.unlock", "ix.ring"].forEach(function (path) {
       box.appendChild(

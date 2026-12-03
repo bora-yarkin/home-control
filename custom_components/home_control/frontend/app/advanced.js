@@ -33,12 +33,12 @@ function advDevice(id) {
   return c.length === 1 ? c[0].device_id : null;
 }
 
-/* What a robot vacuum's own card already does (start, pause, resume, stop, dock and its mode, suction and water selectors) is not repeated in its advanced settings. */
+/* What a vacuum's popup already does (start, pause, resume, stop, dock) and what its appliance drives (app/appliancevac.js) is not repeated in its advanced settings. */
 /* Entities that Advanced settings leaves out: those the main popup already controls (the robot's buttons and selects, the camera's arrow pad) and the fans' countdown timer, which is not shown anywhere. */
 function advLeftOut(id, eid) {
   var d = dom(eid);
   if (dom(id) === "vacuum") {
-    if (eid === RBM || eid === RBF || eid === RBW || (typeof vacapDriven === "function" && vacapDriven(id).indexOf(eid) >= 0)) return true;
+    if (typeof vacapDriven === "function" && vacapDriven(id).indexOf(eid) >= 0) return true;
     return (
       d === "button" &&
       /(start|stop|pause|continue|resume|go_?charge|dock|return)/.test(eid) &&

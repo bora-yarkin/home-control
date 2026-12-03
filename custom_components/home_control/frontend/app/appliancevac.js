@@ -5,7 +5,7 @@
    "$room_numbers" (the same, digits as numbers),
    "$room_settings" ({room: {field: value}}, only what was chosen), "$vacuum" (the vacuum entity), "$vacuum_device" (its device id), "$set.<field>" (the choice for all rooms).
    An action that needs a word with nothing behind it is skipped. With no action Start starts the vacuum. The map is the appliance's own picture from the remote builder, whose
-   touch areas pick rooms, else the map entity. A room's own settings are kept with the dashboard, as the vacuum card's are; ap.vac.nopr turns them off.
+   touch areas pick rooms, else the map entity. A room's own settings are kept with the dashboard; ap.vac.nopr turns them off.
    ap.vac.zones {action, data, no_go, walls} asks the vacuum for its no-go zones and walls: an action that answers, and where in the answer they are.
    Everything here can also be read and written as text (app/vacsetup.js). The format is described in docs/vacuum-appliance.md. */
 
@@ -147,23 +147,9 @@ function vacapZoneGroups(ap, vacuum, mapEnt) {
   });
 }
 
-/* The rooms the map names (its `rooms` attribute: {number, name}), as a vacuum card reads them from the robot. */
+/* The rooms the map names, as [{k, l}] (vacRoomsOfMap, app/domains.js). */
 function vacapMapRooms(ap) {
-  var map = ap.slots && ap.slots.map,
-    rooms = map && apHas(map) ? A(map).rooms : null;
-  if (!rooms || typeof rooms !== "object") return [];
-  return Object.keys(rooms)
-    .map(function (k) {
-      var r = rooms[k] || {},
-        n = r.number !== undefined ? r.number : k;
-      return { k: String(n), l: String(r.name || n) };
-    })
-    .filter(function (r) {
-      return /^[A-Za-z0-9_-]{1,24}$/.test(r.k);
-    })
-    .sort(function (a, b) {
-      return Number(a.k) - Number(b.k) || a.k.localeCompare(b.k);
-    });
+  return vacRoomsOfMap(ap.slots && ap.slots.map);
 }
 
 /* The rooms: the map's own when it names any (they follow the vacuum: its room numbers change when its map is made again, so a list typed in the set-up cannot be trusted to still match them), else those listed in the set-up. A room's name is the one given on the item's settings page, else the map's, else the one listed in the set-up for that number, else its number. */
@@ -523,7 +509,7 @@ function vacapPage(b, d) {
   }
 
   apMark(b, "map");
-  /* a map entity is drawn as the vacuum card's map: scrolled to the robot, coloured as set, with names, trail and zones */
+  /* a map entity is drawn as a map: scrolled to the robot, coloured as set, with names, trail and zones */
   if (!img && mapEnt)
     vacMapView(b, {
       id: vacuum,

@@ -659,18 +659,6 @@ var POPUP_DEFS = {
       },
     };
   },
-  "rb-room": function (id) {
-    var rr = rbRooms().filter(function (x) {
-      return x.id === id;
-    })[0];
-    return {
-      title: rr ? rr.label : _T("room"),
-      icon: "home",
-      build: function (b) {
-        rbRoomPage(b, id);
-      },
-    };
-  },
   "sec-link": function (id) {
     return {
       title: _T("link_a_section"),
