@@ -225,7 +225,7 @@ var DOMAINS = {
         }, function (v) {
           domCall(id, "set_away_mode", { away_mode: v });
         }));
-      if (a.current_temperature !== undefined)
+      if (typeof a.current_temperature === "number")
         out.push(ctlInfo(_T("current_temperature"), function () {
           return domAttrText(id, "current_temperature");
         }));

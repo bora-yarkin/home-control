@@ -1,5 +1,10 @@
 /* Air conditioners and fans: dial, sliders, modes, fan block. */
 
+/* A temperature the unit reports, or null: an air conditioner that cannot read the room (one driven by infrared) reports null, which is not a temperature to print. */
+function acNum(v) {
+  return typeof v === "number" && isFinite(v) ? v : null;
+}
+
 function acSlider(id, name) {
   var a0 = A(id);
   return sliderRow({
@@ -21,17 +26,15 @@ function acSlider(id, name) {
       return V_(id) === "off" || V_(id) === "unavailable";
     },
     sub: function () {
-      var a = A(id);
+      var a = A(id),
+        set = acNum(a.temperature),
+        room = acNum(a.current_temperature);
       return (
-        (a.temperature !== undefined ? a.temperature : "—") +
+        (set !== null ? set : "—") +
         TEMPU() +
         " " +
         _T("set_2") +
-        " · " +
-        (a.current_temperature !== undefined ? a.current_temperature : "—") +
-        TEMPU() +
-        " " +
-        _T("room").toLocaleLowerCase(globalThis.HC_LANG)
+        (room !== null ? " · " + room + TEMPU() + " " + _T("room").toLocaleLowerCase(globalThis.HC_LANG) : "")
       );
     },
   });
@@ -158,7 +161,7 @@ function acDial(id) {
     sv.setAttribute("tabindex", off ? "-1" : "0");
     if (!drag && Date.now() > hold) paint(typeof a.temperature === "number" ? a.temperature : min);
     ds.textContent =
-      (a.current_temperature !== undefined ? _T("c_room_2", { x: a.current_temperature }) : "") +
+      (acNum(a.current_temperature) !== null ? _T("c_room_2", { x: a.current_temperature }) : "") +
       optionFmt(id, "hvac_mode", function (v) {
         return cap(String(v).replace(/_/g, " "));
       })(V_(id));

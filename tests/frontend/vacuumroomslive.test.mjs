@@ -8,6 +8,10 @@ import { findChrome, launch, open, serve, sleep } from "./helpers/browser.mjs";
 const chrome = findChrome();
 const skip = !chrome && !process.env.CI ? "no Chrome found (set CHROME_PATH)" : false;
 
+/* A value written into code that the browser runs: JSON, with what could end a script or a line escaped too. */
+const UNSAFE = { "<": "\\u003C", ">": "\\u003E", "\b": "\\b", "\f": "\\f", "\n": "\\n", "\r": "\\r", "\t": "\\t", "\0": "\\0", "\u2028": "\\u2028", "\u2029": "\\u2029" };
+const literal = (value) => JSON.stringify(value).replace(/[<>\b\f\n\r\t\0\u2028\u2029]/g, (c) => UNSAFE[c]);
+
 async function session(run) {
   const server = await serve();
   const browser = await launch(chrome);
@@ -22,14 +26,14 @@ async function session(run) {
 }
 
 /* The rooms the map names, given as the map integration gives them: {number: {number, name}}. */
-const onMap = (rooms) => JSON.stringify(Object.fromEntries(rooms.map(([n, name]) => [n, { number: n, name }])));
+const onMap = (rooms) => Object.fromEntries(rooms.map(([n, name]) => [n, { number: n, name }]));
 
 test("a vacuum appliance's open popup follows the rooms its map names", { timeout: 120000, skip }, async () => {
   assert.ok(chrome, "CI needs Chrome or Chromium");
   await session(async (ev) => {
-    const tiles = (sel = ".rooms .room") => ev(`[...document.querySelectorAll("${sel}")].map((x) => x.textContent.trim())`);
+    const tiles = (sel = ".rooms .room") => ev(`[...document.querySelectorAll(${literal(sel)})].map((x) => x.textContent.trim())`);
     const setMap = async (rooms) => {
-      await ev(`(() => { const s = H().states["camera.hallway_map"]; s.attributes = Object.assign({}, s.attributes, { rooms: ${onMap(rooms)} }); refresh(); })()`);
+      await ev(`(() => { const s = H().states["camera.hallway_map"]; s.attributes = Object.assign({}, s.attributes, { rooms: ${literal(onMap(rooms))} }); refresh(); })()`);
       await sleep(400);
     };
     await ev(`go("showcase")`);
@@ -58,10 +62,10 @@ test("the built-in vacuum popup follows the rooms the vacuum lists, named or not
     await ev(`(() => { window.RBV = "vacuum.hallway"; const host = document.createElement("div"); host.id = "rbhost"; document.body.appendChild(host); })()`);
     const info = (rows) => JSON.stringify({ version: 2, room_attrs: [["id", "room_name", "fan_level"], ...rows] });
     const setRooms = async (rows) => {
-      await ev(`(() => { const s = H().states["vacuum.hallway"]; s.attributes = Object.assign({}, s.attributes, { "vacuum_extend.room_info": ${JSON.stringify(info(rows))} }); refresh(); })()`);
+      await ev(`(() => { const s = H().states["vacuum.hallway"]; s.attributes = Object.assign({}, s.attributes, { "vacuum_extend.room_info": ${literal(info(rows))} }); refresh(); })()`);
       await sleep(400);
     };
-    const tiles = (sel = ".rooms .room") => ev(`[...document.querySelectorAll("#rbhost ${sel}")].map((x) => x.textContent.trim())`);
+    const tiles = (sel = ".rooms .room") => ev(`[...document.querySelectorAll(${literal("#rbhost " + sel)})].map((x) => x.textContent.trim())`);
     await setRooms([[3, "Salon", 2], [4, "Koridor", 2], [7, "Mutfak", 2]]);
     await ev(`robotCard(document.getElementById("rbhost"))`);
     await sleep(500);
