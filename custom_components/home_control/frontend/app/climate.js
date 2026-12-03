@@ -5,6 +5,28 @@ function acNum(v) {
   return typeof v === "number" && isFinite(v) ? v : null;
 }
 
+/* The room temperature of an air conditioner: the one it reports, else a temperature reading chosen for it on its set-up page (an air conditioner driven by infrared cannot read the room, so its owner links a sensor that can). A reading in the other unit is converted; one that is off, unavailable or not a number is not used. Null when there is none. */
+function acRoomTemp(id) {
+  var own = acNum(A(id).current_temperature);
+  if (own !== null) return own;
+  var items = itemsFor(id);
+  for (var i = 0; i < items.length; i++) {
+    var links = items[i].links || [];
+    for (var j = 0; j < links.length; j++) {
+      var e = links[j],
+        a = A(e),
+        unit = a.unit_of_measurement || "";
+      if (!/^sensor\./.test(e) || !svOk(e) || !(a.device_class === "temperature" || /^°[CF]$/.test(unit))) continue;
+      var v = acNum(parseFloat(V_(e)));
+      if (v === null) continue;
+      if (unit === "°F" && TEMPU() === "°C") v = ((v - 32) * 5) / 9;
+      else if (unit === "°C" && TEMPU() === "°F") v = (v * 9) / 5 + 32;
+      return Math.round(v * 10) / 10;
+    }
+  }
+  return null;
+}
+
 function acSlider(id, name) {
   var a0 = A(id);
   return sliderRow({
@@ -28,7 +50,7 @@ function acSlider(id, name) {
     sub: function () {
       var a = A(id),
         set = acNum(a.temperature),
-        room = acNum(a.current_temperature);
+        room = acRoomTemp(id);
       return (
         (set !== null ? set : "—") +
         TEMPU() +
@@ -161,7 +183,7 @@ function acDial(id) {
     sv.setAttribute("tabindex", off ? "-1" : "0");
     if (!drag && Date.now() > hold) paint(typeof a.temperature === "number" ? a.temperature : min);
     ds.textContent =
-      (acNum(a.current_temperature) !== null ? _T("c_room_2", { x: a.current_temperature }) : "") +
+      (acRoomTemp(id) !== null ? _T("c_room_2", { x: acRoomTemp(id) }) : "") +
       optionFmt(id, "hvac_mode", function (v) {
         return cap(String(v).replace(/_/g, " "));
       })(V_(id));
