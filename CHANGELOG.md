@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+### Fixed
+
+- An air conditioner that reports no room temperature (one driven by infrared reports `null`) showed "null°C room" under its name in the popup, and its dial status line did the same. The room temperature is now shown only when the unit reports a number; otherwise the line shows just the set temperature.
+
 ## [0.43.0] - 2026-12-03
 
 ### Added
