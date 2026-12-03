@@ -74,6 +74,8 @@ function vacapRoomsOf(mapRooms, listed, given = {}) {
     A: () => ({ rooms: mapRooms }),
     optionName: (id, list, v) => (id === "vacuum.v" && list === "room" && given[v]) || "",
   });
+  const dom = app("domains.js");
+  vm.runInContext(dom.slice(dom.indexOf("function vacRoomsOfMap("), dom.indexOf("/* The rooms of a vacuum: those its appliances")), c);
   vm.runInContext(src.slice(src.indexOf("function vacapMapRooms(ap)"), src.indexOf("/* The vacuum appliances of the home")), c);
   return JSON.parse(JSON.stringify(c.vacapRooms({ slots: { map: "image.m", vacuum: "vacuum.v" }, vac: { rooms: listed } })));
 }

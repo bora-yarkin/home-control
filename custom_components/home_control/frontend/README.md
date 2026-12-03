@@ -24,7 +24,7 @@ Home Assistant. Anything that Home Assistant does well (automations, helpers, gr
 | `app/homekit.js` | The devices half of the Siri and HomeKit page (decision D-24): the HomeKit Bridge (making it, pairing it), what each device is shown as, the devices on the bridge and a TV's Home key. |
 | `app/doorcall.js` | Door calls: the popup of a ringing intercom (camera, answer, end, unlock, talk, listen), opened by itself and when the dashboard is opened during a call, and the audio it uses (`docs/intercom-contract.md`). |
 | `app/kinds.js` | Guided setup of a device that has other entities (a TV's remote, a camera's second stream, pan/tilt, privacy and detection entities): finds them by itself, offers a searchable list for the rest, keeps the links with the device, and says whether a TV gets the full or the basic remote. Add a kind of device in `DEVSETUP`. |
-| `integrations.js` | Everything that is specific to one integration (xiaomi_miot, robot_vacuum_map, samsungtv_smart, apple_tv, androidtv_remote). It draws nothing and reads nothing from the page. |
+| `integrations.js` | Everything that is specific to one integration (samsungtv_smart, samsungtv, vizio, apple_tv, androidtv_remote, and the platforms that report whether a sleepy device answers); robot vacuums have no code here: the vacuum appliance is built from the entities a person chooses. It draws nothing and reads nothing from the page. |
 | `dashboard.css` | Styles. |
 | `mdi/` | Material Design Icons 7.4.47 (Apache 2.0, see `mdi/LICENSE.txt`): `index.json` is the list the icon picker searches, `a.json` to `z.json` hold the drawing paths by first letter. Same data as the npm package `@mdi/svg@7.4.47`. Nothing is fetched from the internet or from Home Assistant's own files. |
 | `vendor/hls.min.js` | hls.js 1.5.13, loaded only when HLS is needed. Same bytes as cdnjs (`sha512-bqtMkEqGSOPPb8qbYSd9gHwR7C5mgmN+Z5Uaquvhana/U9H3zppGvlLV9HOdM7eYHF/GzzhS1lOGzCMhUvYcjQ==`, source map comment removed). |
@@ -100,7 +100,8 @@ Websocket commands:
 - `config/auth/list` (administrators only)
 - `camera/webrtc/get_client_config`, `camera/webrtc/offer`, `camera/webrtc/candidate`, `camera/stream`
 - `auth/sign_path` (a camera intercom's Listen button plays the stream at `ix.listen` from an address signed for a minute)
-- `call_service` with `return_response` (`HA.serviceResponse`; xiaomi_miot only, see below)
+- `call_service` with `return_response` (`HA.serviceResponse`; the vacuum appliance's no-go zones, see `docs/vacuum-appliance.md`)
+- `camera/capabilities` (`HA.camera.capabilities`: whether a camera takes the microphone, `two_way_audio`)
 
 REST: `POST` and `DELETE` `config/automation/config/<id>` (notification rules; the same call the automation editor makes) and `config/script/config/<id>` (the room-off scripts, see below),
 `/api/camera_proxy/<entity>?token=` (snapshot behind the live picture), and the configuration flows of the Group helper (`config/config_entries/flow`, `.../options/flow`, `DELETE config/config_entries/entry/<id>`) with the websocket commands `config/entity_registry/get` and `config_entries/update`: administrators make, change, rename and delete a light group (`HA.lightGroups`, used by `app/lightgroups.js` and the add popup `app/addpopup.js`; decision D-22).
@@ -116,10 +117,6 @@ Services called: `light`, `switch`, `fan`, `climate`, `cover`, `lock`, `siren`, 
 
 When an integration changes a service or an attribute, fix it in this file only.
 
-- **xiaomi_miot** (robot vacuum): `xiaomi_miot.call_action` and `xiaomi_miot.get_properties` with the vacuum's own `siid`/`piid`/`aiid`
-  numbers (room settings, room cleaning, no-go zones, virtual walls), the `vacuum_extend.room_info` attribute, and its
-  "stop and go charge" button.
-- **robot_vacuum_map**: the map image entity and its `calibration_points`, plus the `_vacuum_position` sensor.
 - **samsungtv_smart**: `media_player.play_media` with type `send_text` (typing on the TV). The built-in `samsungtv` has none,
   so the keyboard button only shows for `samsungtv_smart` entities.
 - **apple_tv**: `apple_tv.set_keyboard_text`.

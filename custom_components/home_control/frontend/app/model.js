@@ -644,7 +644,8 @@ function cleanDev(d) {
     if (Object.keys(vx).length) c.vx = vx;
   }
   if (d.kind === "camera") {
-    if (d.talk) c.talk = 1;
+    /* the microphone button: On (1), Off ("off"), or Automatic (nothing saved): app/profiles.js */
+    if (d.talk === 1 || d.talk === "off") c.talk = d.talk;
     if (d.ix && typeof d.ix === "object") {
       var ix = {};
       [["answer", ["button", "input_button", "script", "switch"]], ["reject", ["button", "input_button", "script", "switch"]], ["unlock", ["lock", "button", "input_button", "script", "switch"]], ["ring", ["binary_sensor", "input_boolean", "event", "sensor"]]].forEach(function (g) {

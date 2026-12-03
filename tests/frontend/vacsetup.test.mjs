@@ -27,6 +27,8 @@ function world(response) {
   const model = read("model.js");
   const cut = (from, to) => model.slice(model.indexOf(from), model.indexOf(to));
   vm.runInContext("var ENTRE = /^[a-z_]+\\.[a-z0-9_]+$/;" + cut("/* An appliance's slots", "/* A status tile as a device"), ctx);
+  const dom = read("domains.js");
+  vm.runInContext(dom.slice(dom.indexOf("function vacRoomsOfMap("), dom.indexOf("/* The rooms of a vacuum: those its appliances")), ctx);
   vm.runInContext(read("appliancevac.js"), ctx);
   vm.runInContext(read("vacsetup.js"), ctx);
   ctx.asked = asked;

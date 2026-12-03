@@ -4,6 +4,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+## [0.44.0] - 2026-12-04
+
+### Changed
+
+- **No code is written for one vacuum model any more.** The vacuum popup of a vacuum that is not an appliance is the generic one (battery and readings, Start, Pause, Dock, suction, the entities of its device); the room card, the map and the settings that were written for one Xiaomi model (`xiaomi_miot` actions and its room list, the `robot_vacuum_map` entities) are gone from `integrations.js` and `app/vacuum.js`. A map, rooms and cleaning settings are the vacuum appliance's, built from the entities a person chooses; its rooms are the map's own and follow the map when it changes. The room names of a vacuum are listed from its appliance's map. Integration code that is left works for many devices (TV remotes and typing for Samsung, Apple TV, Android TV and Vizio; Fast Matter switch's connectivity sensors).
+- **Push to talk on a camera is automatic.** The microphone button appears on a camera when Home Assistant says it takes audio (`camera/capabilities`, `two_way_audio`), whatever its brand, and the camera's settings can force it On or switch it Off. The path through an integration's `talk_path` (Tapo Talk) is removed: Home Assistant now carries two-way audio itself.
+
 ## [0.43.2] - 2026-12-04
 
 ### Fixed

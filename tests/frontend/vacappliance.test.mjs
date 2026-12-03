@@ -28,6 +28,7 @@ function world(calls = []) {
   const src = read("appliancevac.js");
   ctx.setTimeout = (f) => setTimeout(f, 0);
   vm.runInContext(slice(src, "function vacapConf(", "/* One setting as the Xiaomi card"), ctx);
+  vm.runInContext(slice(read("domains.js"), "function vacRoomsOfMap(", "/* The rooms of a vacuum: those its appliances"), ctx);
   return ctx;
 }
 

@@ -93,12 +93,14 @@ test("every type of entity with choices lists them, and one without lists nothin
   assert.equal(c.optionLists("select.mode")[0].title, "Mode");
 });
 
-test("the rooms of a vacuum are a list to name, and the names of a vacuum appliance belong to its vacuum", () => {
-  const ui = { layout: { home: [], rooms: { r: [{ devs: [{ id: "", kind: "appliance", ap: { type: "vacuum", slots: { vacuum: "vacuum.v" } }, names: { room: { 7: "Kitchen" } } }] }] } }, devs: {} };
-  const c = domains(ui, { "vacuum.v": { fan_speed_list: ["quiet"] } }, { vacLiveRooms: () => [{ id: "3", name: "" }, { id: "7", name: "Mutfak" }] });
+test("the rooms of a vacuum are the rooms its appliances' maps name, a list to name, and the names of a vacuum appliance belong to its vacuum", () => {
+  const ui = { layout: { home: [], rooms: { r: [{ devs: [{ id: "", kind: "appliance", ap: { type: "vacuum", slots: { vacuum: "vacuum.v", map: "image.m" } }, names: { room: { 7: "Kitchen" } } }] }] } }, devs: {} };
+  const rooms = { 3: { number: 3, name: "" }, 7: { number: 7, name: "Mutfak" } };
+  const c = domains(ui, { "vacuum.v": { fan_speed_list: ["quiet"] }, "image.m": { rooms } }, { apHas: () => true });
   assert.deepEqual(JSON.parse(JSON.stringify(c.optionLists("vacuum.v").map((x) => [x.list, x.choices]))), [["fan_speed", ["quiet"]], ["room", ["3", "7"]]]);
   assert.equal(c.optionFmt("vacuum.v", "room")("7"), "Kitchen");
   assert.equal(c.optionFmt("vacuum.v", "room")("3"), "3");
+  assert.deepEqual(JSON.parse(JSON.stringify(c.vacRoomsOf("vacuum.other"))), [], "a vacuum with no appliance has no rooms to name");
 });
 
 test("a TV's apps are the list the dashboard itself offers, not the raw source list", () => {
