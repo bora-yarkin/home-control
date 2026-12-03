@@ -8,6 +8,8 @@ import vm from "node:vm";
 
 const BUILT = readFileSync(new URL("../../custom_components/home_control/frontend/hueplus.js", import.meta.url), "utf8");
 
+const requests = [];
+
 function load(hass) {
   const reg = { pages: {}, kinds: [], makers: [], devices: [], imports: [], playback: [], styles: [], settings: [], styles_css: [], calls: [] };
   const noop = () => undefined;
@@ -37,7 +39,10 @@ function load(hass) {
     t: (key) => key,
     editing: () => false,
     room: () => null,
-    serviceResponse: async (domain, service, data) => ({ domain, service, data, name: "Read", states: [{ entity_id: "light.plain", on: true }] }),
+    serviceResponse: async (domain, service, data) => (
+      requests.push({ domain, service, data }),
+      { data: [{ metadata: { name: "Read" }, palette: { color: [{ color: { xy: { x: 0.2, y: 0.3 } }, dimming: { brightness: 80 } }] }, actions: [{ target: { rtype: "light", rid: "bridge-light" }, action: { on: { on: true } } }] }] }
+    ),
     ui,
     areas: new Proxy({}, { get: () => noop }),
     scenes: { hidden: () => false, setHidden: noop, importFrom: noop, editLights: noop },
@@ -65,6 +70,7 @@ const HASS = {
   states: {
     "switch.bridge_sync": { state: "off", attributes: {} },
     "switch.box_sync": { state: "off", attributes: {} },
+    "light.bridge_lamp": { state: "on", attributes: { hue_light_id: "bridge-light" } },
     "switch.something": { state: "off", attributes: {} },
     "scene.arctic": { state: "unknown", attributes: { name: "Arctic aurora", is_dynamic: true, group_name: "Bora" } },
     "scene.static": { state: "unknown", attributes: { name: "Reading", is_dynamic: false, group_name: "Bora" } },
@@ -80,7 +86,7 @@ const HASS = {
     "scene.static": entity("hue", "s2", { device_id: "room" }),
     "scene.other": entity("homekit", "s3"),
   },
-  services: { hue_plus: { import_hue_scene: {} } },
+  services: { hue_plus: { raw_request: {} } },
 };
 
 test("the Spotify sync and the sync box are devices of the Lights section, and nothing else is", () => {
@@ -120,8 +126,9 @@ test("only Hue's live scenes can be imported, and they are read from the bridge 
   assert.equal(source.available(), true);
   assert.deepEqual(JSON.parse(JSON.stringify(source.list())), [{ id: "scene.arctic", name: "Arctic aurora", group: "Bora" }]);
   const read = await source.read("scene.arctic");
-  assert.equal(read.service, "import_hue_scene");
-  assert.deepEqual(JSON.parse(JSON.stringify(read.data)), { entity_id: "scene.arctic" });
+  assert.deepEqual(JSON.parse(JSON.stringify(requests)), [{ domain: "hue_plus", service: "raw_request", data: { resource: "scene", id: "s1" } }]);
+  assert.equal(read.name, "Read");
+  assert.deepEqual(JSON.parse(JSON.stringify(read.palette)), [{ xy: [0.2, 0.3], b: 100 }]);
   const without = load({ ...HASS, services: {} });
   assert.equal(without.imports[0].available(), false);
 });
@@ -133,7 +140,7 @@ test("Hue's static scenes are imported as classic scenes, with what the bridge s
   assert.equal(source.available(), true);
   assert.deepEqual(JSON.parse(JSON.stringify(source.list())), [{ id: "scene.static", name: "Reading", group: "Bora" }]);
   const read = await source.read("scene.static");
-  assert.deepEqual(JSON.parse(JSON.stringify(read)), { name: "Read", lights: [{ entity_id: "light.plain", on: true }] });
+  assert.deepEqual(JSON.parse(JSON.stringify(read)), { name: "Read", lights: [{ entity_id: "light.bridge_lamp", on: true }] });
   assert.equal(load({ ...HASS, services: {} }).imports.find((x) => x.id === "hue-classic").available(), false);
 });
 

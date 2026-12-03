@@ -89,19 +89,13 @@ function hueStaticScenes() {
     });
 }
 
-/* Reading a Hue scene from the bridge, to import it, is a service of Hue Plus. */
-function hueImportable() {
-  var s = H().services;
-  return !!(s && s.hue_plus && s.hue_plus.import_hue_scene);
-}
-
 /* The colours of a Hue scene, read once from the bridge, as CSS colours for the light panel's scene tiles. */
 var LP_SCENEPAL = {};
 
 function hueScenePalette(id, done) {
   if (LP_SCENEPAL[id]) return done(LP_SCENEPAL[id]);
   if (!hueImportable()) return;
-  serviceResponse("hue_plus", "import_hue_scene", { entity_id: id })
+  hueReadScene(id)
     .then(function (r) {
       if (!r || !r.palette || !r.palette.length) return;
       LP_SCENEPAL[id] = r.palette.map(function (c) {
@@ -144,7 +138,7 @@ var HSLEVELS = {};
 function hueSceneLevels(id, then) {
   if (HSLEVELS[id]) return then(HSLEVELS[id]);
   if (!hueImportable()) return;
-  serviceResponse("hue_plus", "import_hue_scene", { entity_id: id })
+  hueReadScene(id)
     .then(function (r) {
       var map = {},
         sum = 0,

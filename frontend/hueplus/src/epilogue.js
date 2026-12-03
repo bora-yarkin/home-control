@@ -154,7 +154,7 @@
       });
     },
     read: function (id) {
-      return serviceResponse("hue_plus", "import_hue_scene", { entity_id: id });
+      return hueReadScene(id);
     },
   });
 
@@ -174,7 +174,7 @@
       });
     },
     read: function (id) {
-      return serviceResponse("hue_plus", "import_hue_scene", { entity_id: id }).then(function (r) {
+      return hueReadScene(id).then(function (r) {
         return { name: r.name, lights: r.states };
       });
     },

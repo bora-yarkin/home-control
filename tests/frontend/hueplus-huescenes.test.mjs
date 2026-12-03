@@ -210,7 +210,7 @@ function sceneContext(kept = {}) {
     H: () => ({
       states,
       entities: { "scene.nebula": { platform: "hue_plus", device_id: "d" }, "light.room": { platform: "hue_plus" }, "light.bed": { platform: "hue_plus" }, "light.lamp": { platform: "hue_plus" }, "light.desk": { platform: "hue_plus" } },
-      services: { hue_plus: { import_hue_scene: {} } },
+      services: { hue_plus: { raw_request: {} } },
     }),
     V_: (id) => (states[id] || {}).state || "off",
     HFROZEN: {},
@@ -222,7 +222,8 @@ function sceneContext(kept = {}) {
       calls.push(["now", ...a]);
       return Promise.resolve();
     },
-    serviceResponse: () =>
+    hueImportable: () => true,
+    hueReadScene: () =>
       Promise.resolve({ states: [{ entity_id: "light.bed", on: true, brightness: 215 }, { entity_id: "light.lamp", on: true, brightness: 67 }, { entity_id: "light.desk", on: true, brightness: 67 }] }),
     setTimeout: (fn) => fn(),
   };
