@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+## [0.43.0] - 2026-12-03
+
+### Added
+
+- **Names for the choices of any dropdown that takes its choices from a device.** On an item's settings page (Customize) a new section, "Names of the choices", lists every choice of the dropdowns of its entity, each with a field for your own name (up to 24 characters): an air conditioner's mode, fan speed, swing and preset; a fan's mode; a TV's apps and sound mode; a select's options; a robot vacuum's suction; a humidifier's, water heater's and siren's choices. The dropdowns, the air conditioner's dial and a remote's apps show your name; what is sent to Home Assistant is still the real choice, so nothing about the device changes. Leave a name empty for the default. This replaces renaming modes with a package or script.
+
 ## [0.42.0] - 2026-12-02
 
 ### Changed

@@ -159,18 +159,25 @@ function acDial(id) {
     if (!drag && Date.now() > hold) paint(typeof a.temperature === "number" ? a.temperature : min);
     ds.textContent =
       (a.current_temperature !== undefined ? _T("c_room_2", { x: a.current_temperature }) : "") +
-      cap(String(V_(id)).replace(/_/g, " "));
+      optionFmt(id, "hvac_mode", function (v) {
+        return cap(String(v).replace(/_/g, " "));
+      })(V_(id));
   };
   reg(c.refresh);
   return c;
 }
 
-/* Modes are listed in the order Home Assistant gives them, with the names the air conditioner's own configuration (packages/all_ac.yaml) chooses. Only the fixed Home Assistant mode id "fan_only" is shown as "Fan". */
+/* Modes are listed in the order Home Assistant gives them. A choice is shown with the name the person gave it on the item's settings page (names, app/customize.js), else, for the fixed Home Assistant mode id "fan_only", as "Fan", else as its own id in words. */
 var AC_WORDS = { fan_only: _T("fan") };
 
-function acWord(v) {
-  var k = String(v).toLowerCase();
-  return AC_WORDS[k] || cap(String(v).replace(/_/g, " "));
+/* A choice in words, before anyone has given it a name. */
+function acWordPlain(v) {
+  return AC_WORDS[String(v).toLowerCase()] || cap(String(v).replace(/_/g, " "));
+}
+
+/* The text of the choices of one list of an entity, for a dropdown. */
+function acWordsOf(id, list) {
+  return optionFmt(id, list, acWordPlain);
 }
 
 /* TARGET_TEMPERATURE_RANGE (2) while the unit keeps two targets (heat/cool): one slider for each. */
@@ -238,7 +245,7 @@ function acSelects(b, id) {
         call("climate", "set_hvac_mode", { entity_id: id, hvac_mode: v });
       },
       null,
-      acWord
+      acWordsOf(id, "hvac_mode")
     )
   );
   /* only what the unit reports */
@@ -264,7 +271,7 @@ function acSelects(b, id) {
           call("climate", x[2], data);
         },
         null,
-        acWord
+        acWordsOf(id, x[1])
       )
     );
   });
@@ -285,9 +292,10 @@ function isManualMode(id) {
   return /^(favorite|manual)$/i.test(A(id).preset_mode || "");
 }
 
-function modeWord(v) {
+function modeWordPlain(v) {
   return /^favorite$/i.test(v) ? _T("manual") : cap(v);
 }
+
 
 function fanBlock(b, id, name) {
   var box = mk("div"),
@@ -391,7 +399,7 @@ function fanBlock(b, id, name) {
           call("fan", "set_preset_mode", { entity_id: id, preset_mode: v });
         },
         "tune",
-        modeWord
+        optionFmt(id, "preset_mode", modeWordPlain)
       )
     );
   if (g.children.length) b.appendChild(g);

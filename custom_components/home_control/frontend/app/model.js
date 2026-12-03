@@ -492,7 +492,7 @@ function cleanActs(o) {
   return out;
 }
 
-/* An item's own colour, gestures, confirmation, state texts and visibility (app/customize.js). */
+/* An item's own colour, gestures, confirmation, state texts, names of its choices and visibility (app/customize.js). */
 function cleanCustom(d, c) {
   var text = function (t) {
     return typeof t === "string" && t.trim() && t.length <= 80 ? t : "";
@@ -514,6 +514,33 @@ function cleanCustom(d, c) {
   if (iff.length) c.txtif = iff;
   var when = Array.isArray(d.when) ? d.when.slice(0, 4).map(cleanCond).filter(Boolean) : [];
   if (when.length) c.when = when;
+  var names = cleanOptionNames(d.names);
+  if (Object.keys(names).length) c.names = names;
+}
+
+/* The names a person gave the choices of the dropdowns of an item's entity (optionLists, app/domains.js): per list (its id, such as "fan_mode" or "source"), per choice, a text of at most 24 characters. At most 12 lists and 60 names for each are kept; nothing else. */
+function cleanOptionNames(n) {
+  var out = {};
+  if (!n || typeof n !== "object" || Array.isArray(n)) return out;
+  Object.keys(n)
+    .filter(function (list) {
+      return /^[a-z][a-z_]{0,31}$/.test(list);
+    })
+    .slice(0, 12)
+    .forEach(function (list) {
+      var from = n[list];
+      if (!from || typeof from !== "object" || Array.isArray(from)) return;
+      var to = {},
+        count = 0;
+      Object.keys(from).forEach(function (choice) {
+        var t = from[choice];
+        if (count >= 60 || choice.length > 80 || typeof t !== "string" || !t.trim() || t.length > 24) return;
+        to[choice] = t.trim();
+        count++;
+      });
+      if (count) out[list] = to;
+    });
+  return out;
 }
 
 /* The look of the whole dashboard and the defaults per type of entity. */
