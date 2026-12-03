@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+### Removed
+
+- **The hidden microphone frame is gone.** It was meant to give a dashboard on plain `http` a microphone through a frame of Home Assistant's `https` address; it did not work. Talking to a camera or a door call on plain `http` now says it needs `https`, as a browser's own refusal does. The `/home_control_mic_frame` page and its code are deleted.
+
 ## [0.44.0] - 2026-12-04
 
 ### Changed
