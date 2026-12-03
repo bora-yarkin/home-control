@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+## [0.43.2] - 2026-12-04
+
+### Fixed
+
+- **An air conditioner that cannot read the room uses a temperature reading you link to it.** One driven by infrared reports no room temperature, so the popup, the dial and the tile showed none even when a temperature sensor was linked under Readings on its set-up page. The room temperature is now the unit's own when it reports one, else the first linked temperature reading that has a number (a reading in the other unit is converted); with none, the line shows only the set temperature. The set-up page's Readings hint says so.
+
 ## [0.43.1] - 2026-12-04
 
 ### Fixed

@@ -84,21 +84,31 @@ function optionLists(id) {
     });
 }
 
+/* Every item on any page that stands for this entity (itemEntity, app/customize.js): the item of a device, or an appliance's own entity. */
+function itemsFor(id) {
+  var out = [],
+    lists = allSectionLists().concat(
+      Object.keys(UI.devs || {}).map(function (r) {
+        return [{ devs: UI.devs[r] || [] }];
+      })
+    );
+  lists.forEach(function (secs) {
+    (secs || []).forEach(function (s) {
+      (s.devs || []).forEach(function (d) {
+        if (itemEntity(d) === id) out.push(d);
+      });
+    });
+  });
+  return out;
+}
+
 /* The name given to one choice of one list of an entity, from the first item on any page that names it, else "". */
 function optionName(id, list, v) {
-  var lists = allSectionLists().concat(
-    Object.keys(UI.devs || {}).map(function (r) {
-      return [{ devs: UI.devs[r] || [] }];
-    })
-  );
-  for (var i = 0; i < lists.length; i++)
-    for (var j = 0; j < (lists[i] || []).length; j++) {
-      var devs = lists[i][j].devs || [];
-      for (var k = 0; k < devs.length; k++) {
-        var n = devs[k].names && itemEntity(devs[k]) === id && devs[k].names[list];
-        if (n && typeof n[v] === "string" && n[v]) return n[v];
-      }
-    }
+  var items = itemsFor(id);
+  for (var i = 0; i < items.length; i++) {
+    var n = items[i].names && items[i].names[list];
+    if (n && typeof n[v] === "string" && n[v]) return n[v];
+  }
   return "";
 }
 

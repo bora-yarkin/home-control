@@ -1022,9 +1022,8 @@ function acRow(id, key, name, icon) {
       return V_(id) === "heat" ? "heat" : "climate";
     },
     sub: function () {
-      var a = A(id),
-        c = a.current_temperature;
-      return typeof c === "number" ? _T("room") + " " + Math.round(c * 10) / 10 + TEMPU() : "";
+      var c = acRoomTemp(id);
+      return c !== null ? _T("room") + " " + Math.round(c * 10) / 10 + TEMPU() : "";
     },
     val: function () {
       if (!svOk(id)) return _T("unavailable");

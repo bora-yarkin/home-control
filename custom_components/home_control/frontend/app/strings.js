@@ -1271,7 +1271,7 @@ var EN = {
   "device_setup": "Set up",
   "nothing_linked_yet": "Nothing linked yet",
   "ac_controls_hint": "Switches, selects, numbers, scripts and buttons of the air conditioner: power, mode, fan, swing, temperature, sleep, eco",
-  "ac_readings_hint": "Readings: temperature, humidity, power, filter state, errors",
+  "ac_readings_hint": "Readings: temperature, humidity, power, filter state, errors. A temperature reading here is the room temperature when the air conditioner reports none.",
   "vacuum_rooms_hint": "Buttons and selects for rooms, zones, spot cleaning and the dock",
   "vacuum_care_hint": "Brushes, filter, bin, water tank and cleaning statistics",
   "vacuum_options_hint": "Do not disturb, volume, carpet mode, suction and water",

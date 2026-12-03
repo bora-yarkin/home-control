@@ -1271,7 +1271,7 @@ LANGS["tr"] = {
   "device_setup": "Kur",
   "nothing_linked_yet": "Henüz bağlı bir şey yok",
   "ac_controls_hint": "Klimanın anahtar, seçim, sayı, betik ve düğmeleri: güç, mod, fan, salınım, sıcaklık, uyku, eko",
-  "ac_readings_hint": "Değerler: sıcaklık, nem, güç, filtre durumu, hatalar",
+  "ac_readings_hint": "Okumalar: sıcaklık, nem, güç, filtre durumu, hatalar. Klima oda sıcaklığını bildirmiyorsa, buradaki bir sıcaklık okuması oda sıcaklığı olarak kullanılır.",
   "vacuum_rooms_hint": "Odalar, bölgeler, nokta temizliği ve istasyon için düğme ve seçimler",
   "vacuum_care_hint": "Fırçalar, filtre, hazne, su tankı ve temizlik istatistikleri",
   "vacuum_options_hint": "Rahatsız etmeyin, ses düzeyi, halı modu, emiş ve su",
