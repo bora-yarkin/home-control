@@ -40,7 +40,6 @@ ORDER = (
     "huerooms.js",
     "huesync.js",
     "huescenes.js",
-    "huescenread.js",
     "huenewscene.js",
     "huestyle.js",
     "epilogue.js",

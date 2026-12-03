@@ -400,17 +400,12 @@ export function makeHass(query, home = null) {
           calls.push({ domain: msg.domain, service: msg.service, data: msg.service_data, response: true });
           if (msg.domain === "hue_plus" && msg.service === "get_resources") return Promise.resolve({ response: (home && home.hueResources) || resources });
 
-          if (msg.domain === "hue_plus" && msg.service === "raw_request" && msg.service_data.resource === "scene")
+          if (msg.domain === "hue_plus" && msg.service === "import_hue_scene")
             return Promise.resolve({
               response: {
-                data: [{
-                  metadata: { name: "Arctic aurora" }, speed: 0.55,
-                  palette: { color: [{ color: { xy: { x: 0.2072, y: 0.4525 } }, dimming: { brightness: 100 } }, { color: { xy: { x: 0.1868, y: 0.3328 } }, dimming: { brightness: 100 } }, { color: { xy: { x: 0.1541, y: 0.0844 } }, dimming: { brightness: 100 } }] },
-                  actions: [
-                    { target: { rtype: "light", rid: "light-1" }, action: { on: { on: true }, dimming: { brightness: 56 }, color_temperature: { mirek: 447 } } },
-                    { target: { rtype: "light", rid: "light-2" }, action: { on: { on: false } } },
-                  ],
-                }],
+                name: "Arctic aurora", live: true, speed: 0.55, brightness: 200, lights: ["light.desk_lamp", "light.shelf_strip"],
+                palette: [{ xy: [0.2072, 0.4525], b: 100 }, { xy: [0.1868, 0.3328], b: 100 }, { xy: [0.1541, 0.0844], b: 100 }],
+                states: [{ entity_id: "light.desk_lamp", on: true, brightness: 143, k: 2237 }, { entity_id: "light.shelf_strip", on: false }],
               },
             });
           if (msg.domain === "home_control" && msg.service === "get_library") return Promise.resolve({ response: (home && home.library) || { scenes: [], areas: [], presets: [] } });
@@ -433,7 +428,7 @@ export function makeHass(query, home = null) {
     services: {
       light: { turn_on: {}, turn_off: {} }, switch: { turn_on: {}, turn_off: {} }, select: { select_option: {} },
       number: { set_value: {} }, button: { press: {} }, scene: { turn_on: {} },  update: { install: {} },
-      ...(withSync ? { hue_plus: Object.fromEntries(["get_resources", "raw_request", "set_effect", "set_style", "configure_light", "timed_effect", "signal", "create_routine", "configure_button", "set_streaming_end_state", "stream_colors", "stop_streaming", "trigger_automation", "set_motion_area", "create_motion_area", "set_motion_area_lights", "delete_motion_area", "update_routine", "update_automation", "delete_automation", "set_auto_update", "check_for_update", "install_bridge_update", "set_zigbee_channel", "search_for_devices", "remove_matter_fabric", "revoke_app", "update_entertainment_area", "import_hue_scene", "create_scene", "update_scene", "delete_scene", "create_daily_smart_scene", "set_name"].map((s) => [s, {}])) } : {}),
+      ...(withSync ? { hue_plus: Object.fromEntries(["get_resources", "set_effect", "set_style", "configure_light", "timed_effect", "signal", "create_routine", "configure_button", "set_streaming_end_state", "stream_colors", "stop_streaming", "trigger_automation", "set_motion_area", "create_motion_area", "set_motion_area_lights", "delete_motion_area", "update_routine", "update_automation", "delete_automation", "set_auto_update", "check_for_update", "install_bridge_update", "set_zigbee_channel", "search_for_devices", "remove_matter_fabric", "revoke_app", "update_entertainment_area", "import_hue_scene", "create_scene", "update_scene", "delete_scene", "create_daily_smart_scene", "set_name"].map((s) => [s, {}])) } : {}),
       home_control: Object.fromEntries(["scene_start", "scene_update", "scene_freeze", "scene_play", "scene_stop", "scene_save", "scene_delete", "area_save", "area_delete", "locate_light", "get_library"].map((s) => [s, {}])),
     },
     config: { unit_system: { temperature: "°C" }, time_zone: "UTC", language: "en", components: [], ...(home ? { ...home.config, components: [] } : {}) },

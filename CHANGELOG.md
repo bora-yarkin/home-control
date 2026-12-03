@@ -6,7 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ### Changed
 
-- **Home Control carries what it knows of Hue's lights, and reads Hue scenes itself.** The declaration Hue Plus used to ship (`home_control.json`: the commands per second the bridge takes, the effects that can be played with a colour, the effects catalogue, separating the zones of a gradient light, and that Hue Plus replaces the Hue integration) is now Home Control's own (`live/hue_plus.json`) and is used whenever Hue Plus is installed, whatever release of it. Importing a Hue scene as a live or a classic scene, and the colours shown on a Hue scene's tile, now read the scene from the bridge through Hue Plus's `raw_request` action instead of its `import_hue_scene` action, so they work with Hue Plus 0.29.0 and later without it.
+- **Home Control carries what it knows of Hue's lights.** The declaration Hue Plus used to ship (`home_control.json`: the commands per second the bridge takes, the effects that can be played with a colour, the effects catalogue, separating the zones of a gradient light, and that Hue Plus replaces the Hue integration) is now Home Control's own (`live/hue_plus.json`) and is used whenever Hue Plus is installed, whatever release of it. Reading a Hue scene to import it stays Hue Plus's: Home Control imports what its `import_hue_scene` action returns.
 
 ## [0.45.0] - 2026-12-04
 
