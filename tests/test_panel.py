@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The integration serves the dashboard's files and registers its panel."""
 
-import base64
-import hashlib
 import json
 from pathlib import Path
 
@@ -11,7 +9,6 @@ from homeassistant.config_entries import ConfigEntryState
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.home_control.const import CONF_ADMIN_ONLY, CONF_TITLE, CONF_URL_PATH, DOMAIN
-from custom_components.home_control.micframe import URL_MIC_FRAME
 
 FRONTEND = Path(__file__).parent.parent / "custom_components" / "home_control" / "frontend"
 
@@ -97,28 +94,3 @@ async def test_the_settings_form_saves_what_is_typed_and_refuses_a_bad_or_taken_
     assert done["type"] == "create_entry" and done["data"]["title"] == "House"
     await hass.async_block_till_done()
     assert hass.data[DATA_PANELS]["house"].sidebar_title == "House" and hass.data[DATA_PANELS]["house"].require_admin is True
-
-
-async def test_the_microphone_page_can_be_framed_by_an_http_dashboard_and_runs_only_its_own_script(hass, hass_client_no_auth):
-    await _setup(hass)
-    client = await hass_client_no_auth()
-    response = await client.get("/home_control_mic_frame")
-    assert response.status == 200
-    # Home Assistant's header middleware adds this to every response; the page's own response is already sent when it runs.
-    assert "X-Frame-Options" not in response.headers
-    policy = response.headers["Content-Security-Policy"]
-    assert "frame-ancestors http: https:" in policy and "default-src 'none'" in policy and "script-src 'sha256-" in policy
-    assert response.headers["Permissions-Policy"] == "microphone=(self)"
-    assert "getUserMedia" in await response.text()
-
-
-async def test_the_microphone_page_is_served_with_a_policy_that_lets_exactly_its_script_run(hass, hass_client):
-    await _setup(hass)
-    client = await hass_client()
-    response = await client.get(URL_MIC_FRAME)
-    assert response.status == 200
-    page = await response.text()
-    assert page.count("<script>") == 1 and page.count("</script>") == 1
-    script = page.split("<script>")[1].split("</script>")[0]
-    digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
-    assert f"script-src 'sha256-{digest}'" in response.headers["Content-Security-Policy"]

@@ -353,14 +353,6 @@ var route={
 
 /* ---- voice ---- */
 
-/* The https address of this Home Assistant (its external URL), where a microphone can be used when the page itself is on plain http. null when there is none. */
-function secureOrigin(){
- try{
-  var u=new URL(hass&&hass.config&&hass.config.external_url||"");
-  return u.protocol==="https:"?u.origin:null;
- }catch(e){return null}
-}
-
 /* The address of the panel, for a notification that opens it. */
 function panelPath(){
  try{return window.parent.location.pathname||"/"}
@@ -549,7 +541,6 @@ window.HA={
  camera:camera,
  route:route,
  signPath:signPath,
- secureOrigin:secureOrigin,
  panelPath:panelPath,
  automations:automations,
  scripts:scripts,
