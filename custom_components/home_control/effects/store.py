@@ -118,17 +118,13 @@ class EffectsStore:
 
     def plugins(self) -> list[dict[str, Any]]:
         """The loaded plus integrations: [{id, name, menu (the script, or "" when there is none), version, replaces}]."""
-        return [
-            {
-                "id": p.domain,
-                "name": p.name,
-                "menu": p.menu_url or "",
-                "version": self._providers.versions.get(p.domain, ""),
-                "replaces": list(p.replaces),
-            }
-            for p in self._providers.declared.values()
-            if p.domain in self._hass.config.components
-        ]
+        out = []
+        for p in self._providers.declared.values():
+            if p.domain not in self._hass.config.components:
+                continue
+            menu, version = self._providers.menu_of(p)
+            out.append({"id": p.domain, "name": p.name, "menu": menu, "version": version, "replaces": list(p.replaces)})
+        return out
 
     def add(self, raw: Any) -> tuple[str | None, Catalogue]:
         """Validates and keeps a file. Returns its id (None when it has problems) and what was read, with the problems."""

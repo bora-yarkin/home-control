@@ -195,14 +195,16 @@ async def test_the_plugins_listed_are_the_loaded_integrations_with_what_they_bri
         "hue_plus", {**HUE_DECLARATION, "menu": {"url": "/hue_plus_static/menu.js"}, "replaces": ["hue"]}
     )
     entry.runtime_data.providers.declared["other_plus"] = providers_module.parse("other_plus", HUE_DECLARATION)
+    entry.runtime_data.providers.own_version = "9.9.9"
     assert (await ask(client, "plugins"))["result"]["plugins"] == []
     hass.config.components.update({"hue_plus", "other_plus"})
     listed = {p["id"]: p for p in (await ask(client, "plugins"))["result"]["plugins"]}
     assert listed["hue_plus"] == {
         "id": "hue_plus",
         "name": "Hue Plus",
-        "menu": "/hue_plus_static/menu.js",
-        "version": "",
+        # Home Control carries Hue Plus's pages itself: they win over a script an older Hue Plus still declares, and are named by Home Control's version.
+        "menu": "/home_control_static/hueplus.js",
+        "version": "9.9.9",
         "replaces": ["hue"],
     }
     assert (

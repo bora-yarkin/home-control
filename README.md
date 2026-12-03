@@ -70,7 +70,7 @@ If you used an earlier version through a `panel_custom` entry in `configuration.
 - [User manual](docs/manual/README.md), also linked from Settings inside the dashboard
 - [Setting it up with an AI assistant](docs/ai-setup.md)
 
-If you have Philips Hue lights, [Philips Hue Plus](https://github.com/bora-yarkin/hue-plus) adds Hue's scenes, effects, gradient styles and Spotify sync to the dashboard.
+If you have Philips Hue lights, [Philips Hue Plus](https://github.com/bora-yarkin/hue-plus) is a backend integration for everything Hue (scenes, effects, gradient styles, bridge settings, Spotify sync). When it is installed the dashboard shows the Hue pages in Settings, in the scene tools and on Hue lights; without it none of them is loaded.
 
 ## For developers
 

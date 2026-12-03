@@ -14,8 +14,9 @@ from pathlib import Path
 LIVE = Path(__file__).resolve().parents[2] / "custom_components" / "home_control" / "live"
 
 # Connect the package to Home Assistant; every other module is pure.
-THIN = {"__init__", "setup", "services", "spec", "websocket", "hass_driver", "providers", "resolve", "actions"}
-BRAND_EXEMPT = set()
+THIN = {"__init__", "setup", "services", "spec", "websocket", "hass_driver", "providers", "resolve", "actions", "builtin_pages"}
+# The table of pages Home Control carries for one integration (decision D-51): a brand named on purpose, in this file only.
+BRAND_EXEMPT = {"builtin_pages"}
 # What the thin files may take from outside the package (relative to home_control).
 ALLOWED_OUTSIDE = {"const", "service_support", "fieldspec", "effects"}
 BRANDS = re.compile(r"hue_plus|hue plus|philips|govee|tuya|ikea", re.IGNORECASE)  # a brand, not the colour term "hue"
