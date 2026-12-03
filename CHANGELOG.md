@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+### Changed
+
+- **Home Control carries what it knows of Hue's lights.** The declaration Hue Plus used to ship (`home_control.json`: the commands per second the bridge takes, the effects that can be played with a colour, the effects catalogue, separating the zones of a gradient light, and that Hue Plus replaces the Hue integration) is now Home Control's own (`live/hue_plus.json`) and is used whenever Hue Plus is installed, whatever release of it. Reading a Hue scene to import it stays Hue Plus's: Home Control imports what its `import_hue_scene` action returns.
+
 ## [0.45.0] - 2026-12-04
 
 ### Changed

@@ -5,7 +5,7 @@ imported in either direction: the integration declares itself in a file and prov
 
 ## `home_control.json`
 
-A file of that name in the integration's folder (`custom_components/<domain>/home_control.json`), read when Home Control starts. See
+(Hue Plus is the exception: Home Control carries its declaration itself, `live/hue_plus.json`, decision D-52.) A file of that name in the integration's folder (`custom_components/<domain>/home_control.json`), read when Home Control starts. See
 `custom_components/home_control/live/providers.py` for every field and what it checks.
 
 ```json

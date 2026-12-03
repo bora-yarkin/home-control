@@ -565,3 +565,47 @@ async def test_a_zone_gets_its_lights_unique_id_at_start_even_before_its_plus_in
     assert _attach_identities(hass, providers, entry.runtime_data.library) is True
     lights = entry.runtime_data.library.areas["room"]["lights"]
     assert [(x["uid"], x["alt"]) for x in lights] == [("L1_zone_1", "L1"), ("L1_zone_2", "L1")]
+
+
+def test_what_home_control_carries_for_hue_plus_is_a_valid_declaration_that_says_what_hue_needs():
+    """The declaration Home Control carries for Hue Plus (``live/hue_plus.json``): its lights, rate, effects, catalogue, zones and what it replaces."""
+    import json
+
+    from custom_components.home_control.live.builtin_pages import BUILT_IN_DECLARATIONS
+
+    raw = json.loads(BUILT_IN_DECLARATIONS["hue_plus"].read_text(encoding="utf-8"))
+    assert "menu" not in raw, "the pages are Home Control's own, not a script Hue Plus serves"
+    provider = providers_module.parse("hue_plus", raw)
+    assert provider.catalogue_problems == () and provider.catalogue and provider.groups
+    assert (
+        provider.lights["hue_plus"].rate == 8.0 and provider.lights["hue_plus"].group == "hue:plus" and provider.lights["hue_plus"].effects
+    )
+    assert provider.lights["hue_plus"].parent == "_zone_[0-9]+$" and provider.lights["hue"].rate == 8.0
+    assert provider.effects == {"candle", "fire", "sparkle", "glisten", "opal", "prism", "underwater", "cosmos", "sunbeam", "enchant"}
+    assert provider.play_effect == "play_effect" and provider.set_effect == "set_effect"
+    assert provider.replaces == ("hue",)
+    assert (provider.separate_zones.service, provider.separate_zones.light_field, provider.separate_zones.data) == (
+        "set_style",
+        "light",
+        {"style": "segmented"},
+    )
+
+
+async def test_the_scan_uses_the_declaration_home_control_carries_for_an_installed_hue_plus(hass):
+    """Hue Plus ships no declaration file any more; an older release that still does is overruled by Home Control's own."""
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    from custom_components.home_control.live.providers import Providers
+
+    home = SimpleNamespace(version="0.45.0", file_path=Path("/nonexistent"))
+    hue = SimpleNamespace(version="0.29.0", file_path=Path("/nonexistent"))
+    other = SimpleNamespace(version="1.0", file_path=Path("/nonexistent"))
+    with patch(
+        "custom_components.home_control.live.providers.async_get_custom_components",
+        return_value={"home_control": home, "hue_plus": hue, "other": other},
+    ):
+        providers = Providers(hass)
+        await providers.async_scan()
+    assert list(providers.declared) == ["hue_plus"] and providers.declared["hue_plus"].name == "Hue Plus"
+    assert providers.versions["hue_plus"] == "0.29.0" and providers.own_version == "0.45.0"

@@ -51,7 +51,7 @@ from homeassistant.loader import async_get_custom_components
 
 from ..const import DOMAIN
 from ..effects.catalogue import Effect, Group, parse_effects
-from .builtin_pages import BUILT_IN_MENUS
+from .builtin_pages import BUILT_IN_DECLARATIONS, BUILT_IN_MENUS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -210,7 +210,8 @@ class Providers:
         own = components.get(DOMAIN)
         self.own_version = str(own.version or "") if own is not None else ""
         for domain, integration in components.items():
-            path = integration.file_path / DECLARATION
+            # What Home Control carries for an integration wins over a file the integration still ships (an older release of it).
+            path = BUILT_IN_DECLARATIONS.get(domain) or integration.file_path / DECLARATION
             if not await self.hass.async_add_executor_job(path.is_file):
                 continue
             try:
