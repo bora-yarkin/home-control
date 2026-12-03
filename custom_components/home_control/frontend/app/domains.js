@@ -63,7 +63,10 @@ var OPTION_SOURCES = {
     ["source", optionSourceTv, function () { return _T("apps"); }],
     ["sound_mode", function (id) { return A(id).sound_mode_list; }, function () { return _T("sound_mode"); }],
   ],
-  vacuum: [["fan_speed", function (id) { return A(id).fan_speed_list; }, function () { return _T("vac_fan_speed"); }]],
+  vacuum: [
+    ["fan_speed", function (id) { return A(id).fan_speed_list; }, function () { return _T("vac_fan_speed"); }],
+    ["room", function (id) { return typeof vacLiveRooms === "function" ? vacLiveRooms(id).map(function (r) { return r.id; }) : []; }, function () { return _T("rooms"); }],
+  ],
   siren: [["tone", function (id) { var t = A(id).available_tones; return Array.isArray(t) ? t : t ? Object.keys(t) : []; }, function () { return _T("tone"); }]],
   select: [["option", function (id) { return A(id).options; }, function (id) { return A(id).friendly_name || id; }]],
   input_select: [["option", function (id) { return A(id).options; }, function (id) { return A(id).friendly_name || id; }]],
@@ -92,7 +95,7 @@ function optionName(id, list, v) {
     for (var j = 0; j < (lists[i] || []).length; j++) {
       var devs = lists[i][j].devs || [];
       for (var k = 0; k < devs.length; k++) {
-        var n = devs[k].id === id && devs[k].names && devs[k].names[list];
+        var n = devs[k].names && itemEntity(devs[k]) === id && devs[k].names[list];
         if (n && typeof n[v] === "string" && n[v]) return n[v];
       }
     }

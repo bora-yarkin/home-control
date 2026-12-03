@@ -66,13 +66,37 @@ test("a setting's choices keep the order given for them", () => {
 const APPDIR = new URL("../../custom_components/home_control/frontend/app/", import.meta.url);
 const app = (f) => readFileSync(new URL(f, APPDIR), "utf8");
 
-test("the rooms listed are used, else the map's own, by number", () => {
-  const c = vm.createContext({ vacapConf: (ap) => ap.vac, apHas: () => true, A: () => ({ rooms: { 5: { number: 5, name: "Kitchen" }, 3: { number: 3, name: "Living" }, x: { name: "bad key!" , number: "a b"} } }) });
-  vm.runInContext(src.slice(src.indexOf("function vacapRooms(ap)"), src.indexOf("/* The vacuum appliances of the home")), c);
-  const ap = { slots: { map: "image.m" }, vac: { rooms: [] } };
-  assert.deepEqual(JSON.parse(JSON.stringify(c.vacapRooms(ap))), [{ k: "3", l: "Living" }, { k: "5", l: "Kitchen" }]);
-  ap.vac.rooms = [{ k: "9", l: "Mine" }];
-  assert.deepEqual(JSON.parse(JSON.stringify(c.vacapRooms(ap))), [{ k: "9", l: "Mine" }]);
+/* vacapRooms on a pretend home: the map entity says which rooms it names, `given` is what was named on the item's settings page for the vacuum. */
+function vacapRoomsOf(mapRooms, listed, given = {}) {
+  const c = vm.createContext({
+    vacapConf: (ap) => ap.vac,
+    apHas: () => true,
+    A: () => ({ rooms: mapRooms }),
+    optionName: (id, list, v) => (id === "vacuum.v" && list === "room" && given[v]) || "",
+  });
+  vm.runInContext(src.slice(src.indexOf("function vacapMapRooms(ap)"), src.indexOf("/* The vacuum appliances of the home")), c);
+  return JSON.parse(JSON.stringify(c.vacapRooms({ slots: { map: "image.m", vacuum: "vacuum.v" }, vac: { rooms: listed } })));
+}
+
+test("the rooms listed are used when the map names none, else the map's own, by number", () => {
+  const map = { 5: { number: 5, name: "Kitchen" }, 3: { number: 3, name: "Living" }, x: { name: "bad key!", number: "a b" } };
+  assert.deepEqual(vacapRoomsOf(map, []), [{ k: "3", l: "Living" }, { k: "5", l: "Kitchen" }]);
+  assert.deepEqual(vacapRoomsOf({}, [{ k: "9", l: "Mine" }]), [{ k: "9", l: "Mine" }]);
+  assert.deepEqual(vacapRoomsOf({}, []), []);
+});
+
+test("a new map is followed: a list typed for the old map cannot keep rooms that are gone or hide rooms that came", () => {
+  /* The vacuum's map was made again: Kitchen is now room 7 and the old room 6 is gone; the list in the set-up still has the old numbers. */
+  const listed = [{ k: "3", l: "Salon" }, { k: "4", l: "Koridor" }, { k: "5", l: "Mutfak" }, { k: "6", l: "Oda" }];
+  const map = { 3: { number: 3, name: "Salon" }, 4: { number: 4, name: "Koridor" }, 7: { number: 7, name: "Mutfak" } };
+  assert.deepEqual(vacapRoomsOf(map, listed), [{ k: "3", l: "Salon" }, { k: "4", l: "Koridor" }, { k: "7", l: "Mutfak" }]);
+});
+
+test("a room's name: the one given on the settings page, else the map's, else the one listed for that number, else its number", () => {
+  const map = { 3: { number: 3, name: "Living" }, 4: { number: 4, name: "" }, 5: { number: 5, name: "" }, 6: { number: 6 } };
+  const rooms = vacapRoomsOf(map, [{ k: "4", l: "Hall" }], { 3: "My living room", 6: "Study" });
+  assert.deepEqual(rooms, [{ k: "3", l: "My living room" }, { k: "4", l: "Hall" }, { k: "5", l: "5" }, { k: "6", l: "Study" }]);
+  assert.deepEqual(vacapRoomsOf(map, [{ k: "4", l: "Hall" }]).map((r) => r.l), ["Living", "Hall", "5", "6"]);
 });
 
 test("a home's vacuums are those on a page and those of its vacuum appliances, once each", () => {

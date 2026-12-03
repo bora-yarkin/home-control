@@ -78,13 +78,13 @@ function action(entityId,aiid,params){
 }
 
 var vacuum={
- /* The rooms the vacuum knows, from its "vacuum_extend.room_info" attribute: [{id, name}]. */
+ /* The rooms the vacuum knows, from its "vacuum_extend.room_info" attribute: [{id, name}]. A room the vacuum has no name for (a new map has none until it is named) is still a room: its name is "". */
  rooms:function(attributes){
   try{
    var info=JSON.parse(attributes["vacuum_extend.room_info"]||"{}"),rows=info.room_attrs||[];
    if(rows.length>1&&Array.isArray(rows[0])){
     var head=rows[0],idCol=head.indexOf("id"),nameCol=head.indexOf("room_name");
-    return rows.slice(1).filter(function(r){return r[nameCol]&&String(r[nameCol]).trim()!==""}).map(function(r){return{id:String(r[idCol]),name:r[nameCol]}});
+    return rows.slice(1).filter(function(r){return r[idCol]!==undefined&&r[idCol]!==null&&/^[0-9]{1,6}$/.test(String(r[idCol]))}).map(function(r){return{id:String(r[idCol]),name:r[nameCol]?String(r[nameCol]).trim():""}});
    }
   }catch(e){}
   return[];

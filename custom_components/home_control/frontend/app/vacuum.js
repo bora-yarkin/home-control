@@ -217,8 +217,19 @@ function rbRoomPage(b, rid) {
   );
 }
 
+/* The rooms a vacuum entity lists, as the integration that knows its attributes reads them: [{id, name}], and none when no integration does. The appliance and the lists of names ask this and know no integration themselves. */
+function vacLiveRooms(id) {
+  return typeof Integrations !== "undefined" && Integrations.vacuum ? Integrations.vacuum.rooms(A(id)) : [];
+}
+
+/* The rooms the vacuum lists now. `name` is what the vacuum calls the room (empty on a new map), what is written back to it; `label` is what is shown: the name given on the item's settings page, else the vacuum's, else the map's (the map integration's `rooms`), else "Room 3". The rooms are the vacuum's own, so a new map is followed without anyone editing a list. */
 function rbRooms() {
-  return Integrations.vacuum.rooms(A(RBV));
+  var map = Integrations.vacuum.mapImage(H(), RBV),
+    onMap = (map && A(map).rooms) || {};
+  return vacLiveRooms(RBV).map(function (r) {
+    var m = onMap[r.id] && onMap[r.id].name;
+    return { id: r.id, name: r.name, label: optionName(RBV, "room", r.id) || r.name || (m ? String(m) : "") || _T("vac_room_n", { n: r.id }) };
+  });
 }
 
 function rbSleep(ms) {
@@ -387,7 +398,7 @@ function robotCard(b) {
   ch.appendChild(clr);
   rooms.forEach(function (r) {
     var t = mk("div", "room pane", ic("home") + "<span></span>");
-    t.lastChild.textContent = r.name;
+    t.lastChild.textContent = r.label;
     t._id = r.id;
     if (ISADMIN) {
       var gz = mk("span", "rb-g", svg("tune"));

@@ -147,10 +147,8 @@ function vacapZoneGroups(ap, vacuum, mapEnt) {
   });
 }
 
-/* The rooms: those listed in the set-up, else the ones the map names (its `rooms` attribute: {number, name}), as a vacuum card reads them from the robot. */
-function vacapRooms(ap) {
-  var conf = vacapConf(ap);
-  if (conf.rooms.length) return conf.rooms;
+/* The rooms the map names (its `rooms` attribute: {number, name}), as a vacuum card reads them from the robot. */
+function vacapMapRooms(ap) {
   var map = ap.slots && ap.slots.map,
     rooms = map && apHas(map) ? A(map).rooms : null;
   if (!rooms || typeof rooms !== "object") return [];
@@ -166,6 +164,21 @@ function vacapRooms(ap) {
     .sort(function (a, b) {
       return Number(a.k) - Number(b.k) || a.k.localeCompare(b.k);
     });
+}
+
+/* The rooms: the map's own when it names any (they follow the vacuum: its room numbers change when its map is made again, so a list typed in the set-up cannot be trusted to still match them), else those listed in the set-up. A room's name is the one given on the item's settings page, else the map's, else the one listed in the set-up for that number, else its number. */
+function vacapRooms(ap) {
+  var conf = vacapConf(ap),
+    v = ap.slots && ap.slots.vacuum,
+    onMap = vacapMapRooms(ap);
+  if (!onMap.length) return conf.rooms;
+  var listed = {};
+  conf.rooms.forEach(function (r) {
+    if (r.l) listed[r.k] = r.l;
+  });
+  return onMap.map(function (r) {
+    return { k: r.k, l: (v && optionName(v, "room", r.k)) || (r.l !== r.k ? r.l : "") || listed[r.k] || r.l };
+  });
 }
 
 /* The vacuum appliances of the home, wherever they are on a page. */
@@ -920,7 +933,7 @@ function vacapEditor(box, d, redraw) {
         },
       })
     );
-  if (!conf.rooms.length && vacapRooms(ap).length) box.appendChild(hintRow(_T("vacap_rooms_from_map")));
+  if (vacapMapRooms(ap).length) box.appendChild(hintRow(_T("vacap_rooms_from_map")));
   listRow(
     "r",
     conf.rooms,
