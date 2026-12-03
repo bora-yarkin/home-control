@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+### Changed
+
+- **The Hue pages are part of Home Control.** The pages that manage a Hue bridge (the bridge's settings, lights, switches, MotionAware and entertainment areas, updates, Hue scenes, the Spotify sync and the Sync Box) used to be a script that the Hue Plus integration served. Hue Plus no longer has a frontend, so Home Control carries them (`frontend/hueplus.js`, built from `frontend/hueplus/src` by `scripts/build_hueplus.py`) and loads them for administrators only while Hue Plus is loaded. Without Hue Plus nothing of them is loaded. The plugin API for other integrations is unchanged.
+
 ## [0.44.1] - 2026-12-04
 
 ### Removed

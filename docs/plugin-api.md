@@ -99,4 +99,4 @@ A later version of the API adds to this list and changes nothing in it; one that
 
 ## What Hue Plus does with it
 
-`frontend/src` in the Hue Plus repository is the real example: its menu, its entertainment-area editing, Hue's scenes, the Spotify sync and sync box, the gradient styles and their texts, built into one `menu.js`.
+`frontend/hueplus/src` in this repository is the real example: the Hue menu, its entertainment-area editing, Hue's scenes, the Spotify sync and sync box, the gradient styles and their texts, built into one script. Hue Plus has no frontend; Home Control carries these pages itself and loads them while Hue Plus is loaded (decision D-51), so a plus integration of another brand still serves its own script through `menu`.

@@ -49,7 +49,9 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.loader import async_get_custom_components
 
+from ..const import DOMAIN
 from ..effects.catalogue import Effect, Group, parse_effects
+from .builtin_pages import BUILT_IN_MENUS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -191,11 +193,23 @@ class Providers:
     versions: dict[str, str] = field(
         default_factory=dict
     )  # the integration's own version, to name its script's file for the browser's cache
+    own_version: str = ""  # Home Control's version, which names the scripts it carries
+
+    def menu_of(self, provider: Provider) -> tuple[str, str]:
+        """The script the dashboard loads for a provider and the version that names it: ("", "") when it has none. A script Home Control carries
+        wins over one the integration declares, so an older release that still serves its own is not loaded twice."""
+        built_in = BUILT_IN_MENUS.get(provider.domain)
+        if built_in:
+            return built_in, self.own_version
+        return provider.menu_url or "", self.versions.get(provider.domain, "")
 
     async def async_scan(self) -> None:
         """Reads every custom integration's declaration. A bad one is logged and left out: it can never stop Home Control."""
         found: dict[str, Provider] = {}
-        for domain, integration in (await async_get_custom_components(self.hass)).items():
+        components = await async_get_custom_components(self.hass)
+        own = components.get(DOMAIN)
+        self.own_version = str(own.version or "") if own is not None else ""
+        for domain, integration in components.items():
             path = integration.file_path / DECLARATION
             if not await self.hass.async_add_executor_job(path.is_file):
                 continue

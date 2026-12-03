@@ -154,7 +154,7 @@ Everything that has something to save looks and behaves the same: the classic sc
 A plus integration adds pages to the dashboard through the plugin API (`window.HomeControl`, version 1), documented in `docs/plugin-api.md`. Home Control loads the script a loaded
 integration names under `menu` in its `home_control.json`, for administrators only, from that integration's own static folder. The script registers its pages (`PLUGIN_PAGES`), a category in
 Settings (`PLUGIN_SETTINGS`), its texts and, for areas it owns, the hooks the area editor calls (`PLUGIN_AREA`: an import row, actions, the lights, saving, per-light rows). Hue Plus is the first:
-its menu (the Settings category *Hue Plus*), the entertainment areas of the bridge and their placement, and their texts are in the Hue Plus repository (`frontend/src`, built into `menu.js`),
+its menu (the Settings category *Hue Plus*), the entertainment areas of the bridge and their placement, and their texts are Home Control's own (`frontend/hueplus/src` at the repository root, built into `frontend/hueplus.js` by `scripts/build_hueplus.py`; loaded only while Hue Plus is loaded, decision D-51),
 not here. Hue's scenes (their rows, popup and tiles in the light panel, and importing one), the Spotify sync and the Hue Play HDMI Sync Box (rows of the Lights section and their popups,
 and what plays on a light) and the style button of a gradient light are Hue Plus's too, through `registerSceneKind`, `registerSceneImport`, `registerDeviceKind`, `registerPlayback` and `registerLightStyle`
 (the dashboard asks `pluginSceneKind`, `pluginDeviceKind`, `pluginPlays` and `pluginStyle` when it draws); a plugin that registers after the page was drawn makes the page draw again. What a *light made of zones* is
