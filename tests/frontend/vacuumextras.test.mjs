@@ -31,7 +31,8 @@ function page(states, attrs = {}, uidev = {}) {
     mk: (tag, cls) => el(cls),
     rbtn: (icon, fn, label) => Object.assign(el("rbtn"), { label, click: fn }),
     pill: (icon, name, o) => Object.assign(el("pill"), { name, o }),
-    selectTile: (label, opts, cur, pick) => ({ label, opts, cur, pick }),
+    selectTile: (label, opts, cur, pick, icon, fmt) => ({ label, opts, cur, pick, fmt }),
+    optionFmt: (id, list) => (v) => `${list}:${id}:${v}`,
     glance: (items, cols) => ({ items, cols }),
     devInfo: () => ({ read: ["sensor.filter", "sensor.brush", "sensor.area"] }),
     advName: (e) => e,
@@ -98,6 +99,7 @@ test("suction is a choice among the vacuum's own fan speeds and sends the one ch
   assert.equal(tile.label, "vac_fan_speed");
   assert.deepEqual(Array.from(tile.opts()), ["quiet", "turbo"]);
   assert.equal(tile.cur(), "quiet");
+  assert.equal(tile.fmt("turbo"), "fan_speed:vacuum.v:turbo", "the dropdown shows a name given to a speed");
   tile.pick("turbo");
   assert.deepEqual(plain(calls), [["vacuum", "set_fan_speed", { entity_id: "vacuum.v", fan_speed: "turbo" }]]);
   const none = page(states, { "vacuum.v": {} });

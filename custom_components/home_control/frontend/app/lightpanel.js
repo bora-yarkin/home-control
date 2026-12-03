@@ -176,7 +176,13 @@ function lpTrackTick() {
 
 /* The colours of every white wheel: warm at the top, white, cool at the bottom, the same for all lights. A light's own range only decides where on the wheel it sits, so the wheels do not change colour with the lights in a popup (a master with a deep orange bulb used to be red). */
 function lpWhiteWheel() {
-  return "linear-gradient(180deg," + cssRgb(kelvinRgb(2200)) + ",#fff 70%,#d3f0ff)";
+  return (
+    "linear-gradient(180deg," +
+    KELVIN_WHEEL.map(function (s) {
+      return cssRgb(s[1]) + " " + s[0] * 100 + "%";
+    }).join(",") +
+    ")"
+  );
 }
 
 function lpKrange(n) {
@@ -218,7 +224,7 @@ function lpSpot(mode, ref, R, krange, i, count, kelvin) {
     return [R + (many ? 0.16 * R * Math.sin(spread) : 0), R - (many ? 0.16 * R * Math.cos(spread) : 0)];
   }
   var kv = kelvin || (ref ? lpKelvin(ref) : null),
-    y = kv ? Math.max(0, Math.min(2 * R, ((kv - krange[0]) / (krange[1] - krange[0])) * 2 * R)) : R;
+    y = kv ? kelvinPos(kv, krange[0], krange[1]) * 2 * R : R;
   return [R, y];
 }
 
@@ -386,7 +392,7 @@ function lpFinger(circ, mode, krange, count, e) {
   return {
     x: count > 1 ? Math.max(0, Math.min(2 * R, dx + R)) : R,
     y: y,
-    data: { color_temp_kelvin: Math.round((krange[0] + (y / (2 * R)) * (krange[1] - krange[0])) / 10) * 10 },
+    data: { color_temp_kelvin: Math.round(kelvinAt(y / (2 * R), krange[0], krange[1]) / 10) * 10 },
   };
 }
 
@@ -1464,11 +1470,23 @@ function lpFxCanVary(S, effect) {
   return !!(
     src &&
     src.set_effect &&
-    lightIndividuals(S.target().cmd.map(lpFxLight)).some(function (e) {
+    lpFxOwners(S.target().cmd.map(lpFxLight)).some(function (e) {
       var list = A(e).effect_list;
       return Array.isArray(list) && list.indexOf(effect) >= 0 && fxMatches(src, e);
     })
   );
+}
+
+/* The lights that play an effect: the single lights of what is given, where a light made of zones is one light (its zones take no effect of their own). */
+function lpFxOwners(ids, depth) {
+  var out = [];
+  ids.forEach(function (id) {
+    var members = (depth || 0) < 3 && !zoneMembers(id).length ? lightMembers(id) : [];
+    (members.length ? lpFxOwners(members, (depth || 0) + 1) : [id]).forEach(function (x) {
+      if (out.indexOf(x) < 0) out.push(x);
+    });
+  });
+  return out;
 }
 
 /* Starts a variant (or "off") on what is selected, in its colour and speed when it has them (the bridge takes both for an effect, Home Assistant's light entity does not). `draft` is a look being edited, run in place of the saved one. */
@@ -1489,12 +1507,19 @@ function lpFxRun(S, id, draft) {
   }
   var st = name === "off" ? {} : draft || lpFxLook(id),
     step = name === "off" ? 0 : st.speed,
-    bri = name === "off" ? 0 : lpFxBri(name, st),
+    /* In a scene editor a light keeps its brightness, unless the look has one of its own. It is sent with the effect: some effects change a light's brightness themselves. */
+    keep = name !== "off" && S.keepBri && !st.bri,
+    kept = keep
+      ? lights.map(function (e) {
+          return { entity_id: e, brightness: V_(e) === "on" ? A(e).brightness : undefined };
+        })
+      : [],
+    bri = name === "off" || keep ? 0 : lpFxBri(name, st),
     /* A colour or a speed with an effect is the plus integration's to play (Home Assistant's light entity takes neither): the lights it owns, one by one. */
     src = (lpFxCat(name) || {}).src,
     ours =
       src && src.set_effect && (st.hs || st.k || step)
-        ? lightIndividuals(lights).filter(function (e) {
+        ? lpFxOwners(lights).filter(function (e) {
             return fxMatches(src, e);
           })
         : [];
@@ -1505,6 +1530,13 @@ function lpFxRun(S, id, draft) {
     if (step) d.speed = lpFxBridgeSpeed(name, step);
     call(src.id, src.set_effect, d);
     if (bri) call("light", "turn_on", { entity_id: lights, brightness_pct: bri });
+    kept.forEach(function (k) {
+      if (k.brightness) call("light", "turn_on", k);
+    });
+  } else if (keep) {
+    kept.forEach(function (k) {
+      call("light", "turn_on", k.brightness ? { entity_id: k.entity_id, effect: name, brightness: k.brightness } : { entity_id: k.entity_id, effect: name });
+    });
   } else {
     var t = { entity_id: lights, effect: name };
     if (bri) t.brightness_pct = bri;
@@ -1929,7 +1961,7 @@ function lpFxColourPopup(b, name) {
         d = (st.hs[1] / 100) * R;
       lpPlace(m, R + d * Math.sin(a), R - d * Math.cos(a));
     } else if (mode === "white" && st.k)
-      lpPlace(m, R, Math.max(0, Math.min(2 * R, ((st.k - krange[0]) / (krange[1] - krange[0])) * 2 * R)));
+      lpPlace(m, R, kelvinPos(st.k, krange[0], krange[1]) * 2 * R);
     m.pin.style.visibility = m.dot.style.visibility = (mode === "color" ? st.hs : st.k) ? "" : "hidden";
   }
   function run() {
@@ -2041,7 +2073,11 @@ function lpDynamicLights() {
     var kind = id.indexOf("scene.") === 0 ? pluginSceneKind(id) : null;
     if (kind && kind.lights && kind.dynamic(id) && kind.active(id))
       (kind.lights(id) || []).forEach(function (e) {
-        set[e] = 1;
+        /* a light that says no scene moves it is believed: a plugin's scene stays the active one while it is held still (its editor) */
+        if (A(e).dynamics !== "none") {
+          set[e] = 1;
+          LPDYNSC[e] = id;
+        }
       });
   });
   return set;
@@ -2087,6 +2123,206 @@ function lpTileLevels(n) {
   return words.join(" · ");
 }
 
+/* Pressing and holding a tile turns it into a brightness slider until the finger lets go: dragging up or down changes the brightness of its lights from what it was, and on release the tile is as before (the release is not a tap). Not on the switch, and not when the finger moves before the hold is recognised (that is a scroll of the tray). */
+var LP_HOLD_MS = 450,
+  LP_HOLD_SLOP = 10,
+  /* the slider does not follow the finger one to one (measured on the Hue app's recording): it stays put until the finger has moved LP_HOLD_STICK px, and then trails it, settling about LP_HOLD_LAG ms behind */
+  LP_HOLD_STICK = 8,
+  LP_HOLD_LAG = 100;
+function lpTileHold(S, n, el) {
+  var bar = mk("div", "lp-hb", "<i></i>"),
+    fill = bar.firstChild,
+    label = mk("div", "lp-hp");
+  el.appendChild(bar);
+  el.appendChild(label);
+  var timer = 0,
+    holding = false,
+    swallow = false,
+    x0 = 0,
+    y0 = 0,
+    start = 0,
+    target = 0,
+    shown = 0,
+    clock = 0,
+    frame = 0,
+    pct = 0;
+  function draw() {
+    fill.style.height = pct + "%";
+    label.textContent = pct > 0 ? pct + "%" : _T("off");
+  }
+  function send(v, final) {
+    var ids = n.cmd,
+      data = { entity_id: lightTargets(ids, lpAll(S)), brightness_pct: v };
+    if (final) {
+      if (v <= 0) call("light", "turn_off", { entity_id: data.entity_id });
+      else if (!pluginSceneDim(ids, v, true)) call("light", "turn_on", data);
+    } else if (v > 0 && !pluginSceneDim(ids, v, false)) callLive("lph:" + n.key, "light", "turn_on", data);
+  }
+  /* each frame the fill moves a share of the way to where the finger is, so it eases in and out */
+  function follow() {
+    if (frame) return;
+    clock = performance.now();
+    frame = requestAnimationFrame(function step(now) {
+      frame = 0;
+      shown += (target - shown) * (1 - Math.exp(-(now - clock) / LP_HOLD_LAG));
+      clock = now;
+      if (Math.abs(target - shown) < 0.2) shown = target;
+      var next = Math.round(shown);
+      if (next !== pct) {
+        pct = next;
+        draw();
+        if (holding) send(pct, false);
+      }
+      if (shown !== target) frame = requestAnimationFrame(step);
+    });
+  }
+  function stop(e, final) {
+    clearTimeout(timer);
+    el.classList.remove("pressing");
+    if (!holding) return;
+    holding = false;
+    swallow = true;
+    el.classList.remove("holding");
+    if (e && e.pointerId !== undefined && el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+    cancelAnimationFrame(frame);
+    frame = 0;
+    pct = Math.round(target);
+    draw();
+    if (final) send(pct, true);
+  }
+  el.addEventListener("pointerdown", function (e) {
+    if (e.button || e.target.closest(".lp-sw, .lp-rm")) return;
+    swallow = false;
+    x0 = e.clientX;
+    y0 = e.clientY;
+    clearTimeout(timer);
+    el.classList.add("pressing");
+    timer = setTimeout(function () {
+      holding = true;
+      el.classList.remove("pressing");
+      start = lightsMasterPct(n.cmd);
+      target = shown = pct = start;
+      draw();
+      /* the tray clips what leaves it, so the pill is placed on the screen, above the tile. A popup that is moving or scaled becomes the pill's containing block, so the pill is put at two places to learn where and at what scale it lands. */
+      /* the tile is full size at once: while it still scaled it would be the pill's containing block */
+      el.classList.add("holding");
+      var box = el.getBoundingClientRect(),
+        wantX = box.left + box.width / 2,
+        wantY = box.top - 27;
+      function landed(x, y) {
+        label.style.left = x + "px";
+        label.style.top = y + "px";
+        var g = label.getBoundingClientRect();
+        return { x: g.left + g.width / 2, y: g.top };
+      }
+      var a0 = landed(0, 0),
+        a1 = landed(100, 100);
+      label.style.left = ((wantX - a0.x) * 100) / (a1.x - a0.x) + "px";
+      label.style.top = ((wantY - a0.y) * 100) / (a1.y - a0.y) + "px";
+      el.setPointerCapture(e.pointerId);
+    }, LP_HOLD_MS);
+  });
+  el.addEventListener("pointermove", function (e) {
+    if (!holding) {
+      if (timer && Math.hypot(e.clientX - x0, e.clientY - y0) > LP_HOLD_SLOP) {
+        clearTimeout(timer);
+        el.classList.remove("pressing");
+      }
+      return;
+    }
+    var dy = y0 - e.clientY,
+      moved = Math.sign(dy) * Math.max(Math.abs(dy) - LP_HOLD_STICK, 0);
+    target = Math.max(0, Math.min(100, start + (moved / el.getBoundingClientRect().height) * 100));
+    follow();
+  });
+  el.addEventListener("pointerup", function (e) {
+    stop(e, true);
+  });
+  el.addEventListener("pointercancel", function (e) {
+    stop(e, false);
+  });
+  /* the tray scrolls sideways under a finger: once the hold is on, the finger belongs to the slider */
+  el.addEventListener(
+    "touchmove",
+    function (e) {
+      if (holding) e.preventDefault();
+    },
+    { passive: false }
+  );
+  el.addEventListener("contextmenu", function (e) {
+    if (holding || swallow) e.preventDefault();
+  });
+  el.addEventListener(
+    "click",
+    function (e) {
+      if (!swallow) return;
+      swallow = false;
+      e.stopPropagation();
+    },
+    true
+  );
+}
+
+/* Whether a sync plays on a tile: on all of its lights that are on, and on at least one. */
+function lpTileSyncing(n) {
+  var on = lpLeaves(n).filter(function (l) {
+    return isOn(l.cmd[0]);
+  });
+  return (
+    on.length > 0 &&
+    on.every(function (l) {
+      return pluginPlays(l.cmd[0]);
+    })
+  );
+}
+
+/* The colours of the scenes that run on the lights of a tile, when a plugin can say what they are (its scene's palette, read once); null when a light of the tile plays no such scene. */
+var LPDYNSC = {},
+  LPSCENECOL = {};
+
+function lpTileSceneColours(n, dyn) {
+  var out = [],
+    all = true;
+  lpLeaves(n).forEach(function (l) {
+    var e = l.cmd[0],
+      id = dyn[e] && LPDYNSC[e],
+      cols = id ? LPSCENECOL[id] : null;
+    if (!isOn(e)) return;
+    if (!id) all = false;
+    else if (cols === undefined) {
+      /* asked for once; the tile is drawn again when the colours come */
+      var kind = pluginSceneKind(id);
+      LPSCENECOL[id] = false;
+      if (kind && kind.palette)
+        kind.palette(id, function (c) {
+          LPSCENECOL[id] = c;
+          refresh();
+        });
+      all = false;
+    } else if (!cols) all = false;
+    else
+      cols.forEach(function (c) {
+        if (out.indexOf(c) < 0) out.push(c);
+      });
+  });
+  return all && out.length ? out.slice(0, 6) : null;
+}
+
+/* The colours in a tile's layer as the old gradient, from the top left to the bottom right, which then moves across the tile (the style sheet's animation). Each tile gets a speed and a place of its own to start from, so that tiles side by side do not move together. null clears it. */
+function lpLiveGradient(layer, colours) {
+  var key = colours ? colours.join("|") : "";
+  if (layer._key === key) return;
+  layer._key = key;
+  if (!colours) {
+    layer.style.background = layer.style.animationDuration = layer.style.animationDelay = "";
+    return;
+  }
+  layer.style.background = "linear-gradient(135deg," + colours.concat([colours[0]]).join(",") + ")";
+  if (!layer._pace) layer._pace = { d: (6 + Math.random() * 5).toFixed(1) + "s", o: "-" + (Math.random() * 8).toFixed(1) + "s" };
+  layer.style.animationDuration = layer._pace.d;
+  layer.style.animationDelay = layer._pace.o;
+}
+
 /* The same for a tile: what all its lights do, or Mixed when they do not do the same. */
 function lpTileDoing(n, dyn) {
   var words = [];
@@ -2095,6 +2331,23 @@ function lpTileDoing(n, dyn) {
     if (w && words.indexOf(w) < 0) words.push(w);
   });
   return words.length > 1 ? _T("tile_mixed") : words[0] || "";
+}
+
+/* How much darker a lit tile gets from its top to its bottom (the panel under the switch included), measured on a tile of the Hue app: the share of the colour at 0, 10, ... 100 % of the height. */
+var LP_SHADE = [1, 0.996, 0.978, 0.944, 0.896, 0.848, 0.795, 0.75, 0.69, 0.617, 0.545];
+
+function lpTileGradient(c) {
+  return (
+    "linear-gradient(180deg," +
+    LP_SHADE.map(function (f, i) {
+      return cssRgb(
+        c.map(function (v) {
+          return v * f;
+        })
+      ) + " " + i * 10 + "%";
+    }).join(",") +
+    ")"
+  );
 }
 
 function lpTileColours(n) {
@@ -2168,27 +2421,43 @@ function lpTray(S) {
         grp = S.hier && lpIsGroup(t.n),
         cs = on ? (grp && lpGroupColours(t.n)) || lpTileColours(t.n) : null,
         lum = 0;
-      var fxn = on ? lpTileEffect(t.n) : "";
+      var fxn = on ? lpTileEffect(t.n) : "",
+        sync = on && lpTileSyncing(t.n),
+        /* what moves across the tile: the colours of the scene that runs, or those of the effect */
+        live = !on || sync ? null : fxn ? (lpFxCat(fxn) || {}).pal || null : lpTileSceneColours(t.n, dyn);
       t.el.classList.toggle("on", on);
       t.el.classList.toggle("picked", lpTileSel(S, t.n));
-      t.el.classList.toggle("fx", !!fxn);
-      if (fxn) {
-        t.fxl.style.background = lpFxGradient(fxn);
-        t.fxl.style.filter = lpFxTint(fxn, lpFxLook(LPFXRUN[fxn] || fxn));
+      t.el.classList.toggle("fx", !!live);
+      t.el.classList.toggle("syncglow", sync);
+      if (sync) {
+        /* the glow and the panel are in the style sheet (.syncglow) */
+        lpLiveGradient(t.fxl, null);
+        t.fxl.style.background = "";
+        t.fxl.style.filter = "";
         t.el.style.background = "";
         t.el.classList.remove("lt");
         return;
       }
+      if (live) {
+        lpLiveGradient(t.fxl, live);
+        t.fxl.style.filter = fxn ? lpFxTint(fxn, lpFxLook(LPFXRUN[fxn] || fxn)) : "";
+        t.el.style.background = "";
+        t.el.classList.remove("lt");
+        return;
+      }
+      lpLiveGradient(t.fxl, null);
       if (cs) {
         lum = cs.reduce(function (s, c) {
           return s + (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255;
         }, 0) / cs.length;
-        t.el.style.background =
-          cs.length > 1
-            ? "linear-gradient(" + (grp ? "135deg" : "180deg") + "," + cs.map(cssRgb).join(",") + ")"
-            : "linear-gradient(180deg," + cssRgb(cs[0]) + "," + cssRgb(cs[0].map(function (v) {
-                return v * 0.86;
-              })) + ")";
+        /* the colours of a tile that shows several move across it, as those of an effect do */
+        if (cs.length > 1) {
+          lpLiveGradient(t.fxl, cs.map(cssRgb));
+          t.fxl.style.filter = "";
+          t.el.classList.add("fx");
+          t.el.style.background = "";
+        } else
+          t.el.style.background = lpTileGradient(cs[0]);
       } else t.el.style.background = "";
       t.el.classList.toggle("lt", !!cs && lum > 0.62);
     });
@@ -2387,6 +2656,7 @@ function lpTray(S) {
     var levels = mk("div", "lp-ts lp-tl");
     el.appendChild(levels);
     el.appendChild(sw);
+    lpTileHold(S, n, el);
     el.addEventListener("click", function () {
       S.reveal(n);
       /* A tap on a group opens it beside its tile: its lights come out to the right of it. Tapping it again closes it. */
@@ -2789,6 +3059,7 @@ function lightPanel(b, root, o) {
   /* colours that only stand still (an auto scene): their own brightness, no way of playing to choose */
   S.still = !!o.still;
   S.members = o.members || null;
+  S.keepBri = !!o.keepBri;
   S.groupTiles = !!o.groups;
   S.mode = lpFirstMode(root, colorOk, whiteOk);
   S.restore = LPBACK && LPBACK.root === root.key ? LPBACK : null;

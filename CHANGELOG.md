@@ -2,6 +2,62 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+## [0.43.0] - 2026-12-03
+
+### Added
+
+- **Names for the choices of any dropdown that takes its choices from a device.** On an item's settings page (Customize) a new section, "Names of the choices", lists every choice of the dropdowns of its entity, each with a field for your own name (up to 24 characters): an air conditioner's mode, fan speed, swing and preset; a fan's mode; a TV's apps and sound mode; a select's options; a robot vacuum's suction; a humidifier's, water heater's and siren's choices. The dropdowns, the air conditioner's dial and a remote's apps show your name; what is sent to Home Assistant is still the real choice, so nothing about the device changes. Leave a name empty for the default. This replaces renaming modes with a package or script.
+
+## [0.42.0] - 2026-12-02
+
+### Changed
+
+- The white wheel, and the colour a white temperature shows in on a tile or marker, are the Hue app's (read off its screenshot), with a temperature placed on the wheel by its mirek as the app does, and a lit tile darkens from its top to its bottom as the app's does (calibrated on a tile of a light at 2700 K), instead of a physical blackbody colour, which was too orange.
+- The harness applies a light's colour, white temperature and effect, and a group passes a command on to its lights, so the white wheel can be tried there.
+
+## [0.41.0] - 2026-12-02
+
+### Added
+
+- **Press and hold a light tile** (in the lights panel) and it becomes a brightness slider until you let go, as in the Hue app: the tile shrinks a little when pressed, then shows a light fill from the bottom up to the level over the tile's colour darkened, with the percentage in a pill above it. Drag up or down to change the brightness of its lights; the fill stays put until the finger has moved a little and then trails it. On release the tile is as it was, and the release is not a tap.
+- The harness shows the states a tile has besides on and off with `?play=1` (sync, a live scene, one colour).
+
+### Changed
+
+- Every light tile has the Hue app's separator above its switch, and the tile is a little taller (157 px, from 150) so the space between the brightness line and the separator is the same as the space between the separator and the switch. On a tile lit with a colour the panel under the separator is a shade darker than the colour.
+
+## [0.40.0] - 2026-12-02
+
+### Changed
+
+- A light tile shows its colours as a gradient from the top left to the bottom right that moves across it: the colours of the scene that runs on its lights, the colours of its effect, or those of its lights when they differ.
+- A light a sync plays on shows a plain tile with a white glow that breathes over its top part, every four seconds, copied from the Hue app (measured on a recording of it).
+
+### Fixed
+
+- An effect chosen in the scene lights editor is sent with the light's brightness, so an effect that dims a light by itself (candle) no longer does.
+
+## [0.39.1] - 2026-12-01
+
+### Fixed
+
+- A light made of zones (a gradient light) offers effects in a colour of your choice again (*Create …*), and plays a coloured effect.
+- Choosing an effect in the scene's lights editor keeps the light's brightness.
+- Lights held still in a scene editor read *Static*, not *Dynamics*.
+
+## [0.39.0] - 2026-12-01
+
+### Added
+
+- Plugin API: a plugin can give the dashboard the pictures its pages use (`registerIcons`).
+- Plugin API: the lights editor can show a plugin's own buttons that change all its lights, and says when it was left without saving.
+
+### Fixed
+
+- Lights streamed to by a TV or computer sync app show that they are syncing, not only during Spotify sync (with Hue Plus).
+
 ## [0.38.0] - 2026-11-29
 
 ### Changed

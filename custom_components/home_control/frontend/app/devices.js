@@ -572,7 +572,8 @@ function selectEnt(id, name, icon) {
     function (v) {
       call(dom(id), "select_option", { entity_id: id, option: v });
     },
-    icon
+    icon,
+    optionFmt(id, "option")
   );
   r.classList.add("selrow");
   return r;

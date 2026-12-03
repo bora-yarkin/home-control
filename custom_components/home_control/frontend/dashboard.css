@@ -319,6 +319,7 @@ body.editing .dock .di{touch-action:none}
 .sqw svg{width:20px;height:20px;fill:none;stroke:var(--ink2);stroke-width:1.8;stroke-linecap:round;flex:none}
 .sq{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--ink);font:inherit;font-size:16px;padding:13px 0;-webkit-user-select:text;user-select:text}
 .sq::placeholder{color:var(--ink2)}
+.sqk{flex:0 0 38%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink2);font-size:14px}
 .skl i{display:block;height:64px;border-radius:var(--r-l);margin:0 0 10px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12)}
 body.lg .wrap{zoom:1.18}
 body.lg .dock .di{padding:10px 18px;font-size:var(--fs-m);min-width:74px}
@@ -719,6 +720,10 @@ body.pinhdr:not(.editing) .wrap::before{content:"";position:fixed;top:0;left:0;r
 .lp-bar-r{margin-left:auto;display:flex;align-items:center;gap:10px}
 .lp-bri{position:relative;flex:0 0 auto}
 .lp-style{width:52px;height:50px;border-radius:25px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:var(--f-card);border:1px solid var(--f-line);color:var(--ink);cursor:pointer;transition:opacity .25s}
+.lp-act{width:52px;height:50px;padding:0;border-radius:25px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:var(--f-card);border:1px solid var(--f-line);color:var(--ink);cursor:pointer;transition:opacity .25s}
+.lp-act svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.lp-act.busy{opacity:.5;pointer-events:none}
+.lp-stage.bri-open .lp-act{opacity:.25;pointer-events:none}
 .lp-style svg,.lp-mode svg{width:26px;height:26px;fill:currentColor;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
 .lp-mode{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 8px 12px;border-radius:16px;background:var(--f-raise);color:var(--ink);cursor:pointer;transition:background .2s,color .2s}
 .lp-mode.picked{background:var(--ink);color:var(--f-bg)}
@@ -740,10 +745,19 @@ body.pinhdr:not(.editing) .wrap::before{content:"";position:fixed;top:0;left:0;r
 .lp-stage.bri-open .lp-view,.lp-stage.bri-open .lp-itabs,.lp-stage.bri-open .lp-style,.lp-stage.bri-open .lp-tray{opacity:.25;pointer-events:none}
 .lp-tray{display:flex;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:2px 2px 6px;margin:0 0 var(--sp);transition:opacity .25s;touch-action:pan-x}
 .lp-tray::-webkit-scrollbar{display:none}
-.lp-tile{position:relative;flex:0 0 98px;height:132px;box-sizing:border-box;border-radius:20px;padding:14px 8px 10px;display:flex;flex-direction:column;align-items:center;gap:8px;background:var(--f-card);color:var(--ink2);cursor:pointer;transition:box-shadow .2s,color .2s}
+.lp-tile{position:relative;isolation:isolate;flex:0 0 98px;height:132px;box-sizing:border-box;border-radius:20px;padding:14px 8px 10px;display:flex;flex-direction:column;align-items:center;gap:8px;background:var(--f-card);color:var(--ink2);cursor:pointer;transition:box-shadow .2s,color .2s}
 .lp-tile.on{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.35)}
-.lp-tfx{display:none;position:absolute;inset:0;z-index:-1;border-radius:inherit;background-size:300% 300%;animation:lp-tfx 7s ease-in-out infinite alternate;pointer-events:none}
-.lp-tile.fx{isolation:isolate}
+.lp-tfx{display:none;position:absolute;inset:0;z-index:-2;border-radius:inherit;background-size:300% 300%;animation:lp-tfx 7s ease-in-out infinite alternate;pointer-events:none}
+.lp-tile.syncglow{color:var(--ink);text-shadow:none;background:rgb(46.6 49.6 53);--lp-sy:29px}
+/* The Hue app's tile for a light a sync plays on, rebuilt from a recording of it (an HDR video, decoded to real light levels, 15 frames a second):
+   the tile is a plain grey with a lighter panel for the switch, and a white circle grows out of the icon and shrinks back, the whole loop taking 4 s.
+   The glow is --sa times a bell-shaped profile (fixed) spread over a radius --sr, both read off every frame of the recording; it stops 108 px from the top. */
+.lp-tile:not(.lp-add)::before{content:"";position:absolute;left:0;right:0;bottom:0;height:45.67px;border-radius:0 0 20px 20px;background:linear-gradient(rgb(255 255 255/.026) 0,rgb(255 255 255/.026) 1px,rgb(255 255 255/.045) 1px,rgb(255 255 255/.021) 26px,rgb(255 255 255/.016) 100%);z-index:-1}
+.lp-tile.syncglow .lp-tfx{display:block;inset:0 0 auto 0;height:108.3px;border-radius:20px 20px 0 0;background-size:auto;background-image:radial-gradient(circle at 50% var(--lp-sy),rgb(255 255 255/calc(var(--sa)*1.395)) calc(var(--sr)*0.0),rgb(255 255 255/calc(var(--sa)*1.353)) calc(var(--sr)*0.1),rgb(255 255 255/calc(var(--sa)*1.321)) calc(var(--sr)*0.2),rgb(255 255 255/calc(var(--sa)*1.245)) calc(var(--sr)*0.3),rgb(255 255 255/calc(var(--sa)*1.148)) calc(var(--sr)*0.4),rgb(255 255 255/calc(var(--sa)*1.052)) calc(var(--sr)*0.5),rgb(255 255 255/calc(var(--sa)*0.941)) calc(var(--sr)*0.6),rgb(255 255 255/calc(var(--sa)*0.824)) calc(var(--sr)*0.7),rgb(255 255 255/calc(var(--sa)*0.712)) calc(var(--sr)*0.8),rgb(255 255 255/calc(var(--sa)*0.609)) calc(var(--sr)*0.9),rgb(255 255 255/calc(var(--sa)*0.503)) calc(var(--sr)*1.0),rgb(255 255 255/calc(var(--sa)*0.406)) calc(var(--sr)*1.1),rgb(255 255 255/calc(var(--sa)*0.320)) calc(var(--sr)*1.2),rgb(255 255 255/calc(var(--sa)*0.244)) calc(var(--sr)*1.3),rgb(255 255 255/calc(var(--sa)*0.178)) calc(var(--sr)*1.4),rgb(255 255 255/calc(var(--sa)*0.122)) calc(var(--sr)*1.5),rgb(255 255 255/calc(var(--sa)*0.077)) calc(var(--sr)*1.6),rgb(255 255 255/calc(var(--sa)*0.043)) calc(var(--sr)*1.7),rgb(255 255 255/calc(var(--sa)*0.021)) calc(var(--sr)*1.8),rgb(255 255 255/calc(var(--sa)*0.002)) calc(var(--sr)*1.9),rgb(255 255 255/calc(var(--sa)*0.000)) calc(var(--sr)*2.0),rgb(255 255 255/calc(var(--sa)*0.000)) calc(var(--sr)*2.1),rgb(255 255 255/calc(var(--sa)*0.000)) calc(var(--sr)*2.2),rgb(255 255 255/calc(var(--sa)*0.000)) calc(var(--sr)*2.3),rgb(255 255 255/0) calc(var(--sr)*2.6));--sa:0;--sr:4px;animation:lp-sync 4s linear infinite}
+@property --sa{syntax:"<number>";inherits:false;initial-value:0}
+@property --sr{syntax:"<length>";inherits:false;initial-value:4px}
+@keyframes lp-sync{0%,10%{--sa:0;--sr:4px}10.000%{--sa:0.0000;--sr:4.00px}11.675%{--sa:0.0303;--sr:6.33px}13.325%{--sa:0.0452;--sr:8.00px}15.000%{--sa:0.0584;--sr:10.33px}16.675%{--sa:0.0735;--sr:12.67px}18.325%{--sa:0.0896;--sr:15.33px}20.000%{--sa:0.1069;--sr:18.00px}21.675%{--sa:0.1217;--sr:21.33px}23.325%{--sa:0.1414;--sr:24.00px}25.000%{--sa:0.1606;--sr:27.00px}26.675%{--sa:0.1779;--sr:30.33px}28.325%{--sa:0.1961;--sr:33.33px}30.000%{--sa:0.2146;--sr:36.33px}31.675%{--sa:0.2319;--sr:39.33px}33.325%{--sa:0.2496;--sr:42.00px}35.000%{--sa:0.2654;--sr:44.67px}36.675%{--sa:0.2796;--sr:47.33px}38.325%{--sa:0.2937;--sr:49.67px}40.000%{--sa:0.3051;--sr:52.00px}41.675%{--sa:0.3172;--sr:53.67px}43.325%{--sa:0.3261;--sr:55.33px}45.000%{--sa:0.3340;--sr:56.67px}46.675%{--sa:0.3406;--sr:57.67px}48.325%{--sa:0.3448;--sr:58.33px}50.000%{--sa:0.3476;--sr:58.67px}51.675%{--sa:0.3477;--sr:58.67px}53.325%{--sa:0.3467;--sr:58.67px}55.000%{--sa:0.3429;--sr:58.33px}56.675%{--sa:0.3384;--sr:57.33px}58.325%{--sa:0.3309;--sr:56.33px}60.000%{--sa:0.3232;--sr:54.67px}61.675%{--sa:0.3134;--sr:53.00px}63.325%{--sa:0.3019;--sr:51.00px}65.000%{--sa:0.2890;--sr:48.67px}66.675%{--sa:0.2745;--sr:46.33px}68.325%{--sa:0.2595;--sr:43.67px}70.000%{--sa:0.2430;--sr:41.00px}71.675%{--sa:0.2251;--sr:38.33px}73.325%{--sa:0.2073;--sr:35.33px}75.000%{--sa:0.1889;--sr:32.33px}76.675%{--sa:0.1723;--sr:29.00px}78.325%{--sa:0.1552;--sr:26.33px}80.000%{--sa:0.1347;--sr:23.00px}81.675%{--sa:0.1174;--sr:20.00px}83.325%{--sa:0.0971;--sr:17.33px}85.000%{--sa:0.0834;--sr:14.33px}86.675%{--sa:0.0666;--sr:12.00px}88.325%{--sa:0.0508;--sr:9.67px}90.000%{--sa:0.0382;--sr:7.33px}92.500%{--sa:0.0000;--sr:5.00px} 92.5%,100%{--sa:0;--sr:5px}}
+@media(prefers-reduced-motion:reduce){.lp-tile.syncglow .lp-tfx{animation:none;--sa:.3;--sr:55px}}
 .lp-tile.fx .lp-tfx{display:block}
 @keyframes lp-tfx{from{background-position:0% 0%}to{background-position:100% 100%}}
 @media(prefers-reduced-motion:reduce){.lp-tfx{animation:none}}
@@ -951,7 +965,23 @@ body.pinhdr:not(.editing) .wrap::before{content:"";position:fixed;top:0;left:0;r
 .lp-tcol:hover{color:var(--ink)}
 .lp-tcol svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transform-origin:50% 50%}
 .lp-ts{font-size:11px;line-height:1.1;min-height:12px;margin-top:-2px;opacity:.78;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lp-tile{height:150px}
+.lp-tile{height:156.52px}
+.lp-tile>*{flex-shrink:0}
+.lp-tile>.lp-tn{flex:0 1 auto}
+.lp-tile>.lp-sw{margin-top:7.34px}
+/* a tile lit with a colour: its own gradient already darkens through the panel, so the panel only has its top line */
+.lp-tile.on:not(.syncglow)::before{background:linear-gradient(rgb(0 0 0/.06) 0,rgb(0 0 0/.06) 1px,transparent 1px)}
+/* Press and hold, from the Hue app's recording: the tile shrinks a little while pressed; held, it becomes a slider whose fill is a light gradient (fixed to the tile, shown from the bottom up to the level) over the tile's own colour darkened, with the percentage in a pill above the tile; on release the content fades back in. */
+.lp-tile{transition:box-shadow .2s,color .2s,transform .15s}
+.lp-tile.pressing{transform:scale(.95);box-shadow:0 0 0 5px rgba(6,8,10,.45)}
+.lp-tile>*:not(.lp-tfx):not(.lp-hb):not(.lp-hp){transition:opacity .15s}
+.lp-tile.holding>*:not(.lp-tfx):not(.lp-hb):not(.lp-hp){opacity:0}
+.lp-hb{position:absolute;inset:0;border-radius:inherit;overflow:hidden;background:rgb(0 0 0/.57);z-index:2;opacity:0;pointer-events:none;transition:opacity .2s;touch-action:none}
+.lp-hb i{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(rgb(216 209 189),rgb(107 102 84)) bottom/100% 156.52px no-repeat}
+.lp-hp{position:fixed;transform:translateX(-50%);z-index:3;padding:3px 8px;border-radius:999px;background:rgb(58 61 59/.92);color:rgb(214 216 214);font:600 10px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.14em;text-shadow:none;opacity:0;pointer-events:none;transition:opacity .2s}
+.lp-tile.holding>.lp-hb,.lp-tile.holding>.lp-hp{opacity:1}
+.lp-tile.holding{transform:none;transition:box-shadow .2s,color .2s}
+.lp-tile{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .ml-list,.ml-kids{display:flex;flex-direction:column;gap:8px}
 .ml-more{overflow:hidden;transition:height .24s cubic-bezier(.2,.9,.3,1)}
 .ml-kids{padding:8px 0 0 22px}

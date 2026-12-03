@@ -44,6 +44,16 @@ function importEffects(content) {
 }
 
 /* `home` is the snapshot of a real home (export-home.js, tests/frontend/harness/local/home.json): its states, registries, saved dashboard and plugin answers are added to the invented ones, and the real ones win. */
+// What a light reports after `light.turn_on`: the brightness it was given (or was at), and the colour or white temperature it was told, which also sets its mode.
+function lightChange(data, was) {
+  const out = { brightness: data.brightness_pct ? Math.round(data.brightness_pct * 2.55) : data.brightness || (data.brightness_pct === 0 ? 0 : was.brightness || 255) };
+  if (data.color_temp_kelvin) Object.assign(out, { color_mode: "color_temp", color_temp_kelvin: data.color_temp_kelvin });
+  else if (data.hs_color) Object.assign(out, { color_mode: "hs", hs_color: data.hs_color });
+  else if (data.xy_color) Object.assign(out, { color_mode: "xy", xy_color: data.xy_color });
+  if (data.effect) out.effect = data.effect;
+  return out;
+}
+
 export function makeHass(query, home = null) {
   const withSync = query.get("sync") !== "0";
   const withBox = query.get("box") !== "0";
@@ -279,6 +289,30 @@ export function makeHass(query, home = null) {
     home_and_away: { configured: true, clients: [] },
   };
 
+  // `?play=1` puts the lights of the page in the three states a tile shows besides plain on and off, so each can be looked at without a real home: every third light a sync plays on (its mode is "streaming"), then lights that play a live scene (the Arctic aurora is switched on in its room, and every light says it plays a palette), then lights that hold one colour. The first lights are left off for a tile with nothing playing.
+  if (query.get("play") === "1") {
+    const leaves = Object.keys(states).filter((id) => id.startsWith("light.") && !states[id].attributes.is_hue_group && states[id].state !== "unavailable").sort();
+    // The sides, zones and parts of one lamp (Light L, Light R, Strip Zone 2) are one tile, so they take the same state.
+    const lamp = (id) => String(states[id].attributes.friendly_name || id).replace(/\s+(L|R|Top|Bottom|Front|Back|Zone\s*\d+|\d+)$/i, "").toLowerCase();
+    const lamps = [...new Set(leaves.map(lamp))];
+    leaves.forEach((id) => {
+      const a = states[id].attributes;
+      const mode = lamps.indexOf(lamp(id)) % 3;
+      states[id] = {
+        ...states[id],
+        state: "on",
+        attributes: {
+          ...a,
+          brightness: [255, 190, 130][mode],
+          effect: "off",
+          dynamics: mode === 1 ? "dynamic_palette" : "none",
+          ...(mode === 0 ? { mode: "streaming" } : {}),
+        },
+      };
+    });
+    if (states["select.living_room_scene"]) states["select.living_room_scene"] = { ...states["select.living_room_scene"], state: "Arctic aurora" };
+  }
+
   // What the Siri and HomeKit page changes: the entities on the pretend HomeKit Bridge's list, and the entities of published live scenes.
   const sharing = { made: query.get("bridge") !== "none", published: {}, types: {}, tv: {}, exposed: new Set(Object.keys(states).filter((id) => id.startsWith("scene.")).slice(0, 2)) };
 
@@ -441,10 +475,12 @@ export function makeHass(query, home = null) {
       // `?lag=300` makes each light answer a light command 300 ms after the one before it, the way separate integrations do.
       const lag = Number(new URLSearchParams(location.search).get("lag"));
       if (domain === "light" && (service === "turn_on" || service === "turn_off")) {
-        [].concat(id || []).forEach((lid, i) => {
+        // A group helper (a light that lists its lights) passes the command on to them, as the real ones do.
+        const members = (e) => (Array.isArray(states[e]?.attributes?.entity_id) ? [e, ...states[e].attributes.entity_id] : [e]);
+        [...new Set([].concat(id || []).flatMap(members))].forEach((lid, i) => {
           if (!states[lid]) return;
           setTimeout(() => {
-            states[lid] = { ...states[lid], state: service === "turn_on" ? "on" : "off", attributes: { ...states[lid].attributes, ...(service === "turn_on" ? { brightness: data.brightness_pct ? Math.round(data.brightness_pct * 2.55) : 255 } : {}) } };
+            states[lid] = { ...states[lid], state: service === "turn_on" ? "on" : "off", attributes: { ...states[lid].attributes, ...(service === "turn_on" ? lightChange(data, states[lid].attributes) : {}) } };
             hass.states = { ...states };
             document.querySelector("dashboard-panel") && (document.querySelector("dashboard-panel").hass = hass);
           }, lag * (i + 1));

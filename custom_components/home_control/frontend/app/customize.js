@@ -299,6 +299,50 @@ function actRows(box, holder, save, redraw) {
   });
 }
 
+/* One choice: what the popup shows for it by default, and the field for the person's own name. */
+function optionNameRow(defaultText, val, onChange) {
+  var w = textRow("edit", _T("own_name"), val, onChange, 24),
+    k = mk("span", "sqk");
+  k.textContent = defaultText;
+  w.insertBefore(k, w.querySelector("input"));
+  return w;
+}
+
+/* The words a choice has before anyone names it: as the entity's own dropdown shows it. */
+function optionPlain(id, list, choice) {
+  if (dom(id) === "climate") return acWordPlain(choice);
+  if (dom(id) === "fan") return modeWordPlain(choice);
+  if (dom(id) === "siren" || dom(id) === "humidifier" || dom(id) === "water_heater") return domWord(choice);
+  if (list === "source" || list === "sound_mode") return String(choice);
+  return cap(String(choice));
+}
+
+/* The section of an item's settings that names the choices of the dropdowns of its entity (optionLists, app/domains.js): an air conditioner's modes, a TV's apps, a select's options... */
+function optionNames(box, d, save) {
+  var id = itemEntity(d);
+  if (!id) return;
+  var lists = optionLists(id);
+  if (!lists.length) return;
+  box.appendChild(sep(_T("option_names"), "edit"));
+  box.appendChild(hintRow(_T("option_names_hint")));
+  lists.forEach(function (x) {
+    box.appendChild(hintRow(x.title));
+    x.choices.forEach(function (choice) {
+      box.appendChild(
+        optionNameRow(optionPlain(id, x.list, choice), (d.names && d.names[x.list] && d.names[x.list][choice]) || "", function (v) {
+          var names = (d.names = d.names || {}),
+            m = (names[x.list] = names[x.list] || {});
+          if (v) m[choice] = v.slice(0, 24);
+          else delete m[choice];
+          if (!Object.keys(m).length) delete names[x.list];
+          if (!Object.keys(names).length) delete d.names;
+          save();
+        })
+      );
+    });
+  });
+}
+
 function custPage(b, key) {
   var d = devAt(key);
   if (!d) return;
@@ -366,6 +410,7 @@ function custPage(b, key) {
           },
         })
       );
+    optionNames(box, d, save);
     box.appendChild(sep(_T("show_only_when"), "clock"));
     (d.when || []).forEach(function (c, i) {
       box.appendChild(

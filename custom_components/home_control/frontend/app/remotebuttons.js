@@ -99,7 +99,7 @@ function rapps(media, own) {
         rmSourcePicked(media, v);
       },
       "apps",
-      String
+      optionFmt(cfg.e, "option", String)
     );
     r.classList.add("tvsrc");
     return r;

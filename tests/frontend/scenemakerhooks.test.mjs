@@ -131,3 +131,37 @@ test("an editor without candidates has no way to change its lights", async () =>
   sb.open();
   assert.equal(sb.LMASTER_MEMBERS.edit, null);
 });
+
+test("an action under the editor changes the lights, and the checkmark then has something to keep", async () => {
+  const ran = [],
+    rows = [];
+  const sb = editor(["light.a"], () => true, undefined, {
+    actions: [{ icon: "shuffle", label: "Colors", run: (lights) => (ran.push([...lights]), Promise.resolve()) }],
+  });
+  sb.svg = (name) => name;
+  sb.mk = () => {
+    const button = { classList: { add() {}, remove() {} }, setAttribute() {}, addEventListener: (type, fn) => (button.tap = fn) };
+    return button;
+  };
+  await until(() => sb.shown);
+  sb.def = sb.lightsEditDef();
+  sb.def.build({ appendChild: (row) => rows.push(row) });
+  sb.POPGUARD = true;
+  assert.equal(sb.guard.dirty(), false);
+  rows[0].tap();
+  rows[0].tap();
+  assert.equal(sb.guard.dirty(), true);
+  await until(() => rows.length === 2);
+  assert.deepEqual(ran, [["light.a"]], "a second tap while it runs does nothing");
+  assert.equal(sb.guard.dirty(), true);
+});
+
+test("leaving the editor without saving is told once", async () => {
+  let left = 0;
+  const sb = editor(["light.a"], () => true, undefined, { onCancel: () => left++ });
+  await until(() => sb.shown);
+  sb.open();
+  sb.guard.clean();
+  sb.guard.discard();
+  assert.equal(left, 1);
+});
