@@ -147,10 +147,8 @@ function vacapZoneGroups(ap, vacuum, mapEnt) {
   });
 }
 
-/* The rooms: those listed in the set-up, else the ones the map names (its `rooms` attribute: {number, name}), as a vacuum card reads them from the robot. */
-function vacapRooms(ap) {
-  var conf = vacapConf(ap);
-  if (conf.rooms.length) return conf.rooms;
+/* The rooms the map names (its `rooms` attribute: {number, name}), as a vacuum card reads them from the robot. */
+function vacapMapRooms(ap) {
   var map = ap.slots && ap.slots.map,
     rooms = map && apHas(map) ? A(map).rooms : null;
   if (!rooms || typeof rooms !== "object") return [];
@@ -166,6 +164,21 @@ function vacapRooms(ap) {
     .sort(function (a, b) {
       return Number(a.k) - Number(b.k) || a.k.localeCompare(b.k);
     });
+}
+
+/* The rooms: the map's own when it names any (they follow the vacuum: its room numbers change when its map is made again, so a list typed in the set-up cannot be trusted to still match them), else those listed in the set-up. A room's name is the one given on the item's settings page, else the map's, else the one listed in the set-up for that number, else its number. */
+function vacapRooms(ap) {
+  var conf = vacapConf(ap),
+    v = ap.slots && ap.slots.vacuum,
+    onMap = vacapMapRooms(ap);
+  if (!onMap.length) return conf.rooms;
+  var listed = {};
+  conf.rooms.forEach(function (r) {
+    if (r.l) listed[r.k] = r.l;
+  });
+  return onMap.map(function (r) {
+    return { k: r.k, l: (v && optionName(v, "room", r.k)) || (r.l !== r.k ? r.l : "") || listed[r.k] || r.l };
+  });
 }
 
 /* The vacuum appliances of the home, wherever they are on a page. */
@@ -584,47 +597,65 @@ function vacapPage(b, d) {
   }
 
   apMark(b, "rooms");
-  if (rooms.length) {
-    var head = mk("div", "rb-sec", "<span></span><span class='rb-chips'></span>");
-    head.firstChild.textContent = _T("rooms_caps");
-    [
-      ["all", function () { state.rooms = rooms.map(function (r) { return r.k; }); }],
-      ["clear", function () { state.rooms = []; }],
-    ].forEach(function (c) {
-      var s = mk("span", "rb-chip pane");
-      s.textContent = _T(c[0]);
-      s.setAttribute("role", "button");
-      s.addEventListener("click", function () {
-        c[1]();
-        paint();
-      });
-      head.lastChild.appendChild(s);
+  /* The rooms are drawn again whenever the list changes (a room that comes when a door opens, a new map), so a popup that is open follows it, also when it was opened with no rooms; a room that is gone is no longer chosen. */
+  var roomsBox = mk("div"),
+    roomsSig = null,
+    live = false;
+  b.appendChild(roomsBox);
+  function drawRooms() {
+    rooms = vacapRooms(ap);
+    var sig = JSON.stringify(rooms);
+    if (sig === roomsSig) return;
+    roomsSig = sig;
+    state.rooms = state.rooms.filter(function (k) {
+      return rooms.some(function (r) { return r.k === k; });
     });
-    tiles.setAttribute("data-k", "clean");
-    rooms.forEach(function (r) {
-      var t = mk("div", "room pane", ic("home") + "<span></span>");
-      t.lastChild.textContent = r.l || r.k;
-      t._k = r.k;
-      t.setAttribute("role", "button");
-      /* a room's own settings are offered only when Start sends them */
-      if (ISADMIN && vacapPerRoom(conf)) {
-        var gear = mk("span", "rb-g", svg("tune"));
-        gear.title = _T("room_preferences");
-        gear.addEventListener("click", function (e) {
-          e.stopPropagation();
-          showPopup("vacap-room:" + d.aid + ":" + r.k, true);
+    roomsBox.innerHTML = "";
+    tiles.innerHTML = "";
+    if (rooms.length) {
+      var head = mk("div", "rb-sec", "<span></span><span class='rb-chips'></span>");
+      head.firstChild.textContent = _T("rooms_caps");
+      [
+        ["all", function () { state.rooms = rooms.map(function (r) { return r.k; }); }],
+        ["clear", function () { state.rooms = []; }],
+      ].forEach(function (c) {
+        var s = mk("span", "rb-chip pane");
+        s.textContent = _T(c[0]);
+        s.setAttribute("role", "button");
+        s.addEventListener("click", function () {
+          c[1]();
+          paint();
         });
-        t.appendChild(gear);
-        t._gear = gear;
-      }
-      t.addEventListener("click", function () {
-        flip(r.k);
+        head.lastChild.appendChild(s);
       });
-      tiles.appendChild(t);
-    });
-    b.appendChild(head);
-    b.appendChild(tiles);
+      tiles.setAttribute("data-k", "clean");
+      rooms.forEach(function (r) {
+        var t = mk("div", "room pane", ic("home") + "<span></span>");
+        t.lastChild.textContent = r.l || r.k;
+        t._k = r.k;
+        t.setAttribute("role", "button");
+        /* a room's own settings are offered only when Start sends them */
+        if (ISADMIN && vacapPerRoom(conf)) {
+          var gear = mk("span", "rb-g", svg("tune"));
+          gear.title = _T("room_preferences");
+          gear.addEventListener("click", function (e) {
+            e.stopPropagation();
+            showPopup("vacap-room:" + d.aid + ":" + r.k, true);
+          });
+          t.appendChild(gear);
+          t._gear = gear;
+        }
+        t.addEventListener("click", function () {
+          flip(r.k);
+        });
+        tiles.appendChild(t);
+      });
+      roomsBox.appendChild(head);
+      roomsBox.appendChild(tiles);
+    }
+    if (live) paint();
   }
+  drawRooms();
 
   apMark(b, "settings");
   conf.sets.filter(function (s) {
@@ -804,6 +835,8 @@ function vacapPage(b, d) {
   if (vacuum) vacWatch(b, vacuum);
   reg(paint);
   paint();
+  live = true;
+  reg(drawRooms);
 }
 
 /* An entity's name without the vacuum's own, for the tiles. */
@@ -920,7 +953,7 @@ function vacapEditor(box, d, redraw) {
         },
       })
     );
-  if (!conf.rooms.length && vacapRooms(ap).length) box.appendChild(hintRow(_T("vacap_rooms_from_map")));
+  if (vacapMapRooms(ap).length) box.appendChild(hintRow(_T("vacap_rooms_from_map")));
   listRow(
     "r",
     conf.rooms,

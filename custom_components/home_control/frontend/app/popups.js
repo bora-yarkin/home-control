@@ -664,7 +664,7 @@ var POPUP_DEFS = {
       return x.id === id;
     })[0];
     return {
-      title: rr ? rr.name : _T("room"),
+      title: rr ? rr.label : _T("room"),
       icon: "home",
       build: function (b) {
         rbRoomPage(b, id);

@@ -28,7 +28,7 @@ function domains(UI, states = {}, extra = {}) {
     cap: (s) => s.charAt(0).toUpperCase() + s.slice(1),
     ...extra,
   });
-  vm.runInContext(fn(read("editor.js"), "allSectionLists") + code + fn(src, "optionFmt"), ctx);
+  vm.runInContext(fn(read("editor.js"), "allSectionLists") + fn(read("customize.js"), "itemEntity") + code + fn(src, "optionFmt"), ctx);
   return ctx;
 }
 
@@ -91,6 +91,14 @@ test("every type of entity with choices lists them, and one without lists nothin
   assert.deepEqual(lists("siren.s"), [["tone", ["loud", "soft"]]]);
   assert.deepEqual(lists("light.l"), []);
   assert.equal(c.optionLists("select.mode")[0].title, "Mode");
+});
+
+test("the rooms of a vacuum are a list to name, and the names of a vacuum appliance belong to its vacuum", () => {
+  const ui = { layout: { home: [], rooms: { r: [{ devs: [{ id: "", kind: "appliance", ap: { type: "vacuum", slots: { vacuum: "vacuum.v" } }, names: { room: { 7: "Kitchen" } } }] }] } }, devs: {} };
+  const c = domains(ui, { "vacuum.v": { fan_speed_list: ["quiet"] } }, { vacLiveRooms: () => [{ id: "3", name: "" }, { id: "7", name: "Mutfak" }] });
+  assert.deepEqual(JSON.parse(JSON.stringify(c.optionLists("vacuum.v").map((x) => [x.list, x.choices]))), [["fan_speed", ["quiet"]], ["room", ["3", "7"]]]);
+  assert.equal(c.optionFmt("vacuum.v", "room")("7"), "Kitchen");
+  assert.equal(c.optionFmt("vacuum.v", "room")("3"), "3");
 });
 
 test("a TV's apps are the list the dashboard itself offers, not the raw source list", () => {

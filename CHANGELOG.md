@@ -4,9 +4,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+## [0.43.1] - 2026-12-04
+
 ### Fixed
 
 - An air conditioner that reports no room temperature (one driven by infrared reports `null`) showed "null°C room" under its name in the popup, and its dial status line did the same. The room temperature is now shown only when the unit reports a number; otherwise the line shows just the set temperature.
+- **A robot vacuum's rooms follow the vacuum.** After the vacuum's map was made again the popup showed no rooms (the dashboard dropped every room the vacuum had no name for) and a vacuum appliance kept the rooms typed in its set-up, with numbers that no longer matched: cleaning "Kitchen" sent the old room number. Now the popup lists every room the vacuum lists, with the name the vacuum gives it, else the map's, else "Room 3", and the appliance uses the map's own rooms when the map names any (a list typed in the set-up only supplies names for rooms the map does not name). What is written back to the vacuum is still its own name for a room, never a made-up label. Both popups follow the rooms while they are open: a room that comes (a door opened, a new map) is drawn, and a room that goes loses its tile and is no longer chosen for Start.
+- **Rooms can be named.** The settings page of a vacuum (or a vacuum appliance), in "Names of the choices", lists its rooms with a field for your own name; the name is shown in the popup and wherever the room is listed.
 
 ## [0.43.0] - 2026-12-03
 
