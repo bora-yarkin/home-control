@@ -60,7 +60,9 @@ var HUE_LOGO_PATH = "M140.996 642.255H188.335V551.582H140.996V642.255ZM313.16 64
     sceneEntHidden = HC.scenes.hidden,
     sceneEntSetHidden = HC.scenes.setHidden,
     importLiveScene = HC.scenes.importFrom,
-    editLights = HC.scenes.editLights;
+    editLights = HC.scenes.editLights,
+    syncActions = HC.syncActions,
+    openMenu = HC.ui.openMenu;
 
   /* An icon: this plugin's own when Home Control has none of that name, else the dashboard's. */
   function hpIcon(name) {
@@ -360,6 +362,27 @@ var PLUGIN_STRINGS = {
   "hm_nothing_set": "Nothing set",
   "hm_order": "Order",
   "hm_performance": "Performance",
+  "sa_title": "When sync starts",
+  "sa_about": "Choose what the lights outside this area do while anything syncs on it. When the sync stops they go back to how they were.",
+  "sa_needs_sensor": "This needs the Devices module of Hue Plus: its sensor says when the area is being synced.",
+  "sa_leave": "Left as it is",
+  "sa_off": "Off",
+  "sa_on": "On",
+  "sa_colour": "Colour",
+  "sa_scene": "Scene",
+  "sa_live": "Live scene",
+  "sa_choose_all": "Select all",
+  "sa_choose_none": "Select none",
+  "sa_chosen": "Selected",
+  "sa_no_live": "There are no live scenes yet",
+  "sa_other_rooms": "Show lights of other rooms",
+  "sa_do_leave": "Leave",
+  "sa_do_off": "Off",
+  "sa_do_on": "On",
+  "sa_do_colour": "Colour",
+  "sa_do_scene": "Scene",
+  "sa_do_live": "Live",
+  "sa_not_saved": "Couldn't save",
   "hm_pick_a_scene": "Pick a scene",
   "hm_pick_a_time": "Pick a time",
   "hm_power_on": "Power on",
@@ -990,6 +1013,7 @@ HUE_PLUS_CSS += "\n.hw-cards{display:flex;flex-direction:column;gap:12px;padding
 HUE_PLUS_CSS += "\n.hm-egrid2{grid-template-columns:repeat(auto-fill,102px)}\n.hm-egrid2 .hm-etile{height:120px}\n";
 HUE_PLUS_CSS += "\n.hm .hm-bigi{width:40px;height:40px;border-radius:0;background:none}\n.hm .hm-bigi svg{width:38px;height:38px}\n.hm .hm-row.good .hm-ck{background:#7cc245;color:#fff;border-radius:50%;width:26px;height:26px;padding:5px;opacity:1}\n";
 HUE_PLUS_CSS += "\n.hm .hm-row.radio.radioend .hm-ck{order:9;margin:0 0 0 14px}\n";
+HUE_PLUS_CSS += "\n.sa-head{display:flex;align-items:center;justify-content:space-between;padding:6px 8px 8px}\n.sa-head span{font-size:var(--fs-xs);letter-spacing:.14em;text-transform:uppercase;color:var(--ink2)}\n.sa-head button,.sa-more{border:0;background:none;color:var(--acc);font:inherit;font-size:var(--fs-m);font-weight:600;cursor:pointer;padding:6px 4px}\n.sa-more{display:block;margin:2px auto var(--sp)}\n.sa-list{display:flex;flex-direction:column;gap:6px;margin-bottom:var(--sp)}\n.sa-row{display:flex;align-items:center;gap:14px;min-height:62px;padding:10px 14px;border-radius:var(--r-row);background:var(--f-card);border:1px solid var(--f-line);cursor:pointer;user-select:none;transition:background .22s,border-color .22s,transform .12s}\n.sa-row:active{transform:scale(.99)}\n.sa-row.picked{background:color-mix(in srgb,var(--acc) 14%,var(--f-card));border-color:color-mix(in srgb,var(--acc) 60%,transparent)}\n.sa-row:focus-visible,.sa-sw:focus-visible,.sa-act:focus-visible{outline:2px solid var(--acc);outline-offset:2px}\n.sa-row.enter{animation:saIn .32s cubic-bezier(.2,.9,.3,1) both}\n.sa-ic{position:relative;width:38px;height:38px;flex:none;border-radius:50%;background:var(--f-raise);transition:background .22s}\n.sa-ic>span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;transition:opacity .2s,transform .26s cubic-bezier(.2,1.4,.4,1)}\n.sa-ic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}\n.sa-tick{opacity:0;transform:scale(.4);color:#fff}\n.sa-row.picked .sa-ic{background:var(--acc)}\n.sa-row.picked .sa-tick{opacity:1;transform:scale(1)}\n.sa-row.picked .sa-lamp{opacity:0;transform:scale(.4)}\n.sa-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}\n.sa-tx b{font-size:16px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.sa-tx i{font-style:normal;font-size:var(--fs-s);color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.sa-row.set .sa-tx i{color:var(--acc)}\n.sa-sw{width:48px;height:28px;flex:none;border-radius:14px;background:var(--f-line2);position:relative;transition:background .22s,opacity .22s;opacity:.35}\n.sa-sw i{position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:transform .24s cubic-bezier(.2,.9,.3,1)}\n.sa-row.set .sa-sw{opacity:1}\n.sa-row.on .sa-sw{background:var(--acc)}\n.sa-row.on .sa-sw i{transform:translateX(20px)}\n.sa-barwrap{position:sticky;bottom:0;z-index:3;transform:translateY(120%);opacity:0;pointer-events:none;height:0;transition:transform .3s cubic-bezier(.2,.9,.3,1),opacity .2s,height .3s cubic-bezier(.2,.9,.3,1)}\n.sa-barwrap.open{transform:none;opacity:1;pointer-events:auto;height:84px}\n.sa-bar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding:8px 6px;border-radius:var(--r-m);background:var(--f-raise);border:1px solid var(--f-line2);box-shadow:0 8px 24px rgba(0,0,0,.4)}\n.sa-act{display:flex;flex-direction:column;align-items:center;gap:5px;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer;padding:4px 0;border-radius:var(--r-row);transition:background .2s,transform .12s}\n.sa-act:hover{background:var(--f-line)}\n.sa-act:active{transform:scale(.94)}\n.sa-act span{width:36px;height:36px;border-radius:50%;background:var(--f-card);display:flex;align-items:center;justify-content:center}\n.sa-act svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}\n.sa-act i{font-style:normal;font-size:var(--fs-xs);color:var(--ink2)}\n@keyframes saIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}\n@media(prefers-reduced-motion:reduce){.sa-row,.sa-ic,.sa-ic>span,.sa-sw,.sa-sw i,.sa-barwrap{transition:none!important;animation:none!important}}\n";
 
 /* The pieces of the panel's pages, drawn in Home Control's own theme (its raised surfaces, thin lines, rounded rows and accent). They apply inside Home Control's popup only (`.sheet`): the panel draws the same pages in the Hue
  app's way with its own style sheet. */
@@ -4768,6 +4792,10 @@ function hpAreaPage(b, id) {
         }),
         hpEndRow(x, id),
         hmRow({
+          title: _T("sa_title"),
+          tap: "app-syncact:" + id,
+        }),
+        hmRow({
           title: _T("hm_performance"),
           val: function () {
             return hmAreaPerf(x).mode === "manual" ? _T("hm_manual") : _T("hm_auto");
@@ -4876,6 +4904,430 @@ HP_PAGES["hue-area"] = ["app_edit", "target", hpAreaPage];
 HP_PAGES["app-areaadd"] = ["app_add_a_light", "plus", hpAreaAddPage];
 HP_PAGES["app-balance"] = ["app_balancer", "tune", hpBalancePage];
 HP_PAGES["app-newarea"] = ["app_new_area", "plus", hpNewAreaPage];
+
+/* ---- What the other lights do while a sync plays on an entertainment area (decision D-53) ----
+ A page of the area's settings: the lights that are not part of the area, each with what it does (left as it is, off, on, a colour set in the light popup, a scene, a live scene).
+ One light, several or all of them are chosen and given the same thing. Home Control runs it when the area starts being streamed to, by any app or box, and undoes it when it stops. The area's binary sensor (its unique id is the area's id) is what says it plays. */
+
+var HSA = { rules: null, live: null, area: null, picked: {}, others: false };
+
+function hsaTrigger(areaId) {
+  var all = H().entities || {};
+  return (
+    Object.keys(all).filter(function (id) {
+      return id.indexOf("binary_sensor.") === 0 && all[id] && (all[id].platform === "hue_plus" || all[id].platform === "hue") && all[id].unique_id === areaId;
+    })[0] || null
+  );
+}
+
+/* The lights that can be given something: every single light that is not one the area plays on. Groups (rooms, zones, helper groups) and the parts of a gradient light are left out: their lights, or the whole light, are here. */
+function hsaCandidates(area) {
+  var inArea = {};
+  hpAreaLights(area).forEach(function (l) {
+    inArea[l.light] = 1;
+  });
+  var all = H().entities || {};
+  return Object.keys(H().states)
+    .filter(function (id) {
+      var e = all[id],
+        a = A(id);
+      if (id.indexOf("light.") !== 0 || !e) return false;
+      if (a.is_hue_group || e.platform === "group" || /_zones?(_\d+)?$/.test(e.unique_id || "")) return false;
+      return !(a.hue_light_id && inArea[a.hue_light_id]);
+    })
+    .sort(function (x, y) {
+      return hpName(x).localeCompare(hpName(y));
+    });
+}
+
+/* The room of a light: its own, else its device's. */
+function hsaRoomOf(id) {
+  var e = (H().entities || {})[id] || {},
+    d = e.device_id ? (H().devices || {})[e.device_id] : null;
+  return e.area_id || (d && d.area_id) || null;
+}
+
+/* The rooms the area's own lights are in: what the page lists at first. */
+function hsaRooms(area) {
+  var inArea = {},
+    rooms = {};
+  hpAreaLights(area).forEach(function (l) {
+    inArea[l.light] = 1;
+  });
+  Object.keys(H().states).forEach(function (id) {
+    var hue = id.indexOf("light.") === 0 && A(id).hue_light_id;
+    if (hue && inArea[hue] && hsaRoomOf(id)) rooms[hsaRoomOf(id)] = 1;
+  });
+  return rooms;
+}
+
+function hsaStepsOf(areaId) {
+  return (HSA.rules && HSA.rules[hsaTrigger(areaId)]) || [];
+}
+
+/* The step that has a light, or null: the light is left as it is. */
+function hsaStepOfLight(steps, light) {
+  return (
+    steps.filter(function (s) {
+      return s.lights.indexOf(light) >= 0;
+    })[0] || null
+  );
+}
+
+function hsaSays(step) {
+  if (!step) return _T("sa_leave");
+  if (step.kind === "off") return _T("sa_off");
+  if (step.kind === "on") return _T("sa_on");
+  if (step.kind === "color") return _T("sa_colour") + (step.effect ? " · " + step.effect : step.k ? " · " + step.k + " K" : "");
+  if (step.kind === "scene") return _T("sa_scene") + " · " + hpName(step.scene);
+  return _T("sa_live") + (HSA.live && HSA.live[step.scene_id] ? " · " + HSA.live[step.scene_id] : "");
+}
+
+/* What the light popup says each light shows, as steps: the lights that are off together, and those with the same colour together. */
+function hsaSteps(acts) {
+  return acts.reduce(function (steps, a) {
+    if (!a.on) return hsaMerge(steps, [{ kind: "off", lights: [a.id] }]);
+    var s = { kind: "color" };
+    if (typeof a.bri === "number") s.brightness = Math.max(1, Math.round(a.bri * 2.55));
+    if (a.fx) s.effect = a.fx;
+    else if (a.col && a.col.k) s.k = a.col.k;
+    else if (a.col) s.hs = [a.col.h, a.col.s];
+    if (s.brightness === undefined && !s.effect && !s.k && !s.hs) s.kind = "on";
+    s.lights = [a.id];
+    return hsaMerge(steps, [s]);
+  }, []);
+}
+
+/* What a step does, whatever lights it has: steps that do the same are one. */
+function hsaWhat(step) {
+  var what = Object.assign({}, step);
+  delete what.lights;
+  return JSON.stringify(what, Object.keys(what).sort());
+}
+
+/* The steps with `added` in place. A light is in one step only, so it is taken from the others; steps that do the same are put together. */
+function hsaMerge(steps, added) {
+  var out = steps.map(function (s) {
+    return Object.assign({}, s, { lights: s.lights.slice() });
+  });
+  added.forEach(function (step) {
+    out.forEach(function (s) {
+      s.lights = s.lights.filter(function (l) {
+        return step.lights.indexOf(l) < 0;
+      });
+    });
+    var same = out.filter(function (s) {
+      return hsaWhat(s) === hsaWhat(step);
+    })[0];
+    if (same) same.lights = same.lights.concat(step.lights);
+    else out.push(Object.assign({}, step, { lights: step.lights.slice() }));
+  });
+  return out.filter(function (s) {
+    return s.lights.length;
+  });
+}
+
+/* The steps with these lights left as they are. */
+function hsaWithout(steps, lights) {
+  return steps
+    .map(function (s) {
+      return Object.assign({}, s, {
+        lights: s.lights.filter(function (l) {
+          return lights.indexOf(l) < 0;
+        }),
+      });
+    })
+    .filter(function (s) {
+      return s.lights.length;
+    });
+}
+
+function hsaSave(areaId, steps) {
+  /* shown at once; put back if Home Assistant refuses */
+  var trigger = hsaTrigger(areaId),
+    before = HSA.rules;
+  HSA.rules = Object.assign({}, HSA.rules);
+  HSA.rules[trigger] = steps;
+  refresh();
+  return syncActions.set(trigger, steps).then(
+    function (rules) {
+      HSA.rules = rules;
+      refresh();
+      return true;
+    },
+    function () {
+      HSA.rules = before;
+      refresh();
+      toast(_T("sa_not_saved"));
+      return false;
+    }
+  );
+}
+
+function hsaPicked() {
+  return Object.keys(HSA.picked).filter(function (id) {
+    return HSA.picked[id];
+  });
+}
+
+/* One light of the list: a tap chooses it (its icon turns into a tick); its switch says right away whether it is on or off during a sync. */
+function hsaLightRow(areaId, light) {
+  var row = mk("div", "sa-row", "<span class='sa-ic'><span class='sa-lamp'>" + svg("lamp") + "</span><span class='sa-tick'>" + svg("check") + "</span></span><span class='sa-tx'><b></b><i></i></span><span class='sa-sw'><i></i></span>"),
+    name = row.querySelector(".sa-tx b"),
+    says = row.querySelector(".sa-tx i"),
+    sw = row.querySelector(".sa-sw");
+  row.setAttribute("role", "checkbox");
+  row.tabIndex = 0;
+  sw.setAttribute("role", "switch");
+  sw.setAttribute("aria-label", hpName(light));
+  sw.tabIndex = 0;
+  function onNow() {
+    var step = hsaStepOfLight(hsaStepsOf(areaId), light);
+    return step ? step.kind !== "off" : V_(light) === "on";
+  }
+  function press(el, fn) {
+    el.addEventListener("click", fn);
+    el.addEventListener("keydown", function (e) {
+      if (e.target === el && (e.key === "Enter" || e.key === " ")) fn(e);
+    });
+  }
+  press(row, function (e) {
+    e.preventDefault();
+    HSA.picked[light] = !HSA.picked[light];
+    refresh();
+  });
+  press(sw, function (e) {
+    e.stopPropagation();
+    e.preventDefault();
+    hsaSave(areaId, hsaMerge(hsaStepsOf(areaId), [{ kind: onNow() ? "off" : "on", lights: [light] }]));
+  });
+  function paint() {
+    var step = hsaStepOfLight(hsaStepsOf(areaId), light),
+      picked = !!HSA.picked[light],
+      on = onNow();
+    name.textContent = hpName(light);
+    says.textContent = hsaSays(step);
+    row.classList.toggle("picked", picked);
+    row.setAttribute("aria-checked", picked ? "true" : "false");
+    row.classList.toggle("on", on);
+    row.classList.toggle("set", !!step);
+    sw.setAttribute("aria-checked", on ? "true" : "false");
+  }
+  reg(paint);
+  paint();
+  return row;
+}
+
+/* The actions for the chosen lights: a bar that slides up while any light is chosen. A scene or live scene is picked from a menu that opens from the bar. */
+function hsaBar(areaId) {
+  var wrap = mk("div", "sa-barwrap"),
+    bar = mk("div", "sa-bar");
+  [
+    ["off", "power", "sa_do_off"],
+    ["on", "lamp", "sa_do_on"],
+    ["color", "palette", "sa_do_colour"],
+    ["scene", "scene", "sa_do_scene"],
+    ["live", "play", "sa_do_live"],
+    ["leave", "minus", "sa_do_leave"],
+  ].forEach(function (k) {
+    var b = mk("button", "sa-act", "<span>" + svg(k[1]) + "</span><i></i>");
+    b.type = "button";
+    b.querySelector("i").textContent = _T(k[2]);
+    b.addEventListener("click", function () {
+      hsaDo(areaId, k[0], bar);
+    });
+    bar.appendChild(b);
+  });
+  wrap.appendChild(bar);
+  var show = function () {
+    var any = hsaPicked().length > 0;
+    wrap.classList.toggle("open", any);
+    wrap.inert = !any;
+  };
+  reg(show);
+  show();
+  return wrap;
+}
+
+/* The page of an area: its other lights. */
+function hsaPage(b, id) {
+  hmBox(b);
+  if (HSA.area !== id) {
+    HSA.area = id;
+    HSA.picked = {};
+    HSA.others = false;
+  }
+  hmLoad(b, ["entertainment_areas"], function (box) {
+    var area = hmEntArea(id);
+    if (!area || !hsaTrigger(id)) {
+      box.appendChild(hmCallout(_T("sa_needs_sensor")));
+      return;
+    }
+    var all = hsaCandidates(area),
+      rooms = hsaRooms(area),
+      head = mk("div", "sa-head", "<span></span><button type='button'></button>"),
+      pickAll = head.querySelector("button"),
+      list = mk("div", "sa-list"),
+      more = mk("button", "sa-more"),
+      rows = {};
+    box.appendChild(hmCallout(_T("sa_about")));
+    box.appendChild(head);
+    box.appendChild(list);
+    more.type = "button";
+    more.textContent = _T("sa_other_rooms");
+    more.addEventListener("click", function () {
+      HSA.others = true;
+      refresh();
+    });
+    box.appendChild(more);
+    box.appendChild(hsaBar(id));
+    function shown() {
+      var steps = hsaStepsOf(id);
+      return all.filter(function (l) {
+        return HSA.others || !Object.keys(rooms).length || rooms[hsaRoomOf(l)] || hsaStepOfLight(steps, l);
+      });
+    }
+    pickAll.addEventListener("click", function () {
+      var lights = shown(),
+        on = hsaPicked().length < lights.length;
+      lights.forEach(function (l) {
+        HSA.picked[l] = on;
+      });
+      refresh();
+    });
+    function draw() {
+      var lights = shown(),
+        n = hsaPicked().length,
+        added = 0;
+      head.querySelector("span").textContent = n ? _T("sa_chosen") + " " + n : _T("hm_lights_label");
+      pickAll.textContent = _T(n && n >= lights.length ? "sa_choose_none" : "sa_choose_all");
+      more.style.display = !HSA.others && lights.length < all.length ? "" : "none";
+      var first = !Object.keys(rows).length;
+      lights.forEach(function (l, i) {
+        if (rows[l]) return;
+        rows[l] = hsaLightRow(id, l);
+        /* lights that join the list slide in, one after the other */
+        if (!first) {
+          rows[l].classList.add("enter");
+          rows[l].style.animationDelay = added++ * 40 + "ms";
+        }
+        var after = lights.slice(i + 1).filter(function (x) {
+          return rows[x] && rows[x].parentNode;
+        })[0];
+        list.insertBefore(rows[l], after ? rows[after] : null);
+      });
+    }
+    reg(draw);
+    draw();
+    syncActions.get().then(function (rules) {
+      HSA.rules = rules;
+      refresh();
+    });
+    serviceResponse("home_control", "get_library", {}).then(function (r) {
+      HSA.live = {};
+      ((r && r.scenes) || []).forEach(function (s) {
+        HSA.live[s.id] = s.name || s.id;
+      });
+      refresh();
+    });
+  });
+}
+
+/* Gives the chosen lights one thing to do. */
+function hsaDo(areaId, kind, anchor) {
+  var lights = hsaPicked();
+  if (!lights.length) return;
+  if (kind === "scene") return hsaSceneMenu(areaId, anchor);
+  if (kind === "live") return hsaLiveMenu(areaId, anchor);
+  if (kind === "color") return hsaColour(areaId, lights);
+  HSA.picked = {};
+  hsaSave(areaId, kind === "leave" ? hsaWithout(hsaStepsOf(areaId), lights) : hsaMerge(hsaStepsOf(areaId), [{ kind: kind, lights: lights }]));
+}
+
+/* The chosen lights set in the light popup; what each shows when the checkmark is pressed is what it will do. */
+function hsaColour(areaId, lights) {
+  var was = lights.map(function (e) {
+    var a = A(e);
+    return { id: e, on: V_(e) === "on", brightness: a.brightness, hs: a.hs_color, k: a.color_mode === "color_temp" ? a.color_temp_kelvin : null };
+  });
+  /* the popup sets the real lights while it is open, so they are put back to how they were once this is kept */
+  function restore() {
+    was.forEach(function (s) {
+      if (!s.on) return call("light", "turn_off", { entity_id: s.id });
+      var d = { entity_id: s.id };
+      if (s.brightness) d.brightness = s.brightness;
+      if (s.k) d.color_temp_kelvin = s.k;
+      else if (s.hs) d.hs_color = s.hs;
+      call("light", "turn_on", d);
+    });
+  }
+  editLights({
+    name: _T("sa_colour"),
+    icon: "lamp",
+    lights: lights,
+    onSave: function (acts) {
+      HSA.picked = {};
+      return hsaSave(areaId, hsaMerge(hsaStepsOf(areaId), hsaSteps(acts))).then(function (ok) {
+        if (ok) restore();
+        return ok;
+      });
+    },
+    after: function () {
+      showPopup("app-syncact:" + areaId);
+    },
+  });
+}
+
+/* A scene for the chosen lights. A scene sets all of its own lights, so those of them that are listed take it too, and are put back with the rest. */
+function hsaSceneMenu(areaId, anchor) {
+  var scenes = Object.keys(H().states).filter(function (e) {
+    return e.indexOf("scene.") === 0;
+  });
+  if (!scenes.length) return toast(_T("nothing_found"));
+  scenes.sort(function (x, y) {
+    return hpName(x).localeCompare(hpName(y));
+  });
+  openMenu(
+    anchor,
+    scenes,
+    null,
+    function (e) {
+      var area = hmEntArea(areaId),
+        free = area ? hsaCandidates(area) : [],
+        own = Array.isArray(A(e).entity_id) ? A(e).entity_id : typeof hpSceneLights === "function" ? hpSceneLights(e) : [],
+        lights = hsaPicked();
+      own.forEach(function (l) {
+        if (free.indexOf(l) >= 0 && lights.indexOf(l) < 0) lights.push(l);
+      });
+      if (!lights.length) return;
+      HSA.picked = {};
+      hsaSave(areaId, hsaMerge(hsaStepsOf(areaId), [{ kind: "scene", scene: e, lights: lights }]));
+    },
+    hpName
+  );
+}
+
+/* A live scene played on the chosen lights. */
+function hsaLiveMenu(areaId, anchor) {
+  var ids = Object.keys(HSA.live || {});
+  if (!ids.length) return toast(_T("sa_no_live"));
+  openMenu(
+    anchor,
+    ids,
+    null,
+    function (sid) {
+      var lights = hsaPicked();
+      if (!lights.length) return;
+      HSA.picked = {};
+      hsaSave(areaId, hsaMerge(hsaStepsOf(areaId), [{ kind: "live", scene_id: sid, lights: lights }]));
+    },
+    function (sid) {
+      return HSA.live[sid];
+    }
+  );
+}
+
+HP_PAGES["app-syncact"] = ["sa_title", "target", hsaPage];
 
 /* A switch and what its buttons do, laid out as the Hue app lays it out: Switch settings (the switch, its room, a tile for each button, what the selected button controls, its lights, what a press does, smart on/off),
  the Press page (the kind of press and what it acts on), the choice of kind, the scene to recall, and Smart on/off. What a press does is staged and written to the bridge when the switch is saved, with the same functions the

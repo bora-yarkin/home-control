@@ -2266,7 +2266,7 @@ function lpTileHold(S, n, el) {
 /* Whether a sync plays on a tile: on all of its lights that are on, and on at least one. */
 function lpTileSyncing(n) {
   var on = lpLeaves(n).filter(function (l) {
-    return isOn(l.cmd[0]);
+    return lightShowsOn(l.cmd[0]);
   });
   return (
     on.length > 0 &&
@@ -2417,7 +2417,7 @@ function lpTray(S) {
     tiles.forEach(function (t) {
       if (t.sub) t.sub.textContent = lpTileDoing(t.n, dyn);
       if (t.lv) t.lv.textContent = lpTileLevels(t.n);
-      var on = countOn(t.n.cmd) > 0,
+      var on = countOn(t.n.cmd, lightShowsOn) > 0,
         grp = S.hier && lpIsGroup(t.n),
         cs = on ? (grp && lpGroupColours(t.n)) || lpTileColours(t.n) : null,
         lum = 0;

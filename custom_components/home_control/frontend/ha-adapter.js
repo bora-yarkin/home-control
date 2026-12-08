@@ -536,6 +536,11 @@ window.HA={
   tvHome:function(){return ws({type:"home_control/tv_home"})},
   setTvHome:function(entityId,call){return ws({type:"home_control/tv_home_set",entity_id:entityId,call:call})}
  },
+ /* What the other lights do while a sync plays, by the binary sensor that says it plays: { trigger: [step] }. Administrators only. */
+ syncActions:function(){return ws({type:"home_control/sync_actions"}).then(function(r){return (r&&r.rules)||{}})},
+ setSyncActions:function(trigger,steps){return ws({type:"home_control/sync_actions_set",trigger:trigger,steps:steps}).then(function(r){return (r&&r.rules)||{}})},
+ /* The message channel of Home Assistant's mobile app, when the app can send the microphone to a camera itself (a page without https has none of its own); else null. */
+ appMicrophone:function(){var x=hass&&hass.auth&&hass.auth.external;return x&&x.config&&x.config.webrtc&&x.config.webrtc.hasCameraMicrophoneStream?x:null},
  /* The plus integrations that bring a script of their own: [{ id, name, menu, version }]. */
  plugins:function(){return ws({type:"home_control/plugins"}).then(function(r){return r&&r.plugins})},
  camera:camera,

@@ -133,7 +133,7 @@ test("a tile is synced when a sync plays on every light of it that is on", () =>
   const playing = { "light.a": true, "light.b": true };
   const ctx = vm.createContext({
     lpLeaves: (n) => n.kids,
-    isOn: (id) => on[id],
+    lightShowsOn: (id) => !!(on[id] || playing[id]),
     pluginPlays: (id) => playing[id] || null,
   });
   vm.runInContext(piece("lightpanel.js", "function lpTileSyncing(n)", "/* The same for a tile"), ctx);
@@ -141,6 +141,9 @@ test("a tile is synced when a sync plays on every light of it that is on", () =>
   assert.equal(ctx.lpTileSyncing(tile("light.a", "light.b")), true);
   assert.equal(ctx.lpTileSyncing(tile("light.a", "light.c")), true, "a light that is off does not count");
   assert.equal(ctx.lpTileSyncing(tile("light.c")), false, "nothing is on");
+  playing["light.c"] = true;
+  assert.equal(ctx.lpTileSyncing(tile("light.c")), true, "a light a sync plays on counts as on although it says off");
+  playing["light.c"] = false;
   playing["light.b"] = false;
   assert.equal(ctx.lpTileSyncing(tile("light.a", "light.b")), false, "one light that is on plays something else");
 });

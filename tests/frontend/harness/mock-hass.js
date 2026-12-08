@@ -135,9 +135,10 @@ export function makeHass(query, home = null) {
   ]);
 
   const entities = [
-    reg("light.desk_lamp", "hue_plus", "light-1", "dev-lamp"),
+    reg("light.desk_lamp", "hue_plus", "light-1", "dev-lamp", { area_id: "living" }),
     reg("light.shelf_strip", "hue_plus", "light-2", "dev-strip"),
-    reg("light.ceiling_plain", "other", "plain-1", "dev-plain"),
+    reg("light.ceiling_plain", "other", "plain-1", "dev-plain", { area_id: "living" }),
+    reg("binary_sensor.tv_area_streaming", "hue_plus", "area-1", "dev-lamp"),
     reg("sensor.home_control_live_scenes", "home_control", "entry1_live_scenes", "dev-home-control"),
     reg("binary_sensor.desk_remote_reachable", "fast_matter_switch", "fast_matter_switch-reachable-1", BATTERY_DEVICES[0][0], { entity_category: "diagnostic" }),
     reg("binary_sensor.window_remote_reachable", "fast_matter_switch", "fast_matter_switch-reachable-2", BATTERY_DEVICES[1][0], { entity_category: "diagnostic" }),
@@ -219,6 +220,7 @@ export function makeHass(query, home = null) {
     for (const [key, value] of Object.entries(home.system || {})) if (value !== null) stored.system[key] = value;
     for (const [key, value] of Object.entries(home.userData || {})) if (value !== null) stored.user[key] = value;
   }
+  const syncRules = {};
   const calls = [];
   let todoItems = [{ uid: "t1", summary: "Milk", status: "needs_action" }, { uid: "t2", summary: "Bread", status: "needs_action" }, { uid: "t3", summary: "Coffee beans", status: "needs_action" }, { uid: "t4", summary: "Already bought", status: "completed" }];
   const dayAt = (days, h) => new Date(Date.now() + days * 86400000 + h * 3600000).toISOString();
@@ -351,7 +353,7 @@ export function makeHass(query, home = null) {
         case "todo/item/list": return Promise.resolve({ items: todoItems.map((i) => ({ ...i })) });
         case "logbook/get_events": return Promise.resolve([]);
         case "home_control/effects": return home && home.effects ? Promise.resolve(home.effects) : effectSources().then((sources) => ({ sources }));
-        case "home_control/plugins": return home && home.plugins ? Promise.resolve(home.plugins) : Promise.resolve({ plugins: withSync ? [{ id: "hue_plus", name: "Hue Plus", menu: "/hue_plus_static/menu.js", version: "harness" }] : [] });
+        case "home_control/plugins": return home && home.plugins ? Promise.resolve(home.plugins) : Promise.resolve({ plugins: withSync ? [{ id: "hue_plus", name: "Hue Plus", menu: "/home_control_static/hueplus.js", version: "harness" }] : [] });
         case "home_control/effects_import": return importEffects(msg.content);
         // Sharing scenes (the Siri and HomeKit page): a HomeKit Bridge whose list the page changes, and the entities of published live scenes.
         case "home_control/published": return Promise.resolve({ scenes: { ...sharing.published } });
@@ -396,6 +398,11 @@ export function makeHass(query, home = null) {
           return Promise.resolve({ changed: true });
         }
         case "home_control/effects_delete": imported = null; return Promise.resolve({ ok: true });
+        case "home_control/sync_actions": return Promise.resolve({ rules: syncRules });
+        case "home_control/sync_actions_set": {
+          if (msg.steps.length) syncRules[msg.trigger] = msg.steps; else delete syncRules[msg.trigger];
+          return Promise.resolve({ rules: syncRules });
+        }
         case "call_service": {
           calls.push({ domain: msg.domain, service: msg.service, data: msg.service_data, response: true });
           if (msg.domain === "hue_plus" && msg.service === "get_resources") return Promise.resolve({ response: (home && home.hueResources) || resources });

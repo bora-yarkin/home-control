@@ -4,6 +4,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+### Added
+
+- **How the camera's microphone button works** (the camera's settings, *How to talk*): *Hold to talk* uses the microphone only while the button is held (as before, and the default), *Tap to switch on and off* keeps it on until the next tap, *Both* does either (a short tap stays on, a longer press ends when let go). In every mode talking turns the camera's sound on, and closing the picture ends the talk.
+- **When sync starts.** With Hue Plus installed, each entertainment area's settings (Settings → Hue Plus → Entertainment areas → the area) say what lights outside the area do while anything syncs on it: Spotify, a TV's app, a computer or a sync box. The page lists those lights (the area's rooms first, other rooms on request); each has a switch for on or off during the sync. Tapping lights selects them (or *Select all*) and a bar slides up to turn them off or on, set a colour or effect in the light popup, give them a scene or a live scene, or leave them as they are. Home Assistant runs them, with no dashboard open. When the sync stops the lights go back to how they were, except one you changed in the meantime. A drop of a few seconds does not end the sync.
+
+### Removed
+
+- A lights master with a sync tab no longer turns its other lights off by itself when the sync starts (and only while its popup was open). Use *When sync starts* instead.
+
+### Fixed
+
+- **Talking to a camera works in Home Assistant's mobile apps on a page without https.** It showed that https was needed although Home Assistant's own camera popup could talk there. The dashboard now uses the same way: the app sends the microphone to the camera itself. In a browser without https there is still no microphone.
+- A light that a sync plays on is drawn as on everywhere: its tile and switch in the light popup, the master row and its count, and the switch of a plain light, even while the light itself says off. Switching it from there turns it off.
+
 ## [0.46.0] - 2026-12-04
 
 ### Changed

@@ -74,7 +74,6 @@ function pluginDeviceKind(id) {
   return id ? pluginFind(PLUGIN_DEVICE_KINDS, id) : null;
 }
 
-/* The playback a plugin reports on a light: { entity, label, pct } or null. */
 /* Whether a plugin says this light stands for other lights. */
 function pluginIsGroup(id) {
   return PLUGIN_GROUPS.some(function (f) {
@@ -82,12 +81,18 @@ function pluginIsGroup(id) {
   });
 }
 
+/* The playback a plugin reports on a light: { entity, label, pct } or null. */
 function pluginPlays(id) {
   for (var i = 0; i < PLUGIN_PLAYBACK.length; i++) {
     var p = PLUGIN_PLAYBACK[i].plays(id);
     if (p) return p;
   }
   return null;
+}
+
+/* Whether a light is to be drawn as on: it says so, or something plays on it that the light itself does not say (a sync from any app or box). Every switch, tile and count of lights uses this. */
+function lightShowsOn(id) {
+  return V_(id) === "on" || !!pluginPlays(id);
 }
 
 function pluginStyle(id) {
@@ -172,6 +177,7 @@ window.HomeControl = {
     lightMembers: pluginLate("lightMembers"),
     liveStopOn: pluginLate("liveStopOn"),
     liveXyRgb: pluginLate("liveXyRgb"),
+    openMenu: pluginLate("openMenu"),
     pinPop: pluginLate("pinPop"),
     pop: pluginLate("pop"),
     sep: pluginLate("sep"),
@@ -185,6 +191,15 @@ window.HomeControl = {
   room: pluginLate("roomById"),
   serviceResponse: function (domain, service, data) {
     return HA.serviceResponse(domain, service, data);
+  },
+  /* What other lights do while a sync plays (docs/plugin-api.md): `get()` and `set(trigger, steps)`, both promises of { trigger: [step] }. */
+  syncActions: {
+    get: function () {
+      return HA.syncActions();
+    },
+    set: function (trigger, steps) {
+      return HA.setSyncActions(trigger, steps);
+    },
   },
   scenes: {
     /* A scene entity hidden from a room's page (the administrator's choice, kept with the room). */

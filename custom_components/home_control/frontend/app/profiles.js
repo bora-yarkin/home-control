@@ -375,39 +375,62 @@ function camTalkButton(box, id, group) {
   var d = UIDEV[id],
     mode = d && d.talk;
   if (mode === "off" || !window.CameraTalk) return;
-  if (mode === 1) return camTalkAdd(id, group);
+  if (mode === 1) return camTalkAdd(box, id, group);
   camTalkCan(id).then(function (can) {
-    if (can && group.isConnected !== false) camTalkAdd(id, group);
+    if (can && group.isConnected !== false) camTalkAdd(box, id, group);
   });
 }
 
-function camTalkAdd(id, group) {
+/* How the microphone button works (the camera's settings): "hold" talks while it is held, "press" is switched on by a tap and off by the next, "both" does either: a short tap switches it on until the next, a longer press talks until it is let go. */
+function camTalkMode(id) {
+  var d = UIDEV[id];
+  return d && (d.tm === "press" || d.tm === "both") ? d.tm : "hold";
+}
+
+/* A press shorter than this is a tap, in "both". */
+var CAMTALK_TAP = 350;
+
+/* Talking turns the camera's sound on, so that the answer is heard. It stays on afterwards; the speaker button switches it off. */
+function camTalkListen(box) {
+  var vid = box && box.querySelector && box.querySelector("video");
+  if (!vid || !vid.muted || box._ownSound) return;
+  vid.muted = false;
+  if (box._mu) box._mu.innerHTML = svg("volup");
+  var playing = vid.play && vid.play();
+  if (playing && playing.catch) playing.catch(function () {});
+}
+
+function camTalkAdd(box, id, group) {
   var b = mk("div", "rnd pane", svg("mic")),
+    mode = camTalkMode(id),
     session = null,
-    held = false;
+    pressed = false,
+    since = 0,
+    label = _T(mode === "press" ? "px_tap_to_talk" : mode === "both" ? "px_tap_or_hold_to_talk" : "px_hold_to_talk");
   b.setAttribute("role", "button");
-  b.setAttribute("aria-label", _T("px_hold_to_talk"));
-  b.title = _T("px_hold_to_talk");
+  b.setAttribute("aria-label", label);
+  b.title = label;
+  b.tabIndex = 0;
   b.style.touchAction = "none";
   function end() {
-    held = false;
+    pressed = false;
     b.classList.remove("act", "wait");
+    b.setAttribute("aria-pressed", "false");
     if (session) {
       session.stop();
       session = null;
     }
   }
-  b.addEventListener("pointerdown", function (e) {
-    e.stopPropagation();
-    e.preventDefault();
-    if (held) return;
-    held = true;
+  function begin() {
+    if (session) return;
     b.classList.add("act", "wait");
-    try {
-      b.setPointerCapture(e.pointerId);
-    } catch (x) {}
+    b.setAttribute("aria-pressed", "true");
+    camTalkListen(box);
     var s = window.CameraTalk.start(id);
     session = s;
+    s.onend = function () {
+      if (session === s) end();
+    };
     s.ready.then(
       function () {
         if (session === s) b.classList.remove("wait");
@@ -419,19 +442,57 @@ function camTalkAdd(id, group) {
         }
       }
     );
+  }
+  b.addEventListener("pointerdown", function (e) {
+    e.stopPropagation();
+    e.preventDefault();
+    if (mode === "press" || pressed) return;
+    /* in "both", a press on a microphone that a tap left on switches it off */
+    if (session) return end();
+    pressed = true;
+    since = Date.now();
+    try {
+      b.setPointerCapture(e.pointerId);
+    } catch (x) {}
+    begin();
   });
-  ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (ev) {
+  b.addEventListener("pointerup", function (e) {
+    e.stopPropagation();
+    if (!pressed) return;
+    pressed = false;
+    if (mode === "both" && Date.now() - since < CAMTALK_TAP) return;
+    end();
+  });
+  /* a press taken away (a scroll, a call) never leaves the microphone on */
+  ["pointercancel", "lostpointercapture"].forEach(function (ev) {
     b.addEventListener(ev, function (e) {
       e.stopPropagation();
-      end();
+      if (pressed) end();
     });
   });
+  function toggle() {
+    if (session) end();
+    else begin();
+  }
   b.addEventListener("click", function (e) {
     e.stopPropagation();
+    if (mode === "press") toggle();
   });
-  document.addEventListener("visibilitychange", function () {
+  b.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.repeat) toggle();
+  });
+  /* the microphone never outlives what shows it: the page going to the background, or the picture being closed (camera.js) */
+  function hidden() {
     if (document.hidden) end();
-  });
+  }
+  document.addEventListener("visibilitychange", hidden);
+  box._talkEnd = function () {
+    end();
+    document.removeEventListener("visibilitychange", hidden);
+  };
   group.appendChild(b);
 }
 
@@ -449,6 +510,26 @@ function profileSettings(box, d, key) {
   if (d.kind === "camera") {
     box.appendChild(sep(_T("px_intercom"), "cam"));
     box.appendChild(hintRow(_T("px_push_to_talk_sub")));
+    box.appendChild(
+      selectTile(
+        _T("px_talk_how"),
+        function () {
+          return ["hold", "press", "both"];
+        },
+        function () {
+          return d.tm === "press" || d.tm === "both" ? d.tm : "hold";
+        },
+        function (v) {
+          if (v === "hold") delete d.tm;
+          else d.tm = v;
+          uiChanged();
+        },
+        "mic",
+        function (v) {
+          return _T("px_talk_how_" + v);
+        }
+      )
+    );
     box.appendChild(
       selectTile(
         _T("px_push_to_talk"),

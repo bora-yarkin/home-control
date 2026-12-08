@@ -232,13 +232,6 @@ test("the tile of a light has the line under its name, kept up to date with the 
   assert.match(panel, /kind\.lights && kind\.dynamic\(id\) && kind\.active\(id\)/, "and of a plugin's scenes that play");
 });
 
-test("when the master's sync starts, its lights that the sync does not play on go off", () => {
-  const lights = readFileSync(new URL("lights.js", APP), "utf8");
-  assert.match(lights, /if \(on && !was\)/);
-  assert.match(lights, /return V_\(e\) === "on" && !pluginPlays\(e\);/);
-  assert.match(lights, /call\("light", "turn_off", \{ entity_id: off \}\)/);
-});
-
 test("tapping an opened group again closes it, and the arrow between has no background and spins half a turn back when it closes and forward when it opens", () => {
   assert.match(panel, /else \{\s*var open = el\.nextElementSibling;[\s\S]*collapseGroup\(n, open\);/);
   assert.match(panel, /spin\(wrap, 180, 0\)/, "forward when it opens");

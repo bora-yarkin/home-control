@@ -265,7 +265,42 @@ function takesAudio(sdp){
  return!!audio&&/a=(recvonly|sendrecv)/.test(audio);
 }
 
+/* On a page without https a browser gives no microphone, but Home Assistant's own mobile apps can send it to a camera themselves (what Home Assistant's camera
+ popup does): `webrtc/stream/start` and `webrtc/stream/stop` over the app's message channel, offered when the app says `hasCameraMicrophoneStream`. */
+function appMicrophone(){
+ return!window.isSecureContext&&window.HA&&window.HA.appMicrophone?window.HA.appMicrophone():null;
+}
+
+function appTalk(ext,id){
+ var closed=false,session=null,unlisten=null,api={};
+ function release(){
+  if(unlisten){unlisten();unlisten=null}
+  if(session!==null){ext.fireMessage({type:"webrtc/stream/stop",payload:{session_id:session}});session=null}
+ }
+ api.stop=function(){closed=true;release()};
+ api.ready=ext.sendMessage({type:"webrtc/stream/start",payload:{stream_type:"microphone",entity_id:id}}).then(function(r){
+  session=r.session_id;
+  /* let go while the app was connecting */
+  if(closed){release();throw Object.assign(new Error("cancelled"),{userMessage:""})}
+  /* the app can end a stream by itself (a phone call, say) */
+  var around=window.parent||window;
+  function stopped(ev){
+   if(!ev.detail||ev.detail.session_id!==session)return;
+   session=null;release();
+   if(api.onend)api.onend();
+  }
+  around.addEventListener("webrtc-stream-stopped",stopped);
+  unlisten=function(){around.removeEventListener("webrtc-stream-stopped",stopped)};
+ },function(e){
+  var denied=e&&e.code==="microphone_denied";
+  throw Object.assign(new Error(e&&e.message),{userMessage:_T(denied?"cam_the_microphone_is_blocked_allow_it_for_this":"cam_talking_did_not_start")});
+ });
+ return api;
+}
+
 function talk(id){
+ var app=appMicrophone();
+ if(app)return appTalk(app,id);
  var closed=false,pc=null,mic=null,unsub=null,sessionId=null,pending=[];
  function candidate(c){HA.camera.candidate(id,sessionId,c).catch(function(){})}
  function stop(){
