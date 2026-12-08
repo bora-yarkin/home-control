@@ -408,6 +408,9 @@ function camTalkAdd(id, group) {
     } catch (x) {}
     var s = window.CameraTalk.start(id);
     session = s;
+    s.onend = function () {
+      if (session === s) end();
+    };
     s.ready.then(
       function () {
         if (session === s) b.classList.remove("wait");

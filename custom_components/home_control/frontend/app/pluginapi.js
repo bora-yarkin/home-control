@@ -177,6 +177,7 @@ window.HomeControl = {
     lightMembers: pluginLate("lightMembers"),
     liveStopOn: pluginLate("liveStopOn"),
     liveXyRgb: pluginLate("liveXyRgb"),
+    openMenu: pluginLate("openMenu"),
     pinPop: pluginLate("pinPop"),
     pop: pluginLate("pop"),
     sep: pluginLate("sep"),
