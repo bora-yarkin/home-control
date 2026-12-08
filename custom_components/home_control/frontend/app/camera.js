@@ -103,6 +103,8 @@ function stream(box, id, owner, tapOpen, noIntercom, opts) {
     mu.setAttribute("aria-label", _T("dc_speaker"));
   }
   box._mu = mu;
+  /* a popup whose sound comes from elsewhere (a door call) keeps the picture silent while its microphone button is used */
+  box._ownSound = !!opts.onMute;
   fs.addEventListener("click", function (e) {
     e.stopPropagation();
     camFull(box, vid, fs);
@@ -145,6 +147,7 @@ function stream(box, id, owner, tapOpen, noIntercom, opts) {
       vid.removeEventListener(ev, spinSync);
     });
     if (snap) snap.removeEventListener("load", spinSync);
+    if (box._talkEnd) box._talkEnd();
     camFsExit(box);
     stop();
     vid.removeAttribute("src");

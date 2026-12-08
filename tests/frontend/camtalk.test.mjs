@@ -29,7 +29,7 @@ function page({ capabilities = {}, item = null, talk = true } = {}) {
       },
     },
     UIDEV: item ? { "camera.cam": item } : {},
-    camTalkAdd: (id) => added.push(id),
+    camTalkAdd: (box, id) => added.push(id),
   });
   const src = read("profiles.js");
   vm.runInContext("var CAMTALK = {};" + fn(src, "camTalkCan") + fn(src, "camTalkButton"), ctx);
