@@ -135,9 +135,9 @@ export function makeHass(query, home = null) {
   ]);
 
   const entities = [
-    reg("light.desk_lamp", "hue_plus", "light-1", "dev-lamp"),
+    reg("light.desk_lamp", "hue_plus", "light-1", "dev-lamp", { area_id: "living" }),
     reg("light.shelf_strip", "hue_plus", "light-2", "dev-strip"),
-    reg("light.ceiling_plain", "other", "plain-1", "dev-plain"),
+    reg("light.ceiling_plain", "other", "plain-1", "dev-plain", { area_id: "living" }),
     reg("binary_sensor.tv_area_streaming", "hue_plus", "area-1", "dev-lamp"),
     reg("sensor.home_control_live_scenes", "home_control", "entry1_live_scenes", "dev-home-control"),
     reg("binary_sensor.desk_remote_reachable", "fast_matter_switch", "fast_matter_switch-reachable-1", BATTERY_DEVICES[0][0], { entity_category: "diagnostic" }),

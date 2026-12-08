@@ -52,6 +52,8 @@ KEPT_ATTRIBUTES = (
 
 _LIGHTS = vol.All([cv.entity_domain("light")], vol.Length(min=1, max=MAX_LIGHTS), vol.Unique())
 _OFF = vol.Schema({vol.Required("kind"): "off", vol.Required("lights"): _LIGHTS})
+# On as the light was last: no colour or brightness is sent.
+_ON = vol.Schema({vol.Required("kind"): "on", vol.Required("lights"): _LIGHTS})
 _COLOUR = vol.All(
     vol.Schema(
         {
@@ -77,7 +79,7 @@ _LIVE = vol.Schema(
         vol.Required("lights"): _LIGHTS,
     }
 )
-_STEP_BY_KIND = {"off": _OFF, "color": _COLOUR, "scene": _SCENE, "live": _LIVE}
+_STEP_BY_KIND = {"off": _OFF, "on": _ON, "color": _COLOUR, "scene": _SCENE, "live": _LIVE}
 
 
 def _step(value: Any) -> dict[str, Any]:
@@ -206,8 +208,8 @@ class SyncActions:
 
     async def _run(self, step: dict[str, Any]) -> None:
         kind, lights = step["kind"], step["lights"]
-        if kind == "off":
-            await self._call("light", "turn_off", {"entity_id": lights})
+        if kind in ("off", "on"):
+            await self._call("light", f"turn_{kind}", {"entity_id": lights})
         elif kind == "color":
             data: dict[str, Any] = {"entity_id": lights}
             if "xy" in step:

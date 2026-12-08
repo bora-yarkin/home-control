@@ -136,6 +136,13 @@ async def test_a_live_scene_is_started_on_the_chosen_lights_and_stopped_with_the
     assert stopped[0].data == {"scene_id": "evening"}
 
 
+async def test_a_light_can_be_switched_on_as_it_was_last(hass, home):
+    client, calls = home
+    await save(client, TRIGGER, [{"kind": "on", "lights": ["light.lamp"]}])
+    await turn(hass, TRIGGER, "on")
+    assert calls["on"][0].data == {"entity_id": ["light.lamp"]}
+
+
 async def test_nothing_runs_for_unavailable_or_without_a_rule(hass, home):
     client, calls = home
     await save(client, TRIGGER, STEPS[:1])
@@ -166,7 +173,7 @@ async def test_rules_are_read_back_and_an_empty_list_removes_one(hass, home):
         {"kind": "off", "lights": ["light.a"], "data": {}},
     ],
 )
-async def test_a_step_that_is_not_one_of_the_four_is_refused(hass, home, step):
+async def test_a_step_that_is_not_one_of_the_kinds_is_refused(hass, home, step):
     client, _ = home
     assert not (await save(client, TRIGGER, [step]))["success"]
 

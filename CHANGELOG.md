@@ -6,7 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ### Added
 
-- **When sync starts.** With Hue Plus installed, each entertainment area's settings (Settings → Hue Plus → Entertainment areas → the area) say what lights outside the area do while anything syncs on it: Spotify, a TV's app, a computer or a sync box. Steps turn lights off, set them to a colour or effect in the light popup, run a scene, or run a live scene. Home Assistant runs them, with no dashboard open. When the sync stops the lights go back to how they were, except one you changed in the meantime. A drop of a few seconds does not end the sync.
+- **When sync starts.** With Hue Plus installed, each entertainment area's settings (Settings → Hue Plus → Entertainment areas → the area) say what lights outside the area do while anything syncs on it: Spotify, a TV's app, a computer or a sync box. The page lists those lights (the area's rooms first, other rooms on request); each has a switch for on or off during the sync, and one, several or all can be chosen and left as they are, turned off or on, set to a colour or effect in the light popup, or given a scene or a live scene. Home Assistant runs them, with no dashboard open. When the sync stops the lights go back to how they were, except one you changed in the meantime. A drop of a few seconds does not end the sync.
 
 ### Removed
 
