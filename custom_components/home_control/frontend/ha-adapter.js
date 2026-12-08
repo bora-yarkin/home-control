@@ -536,6 +536,9 @@ window.HA={
   tvHome:function(){return ws({type:"home_control/tv_home"})},
   setTvHome:function(entityId,call){return ws({type:"home_control/tv_home_set",entity_id:entityId,call:call})}
  },
+ /* What the other lights do while a sync plays, by the binary sensor that says it plays: { trigger: [step] }. Administrators only. */
+ syncActions:function(){return ws({type:"home_control/sync_actions"}).then(function(r){return (r&&r.rules)||{}})},
+ setSyncActions:function(trigger,steps){return ws({type:"home_control/sync_actions_set",trigger:trigger,steps:steps}).then(function(r){return (r&&r.rules)||{}})},
  /* The plus integrations that bring a script of their own: [{ id, name, menu, version }]. */
  plugins:function(){return ws({type:"home_control/plugins"}).then(function(r){return r&&r.plugins})},
  camera:camera,

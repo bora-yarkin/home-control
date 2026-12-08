@@ -9,9 +9,9 @@ import pathlib
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 
 
-# Where a plus integration's script is served from on a real box: /<domain>_static/. Here a sibling checkout of Hue Plus stands in for it, when there is one.
+# The paths a real box serves: Home Control's own static folder (which has the Hue pages it carries), and a folder kept out of the repository.
 PLUGINS = {
-    "/hue_plus_static/": ROOT.parent / "hue-plus" / "custom_components" / "hue_plus" / "frontend",
+    "/home_control_static/": ROOT / "custom_components" / "home_control" / "frontend",
     # A remote's picture kept out of the repository, for trying the picture layout: tests/frontend/harness/local/ is not tracked.
     "/local/": ROOT / "tests" / "frontend" / "harness" / "local",
 }

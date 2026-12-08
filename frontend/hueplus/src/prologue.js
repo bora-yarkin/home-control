@@ -57,7 +57,8 @@
     sceneEntHidden = HC.scenes.hidden,
     sceneEntSetHidden = HC.scenes.setHidden,
     importLiveScene = HC.scenes.importFrom,
-    editLights = HC.scenes.editLights;
+    editLights = HC.scenes.editLights,
+    syncActions = HC.syncActions;
 
   /* An icon: this plugin's own when Home Control has none of that name, else the dashboard's. */
   function hpIcon(name) {

@@ -450,7 +450,7 @@ function lightsMasterPct(ids) {
 /* Switches all of them off if any is on, otherwise on, each light with its own turn-on defaults. */
 function lightsMasterToggle(ids) {
   var u = lightUnits(ids);
-  if (countOn(u) > 0) {
+  if (countOn(u, lightShowsOn) > 0) {
     call("light", "turn_off", { entity_id: u });
     return;
   }
@@ -490,22 +490,22 @@ function lightsMasterRow(sid, ids, name, all, order, meta) {
     max: 100,
     step: 1,
     fillColor: function () {
-      return countOn(lightUnits(ids)) ? PAGEFILL : null;
+      return countOn(lightUnits(ids), lightShowsOn) ? PAGEFILL : null;
     },
     get: function () {
       return lightsMasterPct(ids);
     },
     fmt: function (v) {
-      return countOn(lightUnits(ids)) ? v + "%" : _T("off");
+      return countOn(lightUnits(ids), lightShowsOn) ? v + "%" : _T("off");
     },
     sub: function () {
       var gone = lightUnits(ids).filter(function (u) {
         return V_(u) === "unavailable";
       }).length;
-      return countOn(lightUnits(ids)) + " / " + lightUnits(ids).length + (gone ? " · " + _T("n_unavailable", { n: gone }) : "");
+      return countOn(lightUnits(ids), lightShowsOn) + " / " + lightUnits(ids).length + (gone ? " · " + _T("n_unavailable", { n: gone }) : "");
     },
     on: function () {
-      return countOn(lightUnits(ids)) > 0;
+      return countOn(lightUnits(ids), lightShowsOn) > 0;
     },
     live: function (v) {
       if (v > 0 && !pluginSceneDim(ids, v, false)) callLive("m:" + sid, "light", "turn_on", { entity_id: lightTargets(ids, all), brightness_pct: v });
@@ -639,7 +639,7 @@ function lightPopup(b, id, o) {
     b.appendChild(
       pill("power", _T("power"), {
         on: function () {
-          return isOn(id);
+          return lightShowsOn(id);
         },
         tap: function () {
           toggleEnt(id);
@@ -667,21 +667,6 @@ function lightsMasterPopup(b, sid) {
     /* The lights row follows the circle: a group is one tile until it is separated (the master's choice). */
     groups: !!(masterSec(sid) || {}).mgl,
   });
-  /* When the master's sync starts, the lights of the master that it does not play on go off: they are not in its area. */
-  var sync = masterSyncOf(masterSec(sid)),
-    was = sync ? V_(sync) === "on" : false;
-  if (sync)
-    SLIVE.push(function () {
-      var on = V_(sync) === "on";
-      if (on && !was)
-        setTimeout(function () {
-          var off = lightIndividuals(LMASTER[sid] || []).filter(function (e) {
-            return V_(e) === "on" && !pluginPlays(e);
-          });
-          if (off.length) call("light", "turn_off", { entity_id: off });
-        }, 2000);
-      was = on;
-    });
 }
 
 /* The lights a light group is made of. */

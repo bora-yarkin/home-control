@@ -4,6 +4,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+### Added
+
+- **When sync starts.** With Hue Plus installed, each entertainment area's settings (Settings → Hue Plus → Entertainment areas → the area) say what lights outside the area do while anything syncs on it: Spotify, a TV's app, a computer or a sync box. Steps turn lights off, set them to a colour or effect in the light popup, run a scene, or run a live scene. Home Assistant runs them, with no dashboard open. When the sync stops the lights go back to how they were, except one you changed in the meantime. A drop of a few seconds does not end the sync.
+
+### Removed
+
+- A lights master with a sync tab no longer turns its other lights off by itself when the sync starts (and only while its popup was open). Use *When sync starts* instead.
+
+### Fixed
+
+- A light that a sync plays on is drawn as on everywhere: its tile and switch in the light popup, the master row and its count, and the switch of a plain light, even while the light itself says off. Switching it from there turns it off.
+
 ## [0.46.0] - 2026-12-04
 
 ### Changed

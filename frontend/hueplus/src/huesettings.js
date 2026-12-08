@@ -614,6 +614,10 @@ function hpAreaPage(b, id) {
         }),
         hpEndRow(x, id),
         hmRow({
+          title: _T("sa_title"),
+          tap: "app-syncact:" + id,
+        }),
+        hmRow({
           title: _T("hm_performance"),
           val: function () {
             return hmAreaPerf(x).mode === "manual" ? _T("hm_manual") : _T("hm_auto");
