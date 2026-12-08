@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+## [0.47.0] - 2026-12-08
+
 ### Added
 
 - **How the camera's microphone button works** (the camera's settings, *How to talk*): *Hold to talk* uses the microphone only while the button is held (as before, and the default), *Tap to switch on and off* keeps it on until the next tap, *Both* does either (a short tap stays on, a longer press ends when let go). In every mode talking turns the camera's sound on, and closing the picture ends the talk.
