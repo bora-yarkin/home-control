@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+### Fixed
+
+- The camera's settings had no space under *Microphone button* and *How to talk*, and their titles were smaller than the rows around them. The same dropdowns in a few other popups (conditions, glance values, notification rules, a light's scenes, a vacuum's suction) are spaced the same way now, and every full-width dropdown is titled like the rows around it. *Microphone button* comes first, then *How to talk*.
+
 ## [0.47.0] - 2026-12-08
 
 ### Added

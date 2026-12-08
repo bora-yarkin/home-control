@@ -186,7 +186,7 @@ function watchEdit(b, id) {
           )
         );
       else if (opts)
-        box.appendChild(selectTile(_T("nw_state"), function () { return opts; }, function () { return w.to; }, function (v) { w.to = v; save(); redrawBox(box, draw); }));
+        box.appendChild(dropRow(_T("nw_state"), function () { return opts; }, function () { return w.to; }, function (v) { w.to = v; save(); redrawBox(box, draw); }));
       else
         box.appendChild(
           textRow("edit", _T("nw_state_exactly_as_shown_by_the_entity"), w.to, function (v) {

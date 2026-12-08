@@ -279,7 +279,7 @@ function glancePage(b, id) {
         })
       );
       box.appendChild(
-        selectTile(
+        dropRow(
           _T("counts"),
           function () {
             return GL_DOMS;
@@ -306,7 +306,7 @@ function glancePage(b, id) {
       var opts = [""].concat(Object.keys(cl).sort());
       if (opts.length > 1 || c.dc)
         box.appendChild(
-          selectTile(
+          dropRow(
             _T("kind"),
             function () {
               return opts;

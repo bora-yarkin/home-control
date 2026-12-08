@@ -501,7 +501,9 @@ function camTalkAdd(box, id, group) {
 function lightScenesRow(b, id) {
   var d = UIDEV[id];
   if (!d || !d.sx || !H().states[d.sx]) return;
-  b.appendChild(selectEnt(d.sx, _T("px_scenes"), "scene"));
+  var row = selectEnt(d.sx, _T("px_scenes"), "scene");
+  row.classList.add("selrow");
+  b.appendChild(row);
 }
 
 /* The setting rows of a device that offers these extras. */
@@ -511,31 +513,9 @@ function profileSettings(box, d, key) {
     box.appendChild(sep(_T("px_intercom"), "cam"));
     box.appendChild(hintRow(_T("px_push_to_talk_sub")));
     box.appendChild(
-      selectTile(
-        _T("px_talk_how"),
-        function () {
-          return ["hold", "press", "both"];
-        },
-        function () {
-          return d.tm === "press" || d.tm === "both" ? d.tm : "hold";
-        },
-        function (v) {
-          if (v === "hold") delete d.tm;
-          else d.tm = v;
-          uiChanged();
-        },
-        "mic",
-        function (v) {
-          return _T("px_talk_how_" + v);
-        }
-      )
-    );
-    box.appendChild(
-      selectTile(
+      dropRow(
         _T("px_push_to_talk"),
-        function () {
-          return ["auto", "on", "off"];
-        },
+        ["auto", "on", "off"],
         function () {
           return d.talk === 1 ? "on" : d.talk === "off" ? "off" : "auto";
         },
@@ -548,6 +528,24 @@ function profileSettings(box, d, key) {
         "mic",
         function (v) {
           return _T("px_talk_" + v);
+        }
+      )
+    );
+    box.appendChild(
+      dropRow(
+        _T("px_talk_how"),
+        ["hold", "press", "both"],
+        function () {
+          return d.tm === "press" || d.tm === "both" ? d.tm : "hold";
+        },
+        function (v) {
+          if (v === "hold") delete d.tm;
+          else d.tm = v;
+          uiChanged();
+        },
+        "mic",
+        function (v) {
+          return _T("px_talk_how_" + v);
         }
       )
     );

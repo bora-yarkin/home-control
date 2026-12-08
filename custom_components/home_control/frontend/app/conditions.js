@@ -46,7 +46,7 @@ function statePick(box, obj, key, redraw) {
   var opts = stateOptions(obj.id);
   if (obj[key] && opts.indexOf(obj[key]) < 0) opts = opts.concat([obj[key]]);
   box.appendChild(
-    selectTile(
+    dropRow(
       _T("state"),
       function () {
         return opts;
