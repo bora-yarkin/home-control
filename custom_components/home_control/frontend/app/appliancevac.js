@@ -785,7 +785,7 @@ function vacapPage(b, d) {
   var speeds = vacuum && A(vacuum).fan_speed_list;
   if (!conf.sets.length && Array.isArray(speeds) && speeds.length)
     b.appendChild(
-      selectTile(
+      dropRow(
         _T("vac_fan_speed"),
         function () {
           return A(vacuum).fan_speed_list || [];

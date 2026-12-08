@@ -41,6 +41,8 @@ main{position:fixed;inset:0;z-index:1;overflow-y:auto;touch-action:pan-y;padding
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp)}
 .grid2>.pill,.grid3>.pill,.grid2>.sel,.grid3>.sel{margin-bottom:0}
 .sel.selrow{min-height:58px}
+/* a full-width dropdown is titled like the rows around it */
+.sel.selrow .nm{font-size:15.5px;font-weight:600;letter-spacing:-.005em}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--sp)}
 .glance{display:grid;gap:var(--sp)}
 .gb{padding:12px 8px;text-align:center}
