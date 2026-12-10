@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+## [0.48.0] - 2026-12-10
+
+### Added
+
+- **A header tile shows a second reading in any unit, and the state of more kinds of entity.** A status tile of the header could add a second reading only as a percentage, and only a sensor could be its main entity. The second reading now has its own unit and decimals, set in the tile's settings (a battery beside a vacuum, a temperature beside an oven, a power beside a switch); a tile with no unit for it keeps showing a percentage. The main entity of a tile may be a climate, vacuum, switch, light, fan, media player, lock, cover or select as well as a sensor, and shows its state as words ("Offline" while it is unavailable).
+
 ## [0.47.1] - 2026-12-08
 
 ### Fixed
