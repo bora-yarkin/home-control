@@ -939,7 +939,12 @@ function cleanUI(u) {
       if (!s || !ok(s.l, 30) || typeof s.id !== "string" || !ENTRE.test(s.id)) return;
       var c = { l: s.l, id: s.id };
       /* a tile of two readings, as the Home page's climate tiles are (a temperature and a humidity) */
-      if (typeof s.h === "string" && ENTRE.test(s.h)) c.h = s.h;
+      if (typeof s.h === "string" && ENTRE.test(s.h)) {
+        c.h = s.h;
+        /* its unit and decimals; a percentage with none when the tile says nothing */
+        if (typeof s.hu === "string" && s.hu.length <= 10) c.hu = s.hu;
+        if (typeof s.hd === "number") c.hd = Math.max(0, Math.min(3, Math.round(s.hd)));
+      }
       if (typeof s.u === "string" && s.u.length <= 10) c.u = s.u;
       if (typeof s.dp === "number") c.dp = Math.max(0, Math.min(3, Math.round(s.dp)));
       if (s.text) c.text = 1;

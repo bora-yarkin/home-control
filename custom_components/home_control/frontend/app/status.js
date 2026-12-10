@@ -1,10 +1,15 @@
 /* Status tiles, the home summary, battery list, climate tiles, header chips, and alerts (devices left on, low batteries, offline) with their thresholds. */
 
-/* The value of a status tile of the header: a reading with its unit, or the state as words, or two readings of one tile (a temperature and a humidity). */
+/* The second reading of a status tile, with its own unit (a percentage unless the tile says another) and decimals. */
+function statSecond(s) {
+  return sv(s.h, s.hu === undefined ? "%" : s.hu, s.hd === undefined ? 0 : s.hd);
+}
+
+/* The value of a status tile of the header: a reading with its unit, or the state as words, optionally followed by a second reading (a humidity beside a temperature, a battery beside a state, a power beside a switch). */
 function statValue(s) {
   var a = s.text ? (svOk(s.id) ? cap(V_(s.id)) : _T("offline")) : sv(s.id, s.u || "", s.dp === undefined ? 1 : s.dp);
   if (!s.h) return a;
-  var b = sv(s.h, "%", 0);
+  var b = statSecond(s);
   if (a === _T("offline") && b === _T("offline")) return _T("offline");
   if (a === "–" && b === "–") return "–";
   return a + " · " + b;
@@ -56,10 +61,13 @@ function alertsTap(el) {
   });
 }
 
+/* What a status tile can show: a reading, or the state of any of these as words. */
+var STAT_DOMS = ["sensor", "binary_sensor", "number", "input_number", "counter", "climate", "vacuum", "switch", "input_boolean", "light", "fan", "media_player", "lock", "cover", "select", "input_select"];
+
 function addStatTile(rid) {
   pickEntity(
-    _T("choose_a_sensor"),
-    ["sensor", "binary_sensor", "number", "input_number", "counter"],
+    _T("choose_an_entity"),
+    STAT_DOMS,
     null,
     function (id) {
       var u = A(id).unit_of_measurement || "",
@@ -417,6 +425,63 @@ function statTile(b, key) {
         },
       })
     );
+    box.appendChild(sep(_T("second_reading"), "info"));
+    box.appendChild(
+      pill("thermo", _T("second_reading"), {
+        sub: function () {
+          return s.h || _T("none");
+        },
+        val: function () {
+          return s.h ? statSecond(s) : "";
+        },
+        tap: function () {
+          pickEntity(_T("second_reading"), ["sensor", "number", "input_number"], null, function (id) {
+            s.h = id;
+            uiChanged();
+            redrawBox(box, draw);
+          });
+        },
+      })
+    );
+    if (s.h) {
+      box.appendChild(
+        textRow(
+          "tune",
+          _T("unit_of_the_second_reading"),
+          s.hu === undefined ? "%" : s.hu.trim(),
+          function (v) {
+            s.hu = v ? (/^[%°]/.test(v) ? v : " " + v) : "";
+            uiChanged();
+          },
+          10
+        )
+      );
+      box.appendChild(
+        seg(
+          [
+            ["0", _T("no_decimals")],
+            ["1", _T("1_decimal")],
+            ["2", _T("2_decimals")],
+          ],
+          String(s.hd === undefined ? 0 : s.hd),
+          function (v) {
+            s.hd = +v;
+            uiChanged();
+          }
+        )
+      );
+      box.appendChild(
+        pill("close", _T("remove_the_second_reading"), {
+          tap: function () {
+            delete s.h;
+            delete s.hu;
+            delete s.hd;
+            uiChanged();
+            redrawBox(box, draw);
+          },
+        })
+      );
+    }
     var rmTile = pill("trash", _T("remove_tile"), {
       tap: function () {
         l.splice(i, 1);
