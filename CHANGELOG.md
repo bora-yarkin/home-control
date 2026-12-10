@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+## [0.48.1] - 2026-12-10
+
+### Fixed
+
+- The header changes of 0.48.0 (a second reading in any unit, the state of more kinds of entity) did not reach a browser or app that already had the dashboard, because the version that tells it to fetch the new files was not raised. It is now.
+
 ## [0.48.0] - 2026-12-10
 
 ### Added
