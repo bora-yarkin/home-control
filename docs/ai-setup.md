@@ -143,8 +143,19 @@ chosen by hand: any other `wid` and `wx: {"mm": 1, "mn": "Evening", "ml": [light
 { "id": "evening", "name": "Evening", "room": "living", "icon": "moon", "others": "keep", "acts": [ { "id": "light.sofa", "on": true, "bri": 40, "col": { "k": 2700 } } ] }
 ```
 
-`room` is a room id or `home`. `others`: `keep`, `lights` (other lights off), `all`. An action is a light (`on`, `bri` 1–100, `col` `{k}` or `{h, s}`), a
-`media_player`, `fan`, `switch` or `input_boolean` (`on`), or a climate (`mode` `off`/`cool`/`heat`, `temp`). Optional `tags`: lower-case words.
+`room` is a room id or `home`. `others`: `keep`, `lights` (other lights off), `all`. At most 40 steps, run in order. A step is:
+
+- a light (`on`, `bri` 1–100, `col` `{k}` or `{h, s}`, `fx`);
+- a `switch`, `input_boolean` or `fan` (`on`);
+- a `media_player` (`on`, and when on `src` the source and `vol` 0–100; they are sent a moment after the player is on);
+- a climate (`mode` one of `off`, `auto`, `cool`, `heat`, `dry`, `fan_only`, `heat_cool`; with a mode other than `off`: `temp`, `pre` preset, `fan`, `sw` swing, `swh` horizontal swing);
+- something that is run, `{"id": "script.x", "run": 1}` (a `script`, `button`, `input_button` or Home Assistant `scene`);
+- a `cover` (`cov` `open`, `close`, `stop` or `pos` with `pos` 0–100);
+- a `select` or `input_select` (`opt`, the choice) and a `number` or `input_number` (`val`);
+- a wait, `{"wait": 5}` (1–300 seconds; the dashboard has to stay open while the scene runs);
+- a live scene, `{"live": "<scene id>"}`.
+
+Optional `tags`: lower-case words.
 
 An **auto scene** has no `acts`; it has `"auto": {"colors": [{"h": 30, "s": 80, "b": 60}, {"k": 2700, "b": 40}]}` (up to 10).
 

@@ -251,9 +251,57 @@ function roomDevs(room) {
   return out;
 }
 
+/* The icon of a step that is not a light or a device with its own. */
+function sceneStepIcon(dm) {
+  return SCENE_RUN_DOMS.indexOf(dm) >= 0 ? "play" : dm === "cover" || dm === "select" || dm === "input_select" || dm === "number" || dm === "input_number" ? "tune" : dm === "climate" ? "ac" : "plug";
+}
+
+/* The devices of a room (or of every room, for the home) a scene can take a step for: those of the kinds the scene runs, moves, chooses or sets as well as the ones it switches. */
+function sceneStepDevs(room) {
+  if (room === "home") {
+    var all = [];
+    ORDER.forEach(function (r) {
+      if (r === "home" || !UIROOM[r]) return;
+      sceneStepDevs(r).forEach(function (x) {
+        x.name = TITLES[r] + " · " + x.name;
+        all.push(x);
+      });
+    });
+    return all;
+  }
+  var out = [];
+  (UI.devs[room] || []).forEach(function (d) {
+    if (d.hide || !d.id) return;
+    var dm = dom(d.id);
+    if (SCENE_STEP_DOMS.indexOf(dm) < 0) return;
+    out.push({ id: d.id, name: d.name, icon: d.icon || sceneStepIcon(dm), type: dm });
+  });
+  return out;
+}
+
+/* A new step for a device, as it is now where that is the better start. null when the device cannot be given a step. */
+function sceneNewStep(id) {
+  var dm = dom(id);
+  if (dm === "light") return lightAct(id);
+  if (dm === "climate") return { id: id, mode: "off" };
+  if (SCENE_RUN_DOMS.indexOf(dm) >= 0) return { id: id, run: 1 };
+  if (dm === "cover") return { id: id, cov: "open" };
+  if (dm === "select" || dm === "input_select") {
+    var o = (A(id).options || [])[0] || V_(id);
+    return sceneText(o) ? { id: id, opt: o } : null;
+  }
+  if (dm === "number" || dm === "input_number") {
+    var v = Number(V_(id));
+    return { id: id, val: isFinite(v) && svOk(id) ? v : Number(A(id).min) || 0 };
+  }
+  return SCENE_STEP_DOMS.indexOf(dm) >= 0 ? { id: id, on: true } : null;
+}
+
 function sceneSummary(sc) {
   if (sc.live) return liveSub(sc);
-  var n = sc.acts.length;
+  var n = sc.acts.filter(function (a) {
+    return !a.wait;
+  }).length;
   return (
     _T(n === 1 ? "device_n" : "devices_n", { n: n }) +
     (sc.others === "lights"
@@ -318,7 +366,7 @@ function execActs(acts) {
     for (var k in a.data || {}) data[k] = a.data[k];
     setTimeout(function () {
       callRaw(p[0], p[1], data);
-    }, t);
+    }, t + (a.after || 0));
   });
 }
 
@@ -430,33 +478,50 @@ function sceneEntRow(id, name, icon, sub, room) {
 }
 
 /* A scene is active while everything it sets is as it sets it: lights on or off with the brightness and colour (within a small margin), climate in its mode and temperature, other devices on or off, and what it turns off is off. */
+/* Whether one entity is as a step of a scene would leave it. A step that is only run (a script, a button, a scene) or that stops something has no state to look at and counts as done. */
+function actDone(a, id) {
+  var at = A(id),
+    d = a.data || {},
+    verb = a.action.split(".")[1];
+  if (verb === "turn_off") return V_(id) === "off";
+  if (a.action === "climate.set_temperature") return V_(id) === d.hvac_mode && Math.abs((at.temperature || 0) - d.temperature) <= 0.5;
+  if (a.action === "climate.set_hvac_mode") return V_(id) === d.hvac_mode;
+  if (verb === "set_preset_mode") return at.preset_mode === d.preset_mode;
+  if (verb === "set_fan_mode") return at.fan_mode === d.fan_mode;
+  if (verb === "set_swing_mode") return at.swing_mode === d.swing_mode;
+  if (verb === "set_swing_horizontal_mode") return at.swing_horizontal_mode === d.swing_horizontal_mode;
+  if (verb === "select_option") return V_(id) === d.option;
+  if (verb === "set_value") return Math.abs(Number(V_(id)) - d.value) < 0.001;
+  if (verb === "open_cover") return /^open/.test(V_(id));
+  if (verb === "close_cover") return V_(id) === "closed";
+  if (verb === "set_cover_position") return Math.abs((at.current_position || 0) - d.position) <= 2;
+  if (verb === "select_source") return at.source === d.source;
+  if (verb === "volume_set") return Math.abs((at.volume_level || 0) - d.volume_level) <= 0.03;
+  if (verb === "press" || verb === "stop_cover" || a.action === "script.turn_on" || a.action === "scene.turn_on") return true;
+  if (!isOn(id)) return false;
+  if (d.brightness_pct && Math.abs((at.brightness || 0) / 2.55 - d.brightness_pct) > 4) return false;
+  if (d.color_temp_kelvin && Math.abs((at.color_temp_kelvin || 0) - d.color_temp_kelvin) > 150) return false;
+  if (d.hs_color) {
+    var h = at.hs_color;
+    if (!h) return false;
+    var dh = Math.abs(h[0] - d.hs_color[0]);
+    return Math.min(dh, 360 - dh) <= 10 && Math.abs(h[1] - d.hs_color[1]) <= 12;
+  }
+  return true;
+}
+
 function sceneActive(sc) {
   if (sc.live) return !!liveRun(sc);
   var seen = false;
   var ok = compileScene(sc).every(function (a) {
-    if (a.delay) return true;
+    if (a.delay || a.live) return true;
     var e = a.target.entity_id,
-      ids = Array.isArray(e) ? e : [e],
-      d = a.data || {},
-      verb = a.action.split(".")[1];
+      ids = Array.isArray(e) ? e : [e];
+    /* a script or a button that is only run does not say whether the scene is on */
+    if (/^(script|button|input_button|scene)\./.test(a.action)) return true;
     seen = true;
     return ids.every(function (id) {
-      var at = A(id);
-      if (verb === "turn_off") return V_(id) === "off";
-      if (a.action === "climate.set_temperature")
-        return V_(id) === d.hvac_mode && Math.abs((at.temperature || 0) - d.temperature) <= 0.5;
-      if (!isOn(id)) return false;
-      if (d.brightness_pct && Math.abs((at.brightness || 0) / 2.55 - d.brightness_pct) > 4)
-        return false;
-      if (d.color_temp_kelvin && Math.abs((at.color_temp_kelvin || 0) - d.color_temp_kelvin) > 150)
-        return false;
-      if (d.hs_color) {
-        var h = at.hs_color;
-        if (!h) return false;
-        var dh = Math.abs(h[0] - d.hs_color[0]);
-        return Math.min(dh, 360 - dh) <= 10 && Math.abs(h[1] - d.hs_color[1]) <= 12;
-      }
-      return true;
+      return actDone(a, id);
     });
   });
   return seen && ok;

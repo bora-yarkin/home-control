@@ -222,6 +222,18 @@ function cleanArea(a) {
   return { id: a.id, name: a.name.slice(0, 40), room: a.room, lights: lights, dummies: dummies };
 }
 
+/* What a step of a scene can be. The devices a scene always had (lights, switches, fans, media players, air conditioners) and what is run (a script, a button, a Home Assistant scene), moved (a cover), chosen (a list) or set (a number); and a wait between steps. */
+var SCENE_STEP_DOMS = ["light", "media_player", "fan", "climate", "switch", "input_boolean", "script", "button", "input_button", "scene", "cover", "select", "input_select", "number", "input_number"];
+var SCENE_RUN_DOMS = ["script", "button", "input_button", "scene"];
+var SCENE_HVAC = ["off", "auto", "cool", "heat", "dry", "fan_only", "heat_cool"];
+var SCENE_STEPS_MAX = 40;
+var SCENE_WAIT_MAX = 300;
+
+/* A name a step carries (a source, a preset, a list's choice): plain text of at most 80 characters. */
+function sceneText(v) {
+  return typeof v === "string" && v.length > 0 && v.length <= 80 && !/[\u0000-\u001f]/.test(v);
+}
+
 function cleanScene(s) {
   if (
     !s ||
@@ -235,19 +247,42 @@ function cleanScene(s) {
   var auto = s.auto ? cleanAuto(s.auto) : null;
   if (s.auto && !auto) return null;
   var acts = [];
-  (Array.isArray(s.acts) ? s.acts : []).slice(0, 20).forEach(function (a) {
+  (Array.isArray(s.acts) ? s.acts : []).slice(0, SCENE_STEPS_MAX).forEach(function (a) {
     if (a && typeof a.live === "string" && /^[a-z0-9_-]{1,24}$/.test(a.live)) {
       acts.push({ live: a.live });
       return;
     }
+    /* a wait: the next step starts after this many seconds */
+    if (a && typeof a.wait === "number" && isFinite(a.wait)) {
+      acts.push({ wait: Math.max(1, Math.min(SCENE_WAIT_MAX, Math.round(a.wait))) });
+      return;
+    }
     if (!a || typeof a.id !== "string" || !/^[a-z_]+\.[a-z0-9_]+$/.test(a.id)) return;
     var dm = dom(a.id);
-    if (["light", "media_player", "fan", "climate", "switch", "input_boolean"].indexOf(dm) < 0)
-      return;
+    if (SCENE_STEP_DOMS.indexOf(dm) < 0) return;
     var o = { id: a.id };
     if (dm === "climate") {
-      o.mode = a.mode === "cool" || a.mode === "heat" ? a.mode : "off";
-      if (typeof a.temp === "number") o.temp = Math.max(10, Math.min(35, Math.round(a.temp)));
+      o.mode = SCENE_HVAC.indexOf(a.mode) >= 0 ? a.mode : "off";
+      if (o.mode !== "off") {
+        if (typeof a.temp === "number") o.temp = Math.max(10, Math.min(35, Math.round(a.temp)));
+        ["pre", "fan", "sw", "swh"].forEach(function (k) {
+          if (sceneText(a[k])) o[k] = a[k];
+        });
+      }
+    } else if (SCENE_RUN_DOMS.indexOf(dm) >= 0) {
+      o.run = 1;
+    } else if (dm === "cover") {
+      o.cov = ["open", "close", "stop", "pos"].indexOf(a.cov) >= 0 ? a.cov : "open";
+      if (o.cov === "pos") {
+        if (typeof a.pos !== "number" || !isFinite(a.pos)) o.cov = "open";
+        else o.pos = Math.max(0, Math.min(100, Math.round(a.pos)));
+      }
+    } else if (dm === "select" || dm === "input_select") {
+      if (!sceneText(a.opt)) return;
+      o.opt = a.opt;
+    } else if (dm === "number" || dm === "input_number") {
+      if (typeof a.val !== "number" || !isFinite(a.val)) return;
+      o.val = Number(a.val.toFixed(3));
     } else {
       o.on = a.on !== false;
       if (dm === "light" && o.on) {
@@ -255,6 +290,10 @@ function cleanScene(s) {
         var c = cleanPreset(a.col);
         if (c) o.col = c;
         if (typeof a.fx === "string" && a.fx !== "off" && /^[A-Za-z0-9 _.-]{1,40}$/.test(a.fx)) o.fx = a.fx;
+      }
+      if (dm === "media_player" && o.on) {
+        if (sceneText(a.src)) o.src = a.src;
+        if (typeof a.vol === "number" && isFinite(a.vol)) o.vol = Math.max(0, Math.min(100, Math.round(a.vol)));
       }
     }
     acts.push(o);
