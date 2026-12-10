@@ -4,6 +4,32 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+## [0.49.0] - 2026-12-10
+
+### Added
+
+- **A settings popup can be made like Home Assistant's own.** In a Popup widget (or any section):
+  - a number helper in *box* mode is typed in its row with its unit (a helper in *slider* mode keeps its slider);
+  - a time helper (a time and no date) has its time in the row, set with the browser's time input, where it opened a second popup before;
+  - a note shows live values: `{entity_id}` is the entity's value now (a time without seconds, a number without a trailing .0), `{entity_id|1=Low|2=High}` gives a word to chosen values, a line starting with `###` is a heading and `**words**` are bold. A note may now be 1000 characters.
+- **The Hue pages are in Turkish.** The dashboard was fully Turkish but the Hue pages (888 texts) were English only: a plugin could add text for English only. `addStrings(texts, lang)` now adds a language's text (`addStrings(texts, "tr")`), and the Hue pages carry all their Turkish.
+- **A smart plug's wattage on a status tile.** A switch, light or fan that measures its power gets its wattage beside its state (for example "Off · 0.0 W") when it is added as a header status tile.
+- **Samsung WindFree air conditioners.** The WindFree modes (WindFree, WindFree sleep, long wind, smart, indirect and direct wind, dry comfort) have their words in English and Turkish; the extra entities of such a unit (mute once, odor controller, sound effect, auto clean, filter, energy saved, running time, current limit, alarm code) are found by the air conditioner's guided setup.
+
+- **A scene can do everything a cinema or a bedtime needs.** A scene of the dashboard held lights, switches, fans, media players and an air conditioner's cool or heat, and nothing else. Its steps can now also be:
+  - a script, a button or a Home Assistant scene that is run (an infrared projector or curtain command, for example);
+  - a cover: open, close, stop or a position;
+  - a media player's source and volume;
+  - an air conditioner's every mode (auto, dry, fan only, heat/cool) with its preset (WindFree), fan and swing;
+  - a list's choice and a number's value;
+  - a wait of 1 to 300 seconds between steps (the dashboard has to stay open until the scene is done).
+
+  A scene may have 40 steps, not 20. The editor offers all of these, and "Add another entity" finds a script or any device that is not on the page. A scene shows as on when what it sets is as it leaves it; a script or a button that is only run does not count.
+
+### Changed
+
+- A state with no word of its own (`some_new_mode`) is shown as words ("Some new mode") and not as the code, and an English dashboard uses the dashboard's words for a state too ("WindFree", not "Wind free").
+
 ## [0.48.1] - 2026-12-10
 
 ### Fixed

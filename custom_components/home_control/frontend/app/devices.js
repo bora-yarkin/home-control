@@ -503,7 +503,97 @@ function datetimePage(b, id) {
   b.appendChild(w);
 }
 
+/* The value a typed number becomes: on the entity's step and inside its range; null when what was typed is not a number. */
+function boxValue(raw, min, max, step) {
+  var v = Number(String(raw).replace(",", "."));
+  if (String(raw).trim() === "" || !isFinite(v)) return null;
+  var st = step > 0 ? step : 1;
+  v = Math.round((v - min) / st) * st + min;
+  return Math.max(min, Math.min(max, Number(v.toFixed(3))));
+}
+
+/* A number as it is typed: a whole number without decimals ("10.0" is "10"). */
+function boxShow(v) {
+  return String(Number(Number(v).toFixed(3)));
+}
+
+/* A row with a field on its right: its icon and name, then a number with its unit or a time that is typed in the row. */
+function fieldRow(icon, name, field, unit) {
+  var r = mk("div", "pill pane static fld");
+  if (iconKind(icon)) r.dataset.k = iconKind(icon);
+  r.innerHTML = ic(icon) + "<span class='tx'><span class='nm'></span></span><span class='fw'></span>";
+  r.querySelector(".nm").textContent = name;
+  var w = r.querySelector(".fw");
+  w.appendChild(field);
+  if (unit) w.appendChild(mk("span", "fu")).textContent = unit;
+  return r;
+}
+
+/* A number helper that is typed (mode box): the value in a field with its unit, sent when the field is left or Enter is pressed. */
+function numberBoxRow(d) {
+  var id = d.id,
+    a = A(id),
+    min = a.min !== undefined ? Number(a.min) : 0,
+    max = a.max !== undefined ? Number(a.max) : 100,
+    step = Number(a.step) > 0 ? Number(a.step) : 1,
+    inp = mk("input", "fld-in");
+  inp.type = "number";
+  inp.inputMode = "decimal";
+  inp.min = min;
+  inp.max = max;
+  inp.step = step;
+  inp.setAttribute("aria-label", d.name);
+  var row = fieldRow(d.icon || "tune", d.name, inp, a.unit_of_measurement || "");
+  function read() {
+    var v = Number(V_(id));
+    return svOk(id) && isFinite(v) ? v : null;
+  }
+  function sync() {
+    var v = read();
+    row.classList.toggle("inert", v === null);
+    inp.disabled = v === null;
+    if (document.activeElement !== inp) inp.value = v === null ? "" : boxShow(v);
+  }
+  inp.addEventListener("change", function () {
+    var v = boxValue(inp.value, min, max, step);
+    if (v === null) return sync();
+    inp.value = boxShow(v);
+    if (v !== read()) call(dom(id), "set_value", { entity_id: id, value: v });
+  });
+  inp.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") inp.blur();
+  });
+  row.refresh = sync;
+  sync();
+  reg(sync);
+  return row;
+}
+
+/* A time helper (input_datetime with a time and no date): the time is set in the row with the browser's own time input. */
+function timeFieldRow(d) {
+  var id = d.id,
+    inp = mk("input", "fld-in");
+  inp.type = "time";
+  inp.setAttribute("aria-label", d.name);
+  var row = fieldRow(d.icon || "clock", d.name, inp, "");
+  function sync() {
+    var ok = !!svOk(id);
+    row.classList.toggle("inert", !ok);
+    inp.disabled = !ok;
+    if (document.activeElement !== inp) inp.value = ok ? String(V_(id)).slice(0, 5) : "";
+  }
+  inp.addEventListener("change", function () {
+    if (HHMM.test(inp.value)) datetimeSet(id, "time", inp.value);
+  });
+  row.refresh = sync;
+  sync();
+  reg(sync);
+  return row;
+}
+
 function datetimeRow(d) {
+  var a = A(d.id);
+  if (a.has_time && !a.has_date) return timeFieldRow(d);
   return pill(d.icon || "clock", d.name, {
     val: function () {
       return datetimeText(d.id);
@@ -534,6 +624,7 @@ function numberRow(d) {
   var id = d.id,
     a = A(id),
     dm = dom(id);
+  if (a.mode === "box") return numberBoxRow(d);
   return sliderRow({
     icon: d.icon || "tune",
     name: d.name,

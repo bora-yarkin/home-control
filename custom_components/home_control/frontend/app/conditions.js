@@ -316,6 +316,29 @@ function defTemp(id) {
   return Math.round((lo + hi) / 2);
 }
 
+/* The steps of an air conditioner in a scene: its mode (with the temperature where the mode has one), then its preset, fan and swing once it has taken the mode. */
+function sceneClimateActs(a, acts) {
+  var t = { entity_id: a.id };
+  if (!a.mode || a.mode === "off") {
+    acts.push({ action: "climate.turn_off", target: t });
+    return;
+  }
+  if (a.mode === "cool" || a.mode === "heat") acts.push({ action: "climate.set_temperature", target: t, data: { hvac_mode: a.mode, temperature: a.temp || 24 } });
+  else if (a.mode === "auto" && a.temp) acts.push({ action: "climate.set_temperature", target: t, data: { hvac_mode: "auto", temperature: a.temp } });
+  else acts.push({ action: "climate.set_hvac_mode", target: t, data: { hvac_mode: a.mode } });
+  [
+    ["pre", "set_preset_mode", "preset_mode"],
+    ["fan", "set_fan_mode", "fan_mode"],
+    ["sw", "set_swing_mode", "swing_mode"],
+    ["swh", "set_swing_horizontal_mode", "swing_horizontal_mode"],
+  ].forEach(function (k) {
+    if (!a[k[0]]) return;
+    var data = {};
+    data[k[2]] = a[k[0]];
+    acts.push({ action: "climate." + k[1], target: t, data: data, after: 800 });
+  });
+}
+
 function compileScene(sc) {
   var listed = {},
     acts = [],
@@ -359,29 +382,38 @@ function compileScene(sc) {
       acts.push({ live: a.live });
       return;
     }
-    var dm = dom(a.id);
+    if (a.wait) {
+      acts.push({ delay: { milliseconds: a.wait * 1000 } });
+      return;
+    }
+    var dm = dom(a.id),
+      t = { entity_id: a.id };
     if (dm === "light") {
-      if (a.on === false) acts.push({ action: "light.turn_off", target: { entity_id: a.id } });
+      if (a.on === false) acts.push({ action: "light.turn_off", target: t });
       else {
         var d = {};
         if (a.bri) d.brightness_pct = a.bri;
         if (a.col) applyPresetData(d, a.col, a.id);
         if (a.fx) d.effect = a.fx;
-        acts.push({ action: "light.turn_on", target: { entity_id: a.id }, data: d });
+        acts.push({ action: "light.turn_on", target: t, data: d });
       }
-    } else if (dm === "climate") {
-      if (a.mode === "cool" || a.mode === "heat")
-        acts.push({
-          action: "climate.set_temperature",
-          target: { entity_id: a.id },
-          data: { hvac_mode: a.mode, temperature: a.temp || 24 },
-        });
-      else acts.push({ action: "climate.turn_off", target: { entity_id: a.id } });
-    } else
-      acts.push({
-        action: dm + "." + (a.on === false ? "turn_off" : "turn_on"),
-        target: { entity_id: a.id },
-      });
+    } else if (dm === "climate") sceneClimateActs(a, acts);
+    else if (SCENE_RUN_DOMS.indexOf(dm) >= 0) acts.push({ action: dm + "." + (dm === "script" || dm === "scene" ? "turn_on" : "press"), target: t });
+    else if (dm === "cover") {
+      if (a.cov === "pos") acts.push({ action: "cover.set_cover_position", target: t, data: { position: a.pos } });
+      else acts.push({ action: "cover." + (a.cov === "close" ? "close_cover" : a.cov === "stop" ? "stop_cover" : "open_cover"), target: t });
+    } else if (dm === "select" || dm === "input_select") acts.push({ action: dm + ".select_option", target: t, data: { option: a.opt } });
+    else if (dm === "number" || dm === "input_number") acts.push({ action: dm + ".set_value", target: t, data: { value: a.val } });
+    else {
+      var on = a.on !== false;
+      acts.push({ action: dm + "." + (on ? "turn_on" : "turn_off"), target: t });
+      if (dm === "media_player" && on) {
+        /* a device that is off needs a moment before it takes a source or a volume */
+        var gap = isOn(a.id) ? 300 : 3000;
+        if (a.src) acts.push({ action: "media_player.select_source", target: t, data: { source: a.src }, after: gap });
+        if (typeof a.vol === "number") acts.push({ action: "media_player.volume_set", target: t, data: { volume_level: a.vol / 100 }, after: gap + (a.src ? 600 : 0) });
+      }
+    }
   });
   return acts;
 }

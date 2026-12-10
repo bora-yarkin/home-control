@@ -25,7 +25,7 @@ function staticInfo(id) {
     return x.id === id;
   })[0];
   if (own) return own;
-  var n = LNAME[id] || [entName(id), "light"];
+  var n = LNAME[id] || [entName(id), dom(id) === "light" ? "light" : sceneStepIcon(dom(id))];
   return { id: id, name: n[0], icon: n[1], type: dom(id) };
 }
 
@@ -34,10 +34,29 @@ function staticSummary(a) {
     var sc = sceneById(a.live);
     return sc ? _T("live_scene") : _T("scene_missing");
   }
+  if (a.wait) return _T("sc_wait_sub", { n: a.wait });
   var dm = dom(a.id);
-  if (dm === "climate")
-    return a.mode === "cool" || a.mode === "heat" ? cap(a.mode) + " " + (a.temp || defTemp(a.id)) + TEMPU() : _T("off");
+  if (dm === "climate") {
+    if (!a.mode || a.mode === "off") return _T("off");
+    var cp = [cap(a.mode)];
+    if (a.mode === "cool" || a.mode === "heat") cp.push((a.temp || defTemp(a.id)) + TEMPU());
+    else if (a.temp) cp.push(a.temp + TEMPU());
+    ["pre", "fan", "sw", "swh"].forEach(function (k) {
+      if (a[k]) cp.push(cap(a[k]));
+    });
+    return cp.join(" · ");
+  }
+  if (SCENE_RUN_DOMS.indexOf(dm) >= 0) return _T("sc_runs");
+  if (dm === "cover") return a.cov === "pos" ? a.pos + "%" : _T("sc_cov_" + (a.cov || "open"));
+  if (dm === "select" || dm === "input_select") return a.opt;
+  if (dm === "number" || dm === "input_number") return a.val + (A(a.id).unit_of_measurement ? " " + A(a.id).unit_of_measurement : "");
   if (a.on === false) return _T("off");
+  if (dm === "media_player") {
+    var mp = [_T("on_2")];
+    if (a.src) mp.push(a.src);
+    if (typeof a.vol === "number") mp.push(a.vol + "%");
+    return mp.join(" · ");
+  }
   if (dm !== "light") return _T("on_2");
   var p = [_T("on_2")];
   if (a.bri) p.push(a.bri + "%");
@@ -98,6 +117,248 @@ function staticOpenLight(id, redraw) {
   });
 }
 
+/* A list of choices where the first is "leave it as it is": a value, or "" for none. The list is what the device offers, and the choice already made when the device does not say (it is off). */
+var SCENE_LEAVE = "~leave";
+
+function staticChoice(body, label, icon, offered, cur, pick) {
+  var opts = [SCENE_LEAVE].concat(offered || []);
+  if (cur && opts.indexOf(cur) < 0) opts.push(cur);
+  if (opts.length < 2) return;
+  body.appendChild(
+    dropRow(
+      label,
+      opts,
+      function () {
+        return cur || SCENE_LEAVE;
+      },
+      function (v) {
+        cur = v === SCENE_LEAVE ? "" : v;
+        pick(cur);
+      },
+      icon,
+      function (v) {
+        return v === SCENE_LEAVE ? _T("leave_as_is") : cap(v);
+      }
+    )
+  );
+}
+
+/* An air conditioner: its mode (with the temperature where the mode has one), then what it offers beyond that: preset, fan, swing. */
+function staticFillClimate(body, a, fill) {
+  var a0 = A(a.id),
+    modes = (a0.hvac_modes || []).filter(function (m) {
+      return SCENE_HVAC.indexOf(m) >= 0;
+    });
+  if (!modes.length) modes = ["off", "cool", "heat"];
+  if (modes.indexOf("off") < 0) modes.unshift("off");
+  if (a.mode && modes.indexOf(a.mode) < 0) modes.push(a.mode);
+  var pick = function (v) {
+    a.mode = v;
+    if (v === "off") ["temp", "pre", "fan", "sw", "swh"].forEach(function (k) {
+      delete a[k];
+    });
+    else if (!a.temp && (v === "cool" || v === "heat")) a.temp = defTemp(a.id);
+    fill();
+  };
+  if (modes.length <= 4)
+    body.appendChild(
+      seg(
+        modes.map(function (m) {
+          return [m, cap(m)];
+        }),
+        a.mode || "off",
+        pick
+      )
+    );
+  else
+    body.appendChild(dropRow(_T("mode"), modes, function () { return a.mode || "off"; }, pick, "ac", function (v) { return cap(v); }));
+  if (a.mode === "cool" || a.mode === "heat" || a.mode === "auto")
+    body.appendChild(
+      sliderRow({
+        icon: "thermo",
+        name: _T("temperature"),
+        min: a0.min_temp || 16,
+        max: a0.max_temp || 30,
+        step: 1,
+        get: function () {
+          return a.temp || defTemp(a.id);
+        },
+        fmt: function (v) {
+          return v + TEMPU();
+        },
+        commit: function (v) {
+          a.temp = v;
+        },
+      })
+    );
+  if (!a.mode || a.mode === "off") return;
+  [
+    ["preset_modes", "pre", "preset"],
+    ["fan_modes", "fan", "fan"],
+    ["swing_modes", "sw", "swing"],
+    ["swing_horizontal_modes", "swh", "swing_horizontal"],
+  ].forEach(function (k) {
+    staticChoice(body, _T(k[2]), "ac", a0[k[0]], a[k[1]], function (v) {
+      if (v) a[k[1]] = v;
+      else delete a[k[1]];
+    });
+  });
+}
+
+/* A media player that is switched on: the source it takes, and the volume it is set to, each only when chosen. */
+function staticFillMedia(body, a, fill) {
+  var a0 = A(a.id);
+  staticChoice(body, _T("sc_source"), "tv", a0.source_list, a.src, function (v) {
+    if (v) a.src = v;
+    else delete a.src;
+  });
+  body.appendChild(
+    pill("tune", _T("sc_set_volume"), {
+      on: function () {
+        return typeof a.vol === "number";
+      },
+      sub: function () {
+        return typeof a.vol === "number" ? _T("sc_volume_set") : _T("leave_as_is");
+      },
+      tap: function () {
+        if (typeof a.vol === "number") delete a.vol;
+        else a.vol = typeof a0.volume_level === "number" ? Math.round(a0.volume_level * 100) : 20;
+        fill();
+      },
+    })
+  );
+  if (typeof a.vol === "number")
+    body.appendChild(
+      sliderRow({
+        icon: "tune",
+        name: _T("sc_volume"),
+        min: 0,
+        max: 100,
+        step: 1,
+        get: function () {
+          return a.vol;
+        },
+        fmt: function (v) {
+          return v + "%";
+        },
+        commit: function (v) {
+          a.vol = v;
+        },
+      })
+    );
+}
+
+/* A cover: open, close, stop, or a position. */
+function staticFillCover(body, a, fill) {
+  body.appendChild(
+    dropRow(
+      _T("sc_cover"),
+      ["open", "close", "stop", "pos"],
+      function () {
+        return a.cov || "open";
+      },
+      function (v) {
+        a.cov = v;
+        if (v === "pos" && typeof a.pos !== "number") a.pos = typeof A(a.id).current_position === "number" ? A(a.id).current_position : 50;
+        fill();
+      },
+      "tune",
+      function (v) {
+        return _T("sc_cov_" + v);
+      }
+    )
+  );
+  if (a.cov === "pos")
+    body.appendChild(
+      sliderRow({
+        icon: "tune",
+        name: _T("sc_cov_pos"),
+        min: 0,
+        max: 100,
+        step: 1,
+        get: function () {
+          return a.pos;
+        },
+        fmt: function (v) {
+          return v + "%";
+        },
+        commit: function (v) {
+          a.pos = v;
+        },
+      })
+    );
+}
+
+/* A list (select, input_select): the choice the scene makes. */
+function staticFillSelect(body, a) {
+  var opts = (A(a.id).options || []).slice();
+  if (a.opt && opts.indexOf(a.opt) < 0) opts.push(a.opt);
+  body.appendChild(
+    dropRow(
+      _T("sc_option"),
+      opts,
+      function () {
+        return a.opt;
+      },
+      function (v) {
+        a.opt = v;
+      },
+      "tune",
+      function (v) {
+        return v;
+      }
+    )
+  );
+}
+
+/* A number (number, input_number): the value the scene sets, within what the entity allows. */
+function staticFillNumber(body, a) {
+  var a0 = A(a.id),
+    min = isFinite(Number(a0.min)) ? Number(a0.min) : 0,
+    max = isFinite(Number(a0.max)) ? Number(a0.max) : 100;
+  body.appendChild(
+    sliderRow({
+      icon: "tune",
+      name: _T("sc_value"),
+      min: min,
+      max: max,
+      step: Number(a0.step) > 0 ? Number(a0.step) : 1,
+      get: function () {
+        return Math.max(min, Math.min(max, a.val));
+      },
+      fmt: function (v) {
+        return v + (a0.unit_of_measurement ? " " + a0.unit_of_measurement : "");
+      },
+      commit: function (v) {
+        a.val = v;
+      },
+    })
+  );
+}
+
+/* A wait between two steps: the seconds typed in the row. */
+function staticWaitRow(a, redraw) {
+  var inp = mk("input", "fld-in");
+  inp.type = "number";
+  inp.inputMode = "numeric";
+  inp.min = 1;
+  inp.max = SCENE_WAIT_MAX;
+  inp.step = 1;
+  inp.value = a.wait;
+  inp.setAttribute("aria-label", _T("sc_wait"));
+  var row = fieldRow("clock", _T("sc_wait"), inp, "s");
+  inp.addEventListener("change", function () {
+    var v = boxValue(inp.value, 1, SCENE_WAIT_MAX, 1);
+    a.wait = v === null ? a.wait : v;
+    inp.value = a.wait;
+  });
+  inp.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") inp.blur();
+  });
+  row.appendChild(staticRemoveButton(a, redraw));
+  return row;
+}
+
 /* A row whose settings slide open and shut in place. */
 function staticSlideRow(a, info, redraw) {
   var w = mk("div", "dev"),
@@ -123,45 +384,11 @@ function staticSlideRow(a, info, redraw) {
   w.classList.toggle("openc", !!SCD.open[key]);
   function fill() {
     body.innerHTML = "";
-    if (dom(a.id) === "climate") {
-      body.appendChild(
-        seg(
-          [
-            ["off", _T("off")],
-            ["cool", _T("cool")],
-            ["heat", _T("heat")],
-          ],
-          a.mode || "off",
-          function (v) {
-            a.mode = v;
-            if (v !== "off" && !a.temp) a.temp = defTemp(a.id);
-            fill();
-          }
-        )
-      );
-      if (a.mode === "cool" || a.mode === "heat") {
-        var a0 = A(a.id);
-        body.appendChild(
-          sliderRow({
-            icon: "thermo",
-            name: _T("temperature"),
-            min: a0.min_temp || 16,
-            max: a0.max_temp || 30,
-            step: 1,
-            get: function () {
-              return a.temp || defTemp(a.id);
-            },
-            fmt: function (v) {
-              return v + TEMPU();
-            },
-            commit: function (v) {
-              a.temp = v;
-            },
-          })
-        );
-      }
-      return;
-    }
+    var dm = dom(a.id);
+    if (dm === "climate") return staticFillClimate(body, a, fill);
+    if (dm === "cover") return staticFillCover(body, a, fill);
+    if (dm === "select" || dm === "input_select") return staticFillSelect(body, a);
+    if (dm === "number" || dm === "input_number") return staticFillNumber(body, a);
     body.appendChild(
       seg(
         [
@@ -171,16 +398,33 @@ function staticSlideRow(a, info, redraw) {
         a.on === false ? "off" : "on",
         function (v) {
           a.on = v === "on";
+          if (!a.on) {
+            delete a.src;
+            delete a.vol;
+          }
           fill();
         }
       )
     );
+    if (dm === "media_player" && a.on !== false) staticFillMedia(body, a, fill);
   }
   fill();
   return w;
 }
 
 function staticDeviceRow(a, redraw) {
+  if (a.wait) return staticWaitRow(a, redraw);
+  if (a.id && SCENE_RUN_DOMS.indexOf(dom(a.id)) >= 0) {
+    var run = staticInfo(a.id),
+      rr = pill(run.icon, run.name, {
+        sub: function () {
+          return staticSummary(a);
+        },
+        tap: function () {},
+      });
+    rr.appendChild(staticRemoveButton(a, redraw));
+    return rr;
+  }
   if (a.live) {
     var sc = sceneById(a.live),
       r = pill(sc ? liveIcon(sc) : SCENE_ICON_LIVE, sc ? sc.name : _T("scene_missing"), {
@@ -343,13 +587,19 @@ function staticDelete() {
 
 /* Adding a device or a live scene to the scene. */
 function scenePick(b) {
+  /* coming back from the list of every entity: the step is made, go on to the editor */
+  if (SCD.pickDone) {
+    SCD.pickDone = false;
+    popBack();
+    return;
+  }
   var have = {},
     liveHave = {};
   SCD.draft.acts.forEach(function (a) {
     if (a.live) liveHave[a.live] = 1;
-    else have[a.id] = 1;
+    else if (a.id) have[a.id] = 1;
   });
-  var list = roomDevs(SCD.room).filter(function (x) {
+  var list = sceneStepDevs(SCD.room).filter(function (x) {
     return !have[x.id];
   });
   if (!list.length) b.appendChild(pill("info", _T("every_device_in_this_room_is_already"), {}));
@@ -357,9 +607,10 @@ function scenePick(b) {
     b.appendChild(
       pill(x.icon, x.name, {
         tap: function () {
-          var isLight = x.type === "light",
-            a = isLight ? lightAct(x.id) : x.type === "climate" ? { id: x.id, mode: "off" } : { id: x.id, on: true };
+          var a = sceneNewStep(x.id);
+          if (!a) return;
           SCD.draft.acts.push(a);
+          var isLight = x.type === "light";
           if (!isLight) SCD.open[x.id] = true;
           popBack();
           if (isLight) staticOpenLight(x.id, SCD.redraw);
@@ -367,6 +618,42 @@ function scenePick(b) {
       })
     );
   });
+  b.appendChild(sep(_T("sc_more"), "plus"));
+  b.appendChild(
+    pill("plus", _T("sc_add_entity"), {
+      sub: function () {
+        return _T("sc_add_entity_sub");
+      },
+      tap: function () {
+        pickEntity(
+          _T("choose_an_entity"),
+          SCENE_STEP_DOMS,
+          null,
+          function (id) {
+            var a = sceneNewStep(id);
+            if (!a || have[id]) return;
+            SCD.draft.acts.push(a);
+            SCD.open[id] = true;
+            SCD.pickDone = true;
+          },
+          function (id) {
+            return !!have[id];
+          }
+        );
+      },
+    })
+  );
+  b.appendChild(
+    pill("clock", _T("sc_add_wait"), {
+      sub: function () {
+        return _T("sc_add_wait_sub");
+      },
+      tap: function () {
+        SCD.draft.acts.push({ wait: 5 });
+        popBack();
+      },
+    })
+  );
   var lives = STORE.scenes.filter(function (sc) {
     return sc.live && sceneAllowed(sc) && !liveHave[sc.id] && sc.id !== SCD.draft.id;
   });

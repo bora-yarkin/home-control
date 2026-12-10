@@ -6,8 +6,8 @@ var DEVSETUP = {
     label: "ac",
     slots: [
       { key: "climate", domains: ["climate"], many: 1, auto: 1, hint: "ac_climate_hint" },
-      { key: "controls", domains: ["switch", "select", "number", "button", "input_boolean", "input_select", "input_number", "script"], re: /swing|fan|display|light|sleep|quiet|eco|turbo|clean|beep|health|ion|purif|self|timer|mode|power|temperature|apply/i, many: 1, hint: "ac_controls_hint" },
-      { key: "readings", domains: ["sensor", "binary_sensor"], re: /temperature|humidity|power|energy|filter|outdoor|indoor|error|defrost/i, many: 1, hint: "ac_readings_hint" },
+      { key: "controls", domains: ["switch", "select", "number", "button", "input_boolean", "input_select", "input_number", "script"], re: /swing|fan|display|light|sleep|quiet|eco|turbo|clean|beep|sound|mute|silent|once|odor|wind|health|ion|purif|self|timer|mode|power|temperature|apply/i, many: 1, hint: "ac_controls_hint" },
+      { key: "readings", domains: ["sensor", "binary_sensor"], re: /temperature|humidity|power|energy|saved|filter|outdoor|indoor|error|defrost|odor|clean|running|limit|alarm|check|usage/i, many: 1, hint: "ac_readings_hint" },
     ],
   },
   vacuum: {
