@@ -4,6 +4,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+## [0.49.0] - 2026-12-10
+
+### Added
+
+- **A settings popup can be made like Home Assistant's own.** In a Popup widget (or any section):
+  - a number helper in *box* mode is typed in its row with its unit (a helper in *slider* mode keeps its slider);
+  - a time helper (a time and no date) has its time in the row, set with the browser's time input, where it opened a second popup before;
+  - a note shows live values: `{entity_id}` is the entity's value now (a time without seconds, a number without a trailing .0), `{entity_id|1=Low|2=High}` gives a word to chosen values, a line starting with `###` is a heading and `**words**` are bold. A note may now be 1000 characters.
+
 ## [0.48.1] - 2026-12-10
 
 ### Fixed

@@ -2127,6 +2127,7 @@ LANGS["tr"] = {
   "while_editing_the_section_always_sho": "Düzenlerken bölüm her zaman görünür ve işaretlenir.",
   "empty_note_open_this_section_s_setti": "Boş not. Yazmak için bu bölümün ayarlarını açın.",
   "note": "Not",
+  "note_text_hint": "Güncel kalan bir değer için {entity_id}, her değer için bir söz için {entity_id|1=Düşük|2=Yüksek}, kalın için **kalın**, başlık için ### ile başlayan bir satır yazın.",
   "no_numeric_history_for_these_sensors": "Bu algılayıcıların bu dönemde sayısal geçmişi yok.",
   "chart": "Grafik",
   "no_sensors_yet": "Henüz algılayıcı yok",

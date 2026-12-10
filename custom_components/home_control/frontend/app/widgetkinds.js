@@ -157,6 +157,86 @@ function widgetSettings(c) {
 }
 
 /* Note: free text. */
+/* A note's text: a line that starts with ### is a heading, **words** are bold, a blank line starts a new paragraph. {entity_id} shows that entity's value as it is now, and {entity_id|1=Low|2=High} words
+   chosen values (a value with no word is shown as it is). Written out as text nodes only, never as markup. */
+var NOTE_REF = /\{([a-z_]+\.[a-z0-9_]+)((?:\|[^|{}=]+=[^|{}]*)*)\}/g,
+  NOTE_HAS = new RegExp(NOTE_REF.source);
+
+/* The pieces of a line: [{b, t}] with the bold ones marked. */
+function notePieces(ln) {
+  return ln.split(/\*\*(.+?)\*\*/).map(function (t, i) {
+    return { b: i % 2 === 1, t: t };
+  });
+}
+
+/* The blocks of a note: [{h: heading, lines: [pieces]}]. A line that starts with ### is a heading of its own, a blank line ends a paragraph, and the lines between are one paragraph. */
+function noteBlocks(txt) {
+  var out = [],
+    para = null;
+  String(txt || "")
+    .replace(/\r/g, "")
+    .split("\n")
+    .forEach(function (ln) {
+      if (!ln.trim()) {
+        para = null;
+      } else if (/^###\s+/.test(ln)) {
+        out.push({ h: true, lines: [notePieces(ln.replace(/^###\s+/, ""))] });
+        para = null;
+      } else {
+        if (!para) out.push((para = { h: false, lines: [] }));
+        para.lines.push(notePieces(ln));
+      }
+    });
+  return out;
+}
+
+/* The text of a note piece now: each {entity_id} is its value, a time without seconds, a number without a trailing .0, any other state in the dashboard's words; unavailable is a dash. */
+function noteSubst(t) {
+  return t.replace(NOTE_REF, function (m, id, words) {
+    if (!svOk(id)) return "–";
+    var raw = String(V_(id)).trim(),
+      num = Number(raw),
+      key = raw !== "" && isFinite(num) ? String(num) : raw,
+      map = {};
+    words
+      .split("|")
+      .slice(1)
+      .forEach(function (w) {
+        var k = w.slice(0, w.indexOf("=")),
+          kn = Number(k);
+        map[k !== "" && isFinite(kn) ? String(kn) : k] = w.slice(w.indexOf("=") + 1);
+      });
+    if (Object.prototype.hasOwnProperty.call(map, key)) return map[key];
+    if (dom(id) === "input_datetime" && A(id).has_time && !A(id).has_date) return raw.slice(0, 5);
+    return raw !== "" && isFinite(num) ? String(Number(num.toFixed(2))) : cap(raw);
+  });
+}
+
+/* A note drawn into `c`: its blocks as paragraphs and headings, the values in them kept up to date. */
+function noteDraw(c, txt) {
+  var live = [];
+  noteBlocks(txt).forEach(function (b) {
+    var el = mk("div", b.h ? "noteh" : "notep");
+    b.lines.forEach(function (line, li) {
+      if (li) el.appendChild(document.createElement("br"));
+      line.forEach(function (piece) {
+        var n = document.createElement(piece.b ? "strong" : "span");
+        n.textContent = noteSubst(piece.t);
+        el.appendChild(n);
+        if (NOTE_HAS.test(piece.t)) live.push([n, piece.t]);
+      });
+    });
+    c.appendChild(el);
+  });
+  if (live.length)
+    reg(function () {
+      live.forEach(function (x) {
+        var t = noteSubst(x[1]);
+        if (x[0].textContent !== t) x[0].textContent = t;
+      });
+    });
+}
+
 registerWidget("note", {
   title: _T("note"),
   icon: "info",
@@ -164,13 +244,13 @@ registerWidget("note", {
   sizes: ["s", "m", "l"],
   size: "m",
   clean: function (x) {
-    return { txt: typeof x.txt === "string" ? x.txt.slice(0, 600) : "" };
+    return { txt: typeof x.txt === "string" ? x.txt.slice(0, 1000) : "" };
   },
   draw: function (d, x, ed) {
     var txt = (x.txt || "").trim();
     if (!txt && !ed) return null;
     var c = mk("div", "notec pane");
-    if (txt) c.textContent = x.txt;
+    if (txt) noteDraw(c, x.txt);
     else {
       c.textContent = _T("empty_note_open_this_widget_s_setti");
       c.classList.add("dim");
@@ -180,7 +260,7 @@ registerWidget("note", {
       c.classList.add("tapedit");
       c.addEventListener("click", function () {
         textDlg(_T("write_a_note"), x.txt || "", _T("save"), function (v) {
-          x.txt = v.trim().slice(0, 600);
+          x.txt = v.trim().slice(0, 1000);
           uiChanged();
         }, 6);
       });
@@ -193,12 +273,13 @@ registerWidget("note", {
         _T("write_a_note"),
         d.wx.txt || "",
         function (v) {
-          d.wx.txt = v.slice(0, 600);
+          d.wx.txt = v.slice(0, 1000);
           save();
         },
-        600
+        1000
       )
     );
+    box.appendChild(hintRow(_T("note_text_hint")));
   },
 });
 

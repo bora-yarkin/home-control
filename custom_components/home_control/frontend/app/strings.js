@@ -2153,6 +2153,7 @@ var EN = {
   "while_editing_the_section_always_sho": "While editing, the section always shows and is marked.",
   "empty_note_open_this_section_s_setti": "Empty note. Open this section’s settings to write it.",
   "note": "Note",
+  "note_text_hint": "Write {entity_id} for a value that stays up to date, {entity_id|1=Low|2=High} for a word per value, **bold**, and a line that starts with ### for a heading.",
   "no_numeric_history_for_these_sensors": "No numeric history for these sensors in this period.",
   "chart": "Chart",
   "no_sensors_yet": "No sensors yet",
