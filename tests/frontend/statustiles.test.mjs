@@ -110,9 +110,48 @@ test("a tile of two readings shows both, and a missing one is dropped quietly", 
     V_: () => "x",
     sv: (id, unit) => ({ "sensor.t": "21.4°", "sensor.h": "48%", "sensor.off": "Offline", "sensor.none": "–" }[id] || "?"),
   });
-  vm.runInContext(status.slice(status.indexOf("function statValue("), status.indexOf("/* The status tiles of a page that the header shows")), ctx);
+  vm.runInContext(status.slice(status.indexOf("function statSecond("), status.indexOf("/* The status tiles of a page that the header shows")), ctx);
   assert.equal(ctx.statValue({ id: "sensor.t", u: "°" }), "21.4°");
   assert.equal(ctx.statValue({ id: "sensor.t", h: "sensor.h" }), "21.4° · 48%");
   assert.equal(ctx.statValue({ id: "sensor.off", h: "sensor.off" }), "Offline");
   assert.equal(ctx.statValue({ id: "sensor.none", h: "sensor.none" }), "–");
+});
+
+test("a tile shows a state or a reading, then a second reading with its own unit and decimals; a percentage when it says none", () => {
+  const states = { "vacuum.v": "docked", "sensor.pct": "100", "climate.ac": "unavailable", "sensor.oven_state": "inactive", "sensor.oven_t": "27", "sensor.w": "0", "sensor.t": "22", "sensor.h": "53" };
+  const ctx = vm.createContext({
+    _T: (k) => (k === "offline" ? "Offline" : k),
+    V_: (id) => states[id] ?? "",
+    cap: (x) => x.charAt(0).toUpperCase() + x.slice(1),
+  });
+  vm.runInContext(read("widgets.js").slice(read("widgets.js").indexOf("function sv("), read("widgets.js").indexOf("/* The key of a device made on this dashboard")), ctx);
+  const status = read("status.js");
+  vm.runInContext(status.slice(status.indexOf("function statSecond("), status.indexOf("/* The status tiles of a page that the header shows")), ctx);
+  assert.equal(ctx.statValue({ id: "vacuum.v", text: 1, h: "sensor.pct" }), "Docked · 100%", "no unit given: a percentage, as before");
+  assert.equal(ctx.statValue({ id: "sensor.oven_state", text: 1, h: "sensor.oven_t", hu: " °C", hd: 1 }), "Inactive · 27.0 °C");
+  assert.equal(ctx.statValue({ id: "sensor.oven_state", text: 1, h: "sensor.w", hu: " W", hd: 1 }), "Inactive · 0.0 W");
+  assert.equal(ctx.statValue({ id: "sensor.t", u: " °C", dp: 1, h: "sensor.h" }), "22.0 °C · 53%");
+  assert.equal(ctx.statValue({ id: "climate.ac", text: 1 }), "Offline", "an unavailable entity is offline, whatever its domain");
+});
+
+test("what a tile keeps of its second reading is cleaned: a unit of at most 10 characters, decimals 0 to 3, and nothing without the entity", () => {
+  const out = plain(
+    world().cleanUI({
+      rooms: [],
+      layout: { v: 6, home: [], rooms: {}, cols: {} },
+      stat: {
+        home: [
+          { l: "A", id: "sensor.a", h: "sensor.b", hu: " °C", hd: 7 },
+          { l: "B", id: "sensor.a", h: "sensor.b", hu: "x".repeat(11), hd: "1" },
+          { l: "C", id: "sensor.a", hu: " W", hd: 2 },
+        ],
+      },
+      chips: [],
+      meta: {},
+    })
+  );
+  const [a, b, c] = out.stat.home;
+  assert.deepEqual([a.h, a.hu, a.hd], ["sensor.b", " °C", 3]);
+  assert.deepEqual([b.h, b.hu, b.hd], ["sensor.b", undefined, undefined]);
+  assert.deepEqual([c.h, c.hu, c.hd], [undefined, undefined, undefined]);
 });
