@@ -44,3 +44,31 @@ test("Home Assistant's own screens of the integration are translated too, key fo
   const load = (name) => JSON.parse(read("../translations/" + name));
   assert.deepEqual(keys(load("tr.json")), keys(load("en.json")));
 });
+
+test("the Hue pages are Turkish too: every text of the plugin has its Turkish, with the same {places} and spacing", () => {
+  const src = new URL("../../frontend/hueplus/src/", import.meta.url);
+  const hue = vm.createContext({});
+  vm.runInContext(readFileSync(new URL("strings.js", src), "utf8") + readFileSync(new URL("strings_tr.js", src), "utf8"), hue);
+  const en = hue.PLUGIN_STRINGS;
+  const tr = hue.PLUGIN_STRINGS_TR;
+  assert.deepEqual(Object.keys(en).filter((k) => !(k in tr)), [], "missing");
+  assert.deepEqual(Object.keys(tr).filter((k) => !(k in en)), [], "unknown");
+  for (const key of Object.keys(en)) {
+    assert.deepEqual(places(tr[key]), places(en[key]), key);
+    assert.deepEqual(edges(tr[key]), edges(en[key]), `${key} spacing`);
+  }
+  assert.match(readFileSync(new URL("epilogue.js", src), "utf8"), /HC\.addStrings\(PLUGIN_STRINGS_TR, "tr"\)/);
+});
+
+test("a plugin adds its text to a language's pack, and never replaces a text the dashboard has", () => {
+  const api = readFileSync(new URL("app/pluginapi.js", root), "utf8");
+  const ctx = vm.createContext({ EN: { a: "A" }, LANGS: { tr: { a: "A-tr" } } });
+  const start = api.indexOf("addStrings: function");
+  vm.runInContext("var HC = {" + api.slice(start, api.indexOf("/* Pictures a plugin's pages use")).replace(/,\s*$/, "") + "};", ctx);
+  ctx.HC.addStrings({ a: "plugin A", b: "B" });
+  ctx.HC.addStrings({ a: "plugin A-tr", b: "B-tr" }, "tr");
+  ctx.HC.addStrings({ c: "C-de" }, "de");
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.EN)), { a: "A", b: "B" });
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.LANGS.tr)), { a: "A-tr", b: "B-tr" });
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.LANGS.de)), { c: "C-de" });
+});

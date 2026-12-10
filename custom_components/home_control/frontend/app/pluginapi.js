@@ -233,9 +233,11 @@ window.HomeControl = {
     },
   },
   /* Registration. */
-  addStrings: function (dict) {
+  addStrings: function (dict, lang) {
+    /* Without a language the text is English, which every language falls back to; with one ("tr") it joins that language's pack. A key that exists is not replaced. */
+    var table = lang ? LANGS[lang] || (LANGS[lang] = {}) : EN;
     Object.keys(dict).forEach(function (k) {
-      if (EN[k] === undefined) EN[k] = dict[k];
+      if (table[k] === undefined) table[k] = dict[k];
     });
   },
   /* Pictures a plugin's pages use that the dashboard has none of (name -> the inside of a 24 by 24 svg). A name the dashboard has keeps the dashboard's picture. */

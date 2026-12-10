@@ -379,7 +379,7 @@ function mk(t, c, h) {
 
 /* A state or mode as an entity reports it ("docked", "heat cool"), in the dashboard's language where it has the word; any other text is only given a capital. */
 function valueWord(s) {
-  if (typeof STR !== "object" || STR === EN || !/^[a-z0-9_ -]{1,30}$/.test(s)) return "";
+  if (typeof STR !== "object" || !/^[a-z0-9_ -]{1,30}$/.test(s)) return "";
   return STR["val_" + s.replace(/[ -]/g, "_")] || "";
 }
 
@@ -387,6 +387,8 @@ function cap(s) {
   s = String(s);
   var word = valueWord(s);
   if (word) return word;
+  /* a state with no word of its own ("long_wind") is read as words */
+  if (/^[a-z0-9]+(_[a-z0-9]+)+$/.test(s)) s = s.replace(/_/g, " ");
   return s.charAt(0).toLocaleUpperCase(globalThis.HC_LANG) + s.slice(1);
 }
 

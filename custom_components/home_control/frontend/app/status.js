@@ -73,8 +73,16 @@ function addStatTile(rid) {
       var u = A(id).unit_of_measurement || "",
         txt = V_(id) === "" || isNaN(Number(V_(id))),
         t = { l: statLabel(id, rid), id: id };
-      if (txt) t.text = 1;
-      else {
+      if (txt) {
+        t.text = 1;
+        /* a smart plug, a light or a fan that measures its power: its wattage is shown beside its state */
+        var pw = /^(switch|input_boolean|light|fan)$/.test(dom(id)) ? powerSib(id) : null;
+        if (pw) {
+          t.h = pw;
+          t.hu = " " + (A(pw).unit_of_measurement || "W");
+          t.hd = 1;
+        }
+      } else {
         t.u = u && ["%", "°C", "°F", "°"].indexOf(u) < 0 ? " " + u : u;
         t.dp = Number(V_(id)) % 1 ? 1 : 0;
       }

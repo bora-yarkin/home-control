@@ -17,6 +17,7 @@ ORDER = (
     "logo.js",
     "prologue.js",
     "strings.js",
+    "strings_tr.js",
     "huecss.js",
     "hueappcss.js",
     "adapter.js",

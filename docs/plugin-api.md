@@ -66,7 +66,7 @@ administrator's access, as any custom integration's code does on the Home Assist
 | `el(tag, class, html)`, `icon(name)`, `row(icon, name, options)`, `count(n, one, many)`, `confirm(text, fn)` | Building a page the way the dashboard does (the same rows, icons and questions). |
 | `open(key, layer)`, `back()`, `closeLayer()` | Opening a registered page (a layer over this one when `layer` is true; a key may carry an id after a colon), going back, closing the layers. |
 | `guard({dirty, save, discard, done, inner})`, `popGuard`, `sheet` | Making a page one that asks "Unsaved changes" when it is left with changes that are not saved, with the checkmark next to the close button. |
-| `t(key)`, `addStrings({key: text})` | The dashboard's text for a key, and adding yours (a key that exists is not replaced). |
+| `t(key)`, `addStrings({key: text}, lang)` | The dashboard's text for a key, and adding yours (a key that exists is not replaced). Without `lang` the text is English, which every language falls back to; with one (`"tr"`) it joins that language's pack. |
 | `registerPage(key, titleKey, icon, builder(body, id))` | A page. `titleKey` is a text key, or a function of the id that returns the title. |
 | `registerSettings({id, title, icon, page, sub(), visible(), keywords})` | A category in Settings (and its search). |
 | `registerAreaHooks(plugin, {importRow(box, room), actions(box, draft), lights(), save(leave), lightRows()})` | What the area editor shows for areas your integration owns (a bridge's own areas). |
