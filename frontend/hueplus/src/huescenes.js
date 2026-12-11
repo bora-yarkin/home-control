@@ -196,8 +196,8 @@ function lpAvgPct(ids) {
 
 /* Sets a Hue scene's overall brightness the way the Hue app does: every light of the scene is scaled by the same factor from the level the scene gives it (the bed light at 84% and the
    rest at 26% stay 84:26), up to the most a light can do. Setting one brightness on the room would put every light at the same level, and recalling the scene with a brightness does that too.
-   The lights keep playing a live scene. A frozen scene is no longer the scene, so it gets a plain brightness. `now` sends at once, else only the latest value is sent while a slider moves. */
-function hueSceneDim(id, v, now) {
+   `only`, when given, lists the lights to set: the scene's other lights are left as they are. The lights keep playing a live scene. A frozen scene is no longer the scene, so it gets a plain brightness. `now` sends at once, else only the latest value is sent while a slider moves. */
+function hueSceneDim(id, v, now, only) {
   var grp = HUESCENES.group(H(), id);
   if (!grp || V_(grp) !== "on") return;
   if (HFROZEN[grp] === id) {
@@ -207,7 +207,7 @@ function hueSceneDim(id, v, now) {
   hueSceneLevels(id, function (lv) {
     var by = {};
     Object.keys(lv.map).forEach(function (e) {
-      if (V_(e) !== "on") return;
+      if (V_(e) !== "on" || (only && only.indexOf(e) < 0)) return;
       var pct = hueSceneLevel(lv.map[e] / 2.55, lv.avg, v);
       (by[pct] = by[pct] || []).push(e);
     });

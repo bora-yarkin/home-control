@@ -278,6 +278,17 @@ test("the brightness slider scales every light of the scene from its own level, 
   assert.deepEqual(plain(calls.pop()), ["now", "light", "turn_on", { entity_id: "light.room", brightness_pct: 20 }], "a frozen scene is a plain brightness");
 });
 
+test("the brightness slider of one selected light leaves the other lights of the scene alone, and with no light picked it scales them all", async () => {
+  const { context, calls } = sceneContext();
+  context.dim("scene.nebula", 20, true, ["light.lamp"]);
+  await later();
+  assert.deepEqual(plain(calls.map((c) => [c[3].brightness_pct, c[3].entity_id])), [[12, ["light.lamp"]]], "only the picked light is set, from its own level in the scene");
+  calls.length = 0;
+  context.dim("scene.nebula", 20, true);
+  await later();
+  assert.deepEqual(plain(calls.map((c) => c[3].entity_id.slice().sort())).flat().sort(), ["light.bed", "light.desk", "light.lamp"], "nothing picked: every light of the scene");
+});
+
 test("the lights of a room are the ones its group names when it lists no entities, found by their names among the Hue lights", () => {
   const scenes = integrations();
   const h = {

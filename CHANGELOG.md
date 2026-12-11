@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+## [0.49.1] - 2026-12-11
+
+### Fixed
+
+- **In a lights master, the brightness of a selected light changes that light alone.** Lights that look the same share a marker; setting the brightness of one of them split the marker, the selection fell back to the whole master, and the slider's last position was sent to every light. When Hue Plus's scene was playing, the slider also scaled the scene's other lights. With nothing selected the slider still sets all the lights.
+
 ## [0.49.0] - 2026-12-10
 
 ### Added
