@@ -62,11 +62,11 @@ function pluginActiveScene(ids) {
   );
 }
 
-/* Sets the brightness of lights that play such a scene as a whole, so that they keep their own levels in it (Hue scales every light of the scene from its level). Returns whether it did it. `now` sends at once, else only the latest value is sent while a slider moves. */
+/* Sets the brightness of lights that play such a scene as a whole, so that they keep their own levels in it (Hue scales every light of the scene from its level). Returns whether it did it. `now` sends at once, else only the latest value is sent while a slider moves. The scene is dimmed on the lights shown (`ids`) alone: a light of the scene that is not among them keeps its level. */
 function pluginSceneDim(ids, v, now) {
   var scene = pluginActiveScene(ids);
   if (!scene) return false;
-  pluginSceneKind(scene).dim(scene, v, now);
+  pluginSceneKind(scene).dim(scene, v, now, lightIndividuals(ids));
   return true;
 }
 

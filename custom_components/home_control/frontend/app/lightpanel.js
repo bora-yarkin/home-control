@@ -1206,7 +1206,12 @@ function lpState(root, both, groups) {
         changed = true;
       });
     }
-    if (changed && S.sel && !lpFindIn(S, S.sel)) S.sel = null;
+    if (changed && S.sel && !lpFindIn(S, S.sel)) {
+      /* The marker a light was picked in is gone (the lights in it no longer look the same, as happens when the brightness of that one light is changed): the picked light stays selected, and what is set goes on acting on it alone, not on the whole. */
+      var picked = S.focus && S.sel === S.focus.v.key ? S.focus.n : null;
+      S.focus = null;
+      S.sel = picked && lpFindIn(S, picked.key) ? picked.key : null;
+    }
     return changed;
   };
   S.rebuild = function () {
