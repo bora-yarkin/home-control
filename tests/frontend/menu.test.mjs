@@ -36,6 +36,7 @@ function openMenuWith(options) {
     window: { innerWidth: 400, innerHeight: 800 },
     setTimeout: () => 0,
     closeMenu() {},
+    backArm() {},
     cap: (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1),
   });
   vm.runInContext(readFileSync(new URL("core.js", APP), "utf8").match(/function mk\(t, c, h\) \{[\s\S]*?\n\}\n/)[0], context);

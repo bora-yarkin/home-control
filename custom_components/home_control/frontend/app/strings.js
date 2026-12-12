@@ -2190,7 +2190,7 @@ var EN = {
   "duplicate_this_section": "Duplicate this section",
   "section_duplicated": "Section duplicated",
   "columns": "Columns",
-  "on_wide_screens_phones_always_use_on": "On wide screens. Phones always use one column.",
+  "on_wide_screens_phones_always_use_on": "On wide screens. Phones use one column unless Two columns on a phone is on in Appearance.",
   "battery_sensors": "Battery sensors",
   "drag_the_tiles_on_the_page_to_change": "Drag the tiles on the page to change their order.",
   "add_one_to_a_room_to_see_it_here": "Add one to a room to see it here",
@@ -2638,7 +2638,13 @@ var EN = {
   "mon_1_minute": "1 minute",
   "mon_5_minutes": "5 minutes",
   "mon_30_minutes": "30 minutes",
-  "mon_1_hour": "1 hour"
+  "mon_1_hour": "1 hour",
+  "hdr_size": "Header size",
+  "hdr_size_auto": "Automatic: compact on phones and wall tablets",
+  "hdr_size_full": "Full",
+  "hdr_size_compact": "Compact",
+  "ph2_name": "Two columns on a phone",
+  "ph2_sub": "Sections side by side on a narrow screen, so a page needs less scrolling"
 };
 
 /* The packs of other languages put themselves here (app/lang/<code>.js). */

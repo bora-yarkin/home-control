@@ -2164,7 +2164,7 @@ LANGS["tr"] = {
   "duplicate_this_section": "Bu bölümü çoğalt",
   "section_duplicated": "Bölüm çoğaltıldı",
   "columns": "Sütunlar",
-  "on_wide_screens_phones_always_use_on": "Geniş ekranlarda. Telefonlar her zaman tek sütun kullanır.",
+  "on_wide_screens_phones_always_use_on": "Geniş ekranlarda. Görünüm'de Telefonda iki sütun açık değilse telefonlar tek sütun kullanır.",
   "battery_sensors": "Pil algılayıcıları",
   "drag_the_tiles_on_the_page_to_change": "Sıralarını değiştirmek için sayfadaki kutucukları sürükleyin.",
   "add_one_to_a_room_to_see_it_here": "Burada görmek için bir odaya ekleyin",
@@ -2598,5 +2598,11 @@ LANGS["tr"] = {
   "mon_1_minute": "1 dakika",
   "mon_5_minutes": "5 dakika",
   "mon_30_minutes": "30 dakika",
-  "mon_1_hour": "1 saat"
+  "mon_1_hour": "1 saat",
+  "hdr_size": "Üst bilgi boyutu",
+  "hdr_size_auto": "Otomatik: telefonda ve duvar tabletinde küçük",
+  "hdr_size_full": "Tam",
+  "hdr_size_compact": "Küçük",
+  "ph2_name": "Telefonda iki sütun",
+  "ph2_sub": "Dar ekranda bölümler yan yana; sayfa daha az kayar"
 };

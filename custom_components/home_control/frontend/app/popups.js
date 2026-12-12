@@ -1209,6 +1209,7 @@ function showPopup(key, push, layer) {
   if (!ISADMIN && ADMINPOP.test(key)) return;
   POPGUARD = null;
   closeMenu();
+  backArm();
   var dim = null;
   if (layer && SHEET && SHEET.sh) {
     dim = mk("div", "scrim layer");
@@ -1353,6 +1354,7 @@ function closeSheet() {
     c.bg.remove();
     if (c.sh) c.sh.remove();
   }, 380);
+  backSettle();
 }
 
 /* Closes the popup that was opened over another one (and what it opened in turn), and shows the one below again as it was. */

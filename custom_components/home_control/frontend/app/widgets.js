@@ -550,6 +550,7 @@ function multiClass(multi, o) {
 
 function openMenu(anchor, options, current, pick, fmt, multi) {
   closeMenu(true);
+  backArm();
   var m = mk("div", "menu pane" + (multi ? " multi" : ""));
   options.forEach(function (o) {
     var it = mk("div", "mi" + (multi ? multiClass(multi, o) : String(o) === String(current) ? " on" : ""));
@@ -643,6 +644,7 @@ function closeMenu(instant) {
   if (MENU) {
     var m = MENU;
     MENU = null;
+    backSettle();
     if (instant) m.remove();
     else {
       m.classList.add("out");
@@ -859,13 +861,19 @@ function bottomSheet(build, keep) {
     box = mk("div", "asheet pane");
   bg.style.zIndex = 70;
   function close() {
+    var i = BSTACK.indexOf(close);
+    if (i < 0) return;
+    BSTACK.splice(i, 1);
     bg.classList.remove("in");
     box.classList.remove("in");
     setTimeout(function () {
       bg.remove();
       box.remove();
     }, 340);
+    backSettle();
   }
+  BSTACK.push(close);
+  backArm();
   build(box, close);
   bg.addEventListener("click", function () {
     if (!(keep && keep())) close();

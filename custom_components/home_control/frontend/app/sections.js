@@ -110,7 +110,8 @@ function pageCols(sc) {
 function colCount(h) {
   var w = window.innerWidth,
     pc = h._pc || 0,
-    max = w >= 1500 ? 4 : w >= 1100 ? 3 : w >= 760 ? 2 : 1,
+    /* a phone shows one column, or two when this screen asks for them in Appearance (decision D-63) */
+    max = w >= 1500 ? 4 : w >= 1100 ? 3 : w >= 760 ? 2 : PREFS.ph2 && w >= 340 ? 2 : 1,
     n = pc ? Math.min(pc, max) : Math.min(2, max);
   return Math.max(1, Math.min(n, h._items.length));
 }
@@ -979,19 +980,38 @@ function chartCard(sid, ds, r0, lims, title, top) {
   function rng() {
     return CHR[sid] || r0 || "24h";
   }
+  /* the ranges are buttons; on a narrow chart (a phone) one button names the range and opens the list (decision D-63) */
+  var rsel = mk("div", "rbtn pane rsel", "<span></span>" + svg("chev"));
+  rsel.setAttribute("role", "button");
+  rsel.setAttribute("aria-haspopup", "true");
+  function setRange(r) {
+    CHR[sid] = r;
+    [].forEach.call(rg.querySelectorAll(".rbtn[data-r]"), function (c) {
+      c.classList.toggle("act", c.dataset.r === r);
+    });
+    rsel.firstChild.textContent = r;
+    load();
+  }
+  rsel.firstChild.textContent = rng();
+  rsel.addEventListener("click", function (e) {
+    e.stopPropagation();
+    openMenu(rsel, CH_RANGES, rng(), setRange);
+  });
   CH_RANGES.forEach(function (r) {
     var b = mk("div", "rbtn pane" + (r === rng() ? " act" : ""));
     b.textContent = r;
+    b.dataset.r = r;
     b.addEventListener("click", function (e) {
       e.stopPropagation();
-      CHR[sid] = r;
-      [].forEach.call(rg.children, function (c) {
-        c.classList.toggle("act", c === b);
-      });
-      load();
+      setRange(r);
     });
     rg.appendChild(b);
   });
+  rg.appendChild(rsel);
+  if (typeof ResizeObserver === "function")
+    new ResizeObserver(function () {
+      card.classList.toggle("narrow", card.clientWidth > 0 && card.clientWidth < 520);
+    }).observe(card);
   ds.forEach(function (d, i) {
     d.c = CHCOL[i];
     var l = mk("span", "", "<i></i><span></span><b></b>");

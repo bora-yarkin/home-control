@@ -3,7 +3,7 @@
     "en": "English",
     "tr": "Türkçe"
   },
-  "version": 596,
+  "version": 597,
   "files": [
     "integrations.js",
     "app/core.js",
@@ -84,6 +84,7 @@
     "app/profiles.js",
     "app/manage.js",
     "app/doorcall.js",
+    "app/backnav.js",
     "app/main.js"
   ]
 }

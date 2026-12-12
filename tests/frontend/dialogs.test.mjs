@@ -43,6 +43,9 @@ function page() {
     requestAnimationFrame: (fn) => fn(),
     setTimeout: (fn, ms) => (timers.push({ fn, ms }), timers.length),
     _T: (k) => k,
+    BSTACK: [],
+    backArm() {},
+    backSettle() {},
   };
   vm.createContext(sandbox);
   const src = read("app/widgets.js");

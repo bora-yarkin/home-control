@@ -22,7 +22,27 @@ test("a saved header that says slim is cleaned to a header with a clock and no s
 
 test("nothing of the slim header is left in the code, the style sheet or the settings", () => {
   for (const file of ["app/header.js", "app/appearance.js", "app/manage.js", "app/model.js", "app/settings.js", "app/strings.js", "dashboard.css"])
-    assert.doesNotMatch(read(file), /slim|hdrSize|clockSlim/i, file);
+    assert.doesNotMatch(read(file), /slim|clockSlim/i, file);
+});
+
+test("the compact header is a choice of each person's own screen, compact by itself on a phone and a short landscape screen (decision D-63)", () => {
+  const app = read("app/appearance.js");
+  const body = { classList: { on: false, toggle(c, v) { if (c === "hcomp") this.on = v; } } };
+  const sandbox = { PREFS: { hdr: "auto" }, window: { innerWidth: 375, innerHeight: 812 }, document: { body } };
+  vm.createContext(sandbox);
+  vm.runInContext(app.slice(app.indexOf("function hdrCompact("), app.indexOf("function initTheme(")), sandbox);
+  const at = (w, h, hdr) => {
+    Object.assign(sandbox.window, { innerWidth: w, innerHeight: h });
+    sandbox.PREFS.hdr = hdr;
+    sandbox.hdrSize();
+    return body.classList.on;
+  };
+  assert.equal(at(375, 812, "auto"), true, "phone");
+  assert.equal(at(1024, 768, "auto"), true, "landscape wall tablet");
+  assert.equal(at(1440, 900, "auto"), false, "computer");
+  assert.equal(at(375, 812, "full"), false, "full keeps the full header on a phone");
+  assert.equal(at(1440, 900, "compact"), true);
+  assert.doesNotMatch(read("app/model.js"), /PREFS\.hdr/, "it is not saved in the dashboard's layout, only in the person's appearance");
 });
 
 test("a page has the weather sky on, and there is no setting that turns the status row on or off", () => {
