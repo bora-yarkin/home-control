@@ -1341,7 +1341,9 @@ function repMatches(rep) {
 }
 
 function repName(rep, id) {
-  var n = rep.nm ? rdPath(A(id), rep.nm) : null;
+  var n = rep.nm ? rdPath(A(id), rep.nm) : null,
+    named = vnOf(rep.vn, n);
+  if (named !== null) return named;
   return typeof n === "string" && n ? n.slice(0, 40) : entName(id);
 }
 
