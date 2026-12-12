@@ -1375,9 +1375,12 @@ function repTiles(d, scope) {
     var n = grid.children.length,
       width = grid.clientWidth;
     if (!n || !width) return;
-    grid.style.gridTemplateColumns = "repeat(" + repCols(n, width) + ", minmax(0, 1fr))";
+    var cols = "repeat(" + repCols(n, width) + ", minmax(0, 1fr))";
+    if (grid.style.gridTemplateColumns !== cols) grid.style.gridTemplateColumns = cols;
   }
+  /* on a resize, and on every update of the page (a section that did not change keeps its element, and these updates are the ones that reach it) */
   if (typeof ResizeObserver === "function") new ResizeObserver(fit).observe(grid);
+  reg(fit);
   function build() {
     var ids = repMatches(rep),
       sig = ids.join(",");
