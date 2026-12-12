@@ -223,13 +223,18 @@ function lightRow(id, showRoom, inPopup) {
     else liveT = setTimeout(go, wait);
   }
   function pct() {
-    /* a light that only turns on and off has no brightness: on is full */
-    if (V_(id) === "on") return lightRaw(id).bright ? Math.round(briNow(id) / 2.55) : 100;
+    if (V_(id) === "on") return dims() ? Math.round(briNow(id) / 2.55) : 0;
     var syn = pluginPlays(id);
     return syn ? syn.pct() : 0;
   }
+  /* A light that only turns on and off (a smart plug Home Assistant shows as a light) has no brightness: no slider, and a tap switches it like a
+     switch's row (decision D-63). Asked each time, because a light's attributes can arrive after its row is drawn. */
+  function dims() {
+    return lightRaw(id).bright;
+  }
   attachSlide(r, {
     onMove: function (f) {
+      if (!dims()) return;
       drag = true;
       var p = Math.round(f * 100);
       fill.style.width = p + "%";
@@ -238,6 +243,7 @@ function lightRow(id, showRoom, inPopup) {
       sendLive(p);
     },
     onCommit: function (f) {
+      if (!dims()) return;
       var p = Math.round(f * 100);
       clearTimeout(liveT);
       if (p <= 0) call("light", "turn_off", { entity_id: id });
@@ -262,7 +268,8 @@ function lightRow(id, showRoom, inPopup) {
         if (syn && syn.entity) call("switch", "turn_off", { entity_id: syn.entity });
         else if (fxl.length) call("light", "turn_on", { entity_id: fxl, effect: "off" });
         else toggleEnt(id);
-      } else showPopup("light:" + id, true);
+      } else if (!dims()) toggleEnt(id);
+      else showPopup("light:" + id, true);
     },
   });
   r.refresh = function () {
@@ -306,7 +313,8 @@ function lightRow(id, showRoom, inPopup) {
     }
     if (drag) return;
     fill.style.width = pct() + "%";
-    vl.textContent = on ? (V_(id) === "on" && !lightRaw(id).bright ? _T("val_on") : pct() + "%") : V_(id) === "unavailable" ? _T("unavailable") : _T("off");
+    r.classList.toggle("slide", dims());
+    vl.textContent = on ? (V_(id) === "on" && !dims() ? _T("val_on") : pct() + "%") : V_(id) === "unavailable" ? _T("unavailable") : _T("off");
     inkRow(r, r._ink, pct());
   };
   reg(r.refresh);

@@ -27,7 +27,7 @@ Phones, wall tablets and editing (decision D-63). Frontend only.
 
 ### Fixed
 
-- A light that only turns on and off showed 0% while on; it reads On.
+- A light that only turns on and off (a smart plug Home Assistant shows as a light) had a brightness slider and read 0% while on. It has no slider, reads On or Off, and a tap switches it; holding still opens its popup.
 
 ## [0.50.0] - 2026-12-12
 
