@@ -395,3 +395,15 @@ test("a chart adds the live values it sees after its recorded history, and keeps
   assert.deepEqual(merged["sensor.lab_beta_cpu"], [[NOW, 1]], "a series without live values is unchanged");
   assert.equal(plain(hist)["sensor.lab_alpha_cpu"].length, 1, "the loaded history is not changed");
 });
+
+test("a chart can draw only its busiest lines, keeping each line's colour", () => {
+  const w = world();
+  const sec = read("sections.js");
+  vm.runInContext(sec.slice(sec.indexOf("/* The key a series' points are kept under"), sec.indexOf("/* The history of series that may read attributes")), w);
+  vm.runInContext(sec.slice(sec.indexOf("/* The series a chart draws"), sec.indexOf("function chartCard")), w);
+  const ds = ["a", "b", "c", "d"].map((x) => ({ id: "sensor." + x }));
+  const data = { "sensor.a": [[1, 5]], "sensor.b": [[1, 50]], "sensor.c": [[1, 20]], "sensor.d": [] };
+  assert.deepEqual(w.chartTop(ds, data, 2).map((d) => d.id), ["sensor.b", "sensor.c"], "the two highest now");
+  assert.equal(w.chartTop(ds, data, 0).length, 4, "no limit: all of them");
+  assert.equal(w.chartTop(ds, data, 9).length, 4);
+});

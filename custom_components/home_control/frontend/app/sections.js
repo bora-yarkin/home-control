@@ -821,7 +821,7 @@ function chartDraw(box, ds, data, rng, sid, lims) {
     /* at most 120 points across (48 when many lines share the chart): the mean of each step, so a busy sensor draws a calm line */
     var bk = [],
       sums = {},
-      steps = ser.length > 3 ? 48 : 120;
+      steps = ser.length > 1 ? 32 : 120;
     s2.pts.forEach(function (p) {
       var x = Math.max(0, Math.min(W, ((p[0] - t0) / (t1 - t0)) * W)),
         b = Math.round((x / W) * steps);
@@ -839,10 +839,10 @@ function chartDraw(box, ds, data, rng, sid, lims) {
     });
     pts.push([W, pts[pts.length - 1][1]]);
     var d = smoothPath(pts);
-    if (i === 0 && ser.length <= 3)
+    if (ser.length === 1)
       out += '<path d="' + d + "L" + W + " " + (Hh - PB) + "L" + pts[0][0].toFixed(1) + " " + (Hh - PB) + 'Z" fill="url(#cg' + sid + ')" />';
     out +=
-      '<path d="' + d + '" fill="none" style="stroke:' + CHCOL[i] + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>';
+      '<path d="' + d + '" fill="none" style="stroke:' + (s2.d.c || CHCOL[i]) + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>';
   });
   out += "</svg>";
   var wrap = mk("div", "plw", out);
@@ -868,7 +868,23 @@ function chartDraw(box, ds, data, rng, sid, lims) {
   box.appendChild(tl);
 }
 
-function chartCard(sid, ds, r0, lims, title) {
+/* The series a chart draws: all of them, or with `top` only the ones with the highest latest value (decision D-61), so eight machines are three
+   readable lines and "5 more". */
+function chartTop(ds, data, top) {
+  if (!top || ds.length <= top) return ds;
+  var latest = function (d) {
+    var pts = (data && data[seriesKey(d)]) || [];
+    return pts.length ? pts[pts.length - 1][1] : -Infinity;
+  };
+  return ds
+    .slice()
+    .sort(function (a, b) {
+      return latest(b) - latest(a);
+    })
+    .slice(0, top);
+}
+
+function chartCard(sid, ds, r0, lims, title, top) {
   var lastData = null,
     lastRng = null,
     card = mk("div", "chartc pane"),
@@ -893,12 +909,24 @@ function chartCard(sid, ds, r0, lims, title) {
     rg.appendChild(b);
   });
   ds.forEach(function (d, i) {
+    d.c = CHCOL[i];
     var l = mk("span", "", "<i></i><span></span><b></b>");
-    l.firstChild.style.background = CHCOL[i];
+    l.firstChild.style.background = d.c;
     l.children[1].textContent = d.name;
     lg.appendChild(l);
     legs.push(l);
   });
+  var more = mk("span", "lgm");
+  lg.appendChild(more);
+  /* draws the chart with the series it shows, and a legend of those alone */
+  function paint(data, r) {
+    var shown = chartTop(ds, data, top);
+    ds.forEach(function (d, i) {
+      legs[i].style.display = shown.indexOf(d) >= 0 ? "" : "none";
+    });
+    more.textContent = shown.length < ds.length ? "+" + _T("mon_n_more", { n: ds.length - shown.length }) : "";
+    chartDraw(plot, shown, data, r, sid, lims);
+  }
   function live() {
     ds.forEach(function (d, i) {
       legs[i].lastChild.textContent = d.at || d.u || d.f ? rdText(d, d.id) : readText(d.id);
@@ -921,7 +949,7 @@ function chartCard(sid, ds, r0, lims, title) {
       }
       lastData = data;
       lastRng = r;
-      chartDraw(plot, ds, withLive(data, ds), r, sid, lims);
+      paint(withLive(data, ds), r);
       if (CHH[r] > SERIES_ATTR_H && ds.some(function (d) { return d.at; })) plot.appendChild(hintRow(_T("mon_attr_history_day")));
     });
   }
@@ -945,7 +973,7 @@ function chartCard(sid, ds, r0, lims, title) {
     reg(sample);
     var quick = setInterval(function () {
       if (!card.isConnected) clearInterval(quick);
-      else if (document.visibilityState !== "hidden" && lastData && rng() === lastRng) chartDraw(plot, ds, withLive(lastData, ds), lastRng, sid, lims);
+      else if (document.visibilityState !== "hidden" && lastData && rng() === lastRng) paint(withLive(lastData, ds), lastRng);
     }, CH_LIVE);
   }
   /* its name beside the range buttons, so two charts of one section can be told apart */

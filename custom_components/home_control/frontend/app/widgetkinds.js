@@ -343,6 +343,9 @@ registerWidget("chart", {
     });
     var o = { ds: ds };
     if (CHH[x.r]) o.r = x.r;
+    /* draw only the busiest few series (decision D-61) */
+    var top = Math.round(Number(x.top));
+    if (top >= 1 && top <= 7) o.top = top;
     ["w", "p"].forEach(function (k) {
       var n = Number(x[k]);
       if (x[k] !== "" && x[k] !== null && x[k] !== undefined && isFinite(n) && Math.abs(n) <= 1e15) o[k] = n;
@@ -372,7 +375,7 @@ registerWidget("chart", {
     if (x.w !== undefined) lims.push({ v: x.w, k: "w" });
     if (x.p !== undefined) lims.push({ v: x.p, k: "p" });
     /* the range picked on a repeated popup is kept for that entity's chart */
-    return chartCard(d.wid + (typeof REP === "string" && REP ? "_" + REP.replace(/[^a-z0-9]/g, "") : ""), ds, x.r, lims, d.name && d.name !== _T("chart") ? d.name : "");
+    return chartCard(d.wid + (typeof REP === "string" && REP ? "_" + REP.replace(/[^a-z0-9]/g, "") : ""), ds, x.r, lims, d.name && d.name !== _T("chart") ? d.name : "", x.top || 0);
   },
   settings: function (box, d, save) {
     var rep = typeof repOfDev === "function" ? repOfDev(d) : null;
@@ -441,6 +444,25 @@ registerWidget("chart", {
             ]);
           },
         })
+      );
+    if (d.wx.ds.length > 1)
+      box.appendChild(
+        dropRow(
+          _T("mon_chart_top"),
+          [0, 1, 2, 3, 4, 5],
+          function () {
+            return d.wx.top || 0;
+          },
+          function (v) {
+            if (v) d.wx.top = v;
+            else delete d.wx.top;
+            save();
+          },
+          "thermo",
+          function (v) {
+            return v ? _T("mon_chart_top_n", { n: v }) : _T("mon_chart_top_all");
+          }
+        )
       );
     box.appendChild(sep(_T("mon_limit_lines"), "tune"));
     [

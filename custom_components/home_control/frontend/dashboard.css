@@ -594,6 +594,7 @@ body.editing main{padding-top:calc(94px + env(safe-area-inset-top,0px))}
 .chartc .lg{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:var(--fs-s);color:var(--ink2)}
 .chartc .lg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
 .chartc .lg b{color:var(--ink);font-weight:600;margin-left:6px}
+.chartc .lg .lgm:empty{display:none}
 .chartc .hint{margin:18px 6px}
 .notec{padding:16px 18px;font-size:var(--fs-l);line-height:1.45;overflow-wrap:anywhere}
 .notec.dim{color:var(--ink2)}

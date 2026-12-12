@@ -2591,5 +2591,8 @@ LANGS["tr"] = {
   "mon_n_look": "{n} şeye bakmak gerekiyor",
   "mon_updated": "Güncellendi: {x}",
   "mon_live_from": "Canlı değerlerin kaynağı",
-  "mon_live_from_hint": "Kaydedicinin yalnızca ara sıra sakladığı bir sensör için: grafik bu varlığın değerlerini geldikçe ekler."
+  "mon_live_from_hint": "Kaydedicinin yalnızca ara sıra sakladığı bir sensör için: grafik bu varlığın değerlerini geldikçe ekler.",
+  "mon_chart_top": "Çizilen çizgiler",
+  "mon_chart_top_all": "Hepsi",
+  "mon_chart_top_n": "En yüksek {n}"
 };

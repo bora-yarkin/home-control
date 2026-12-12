@@ -2631,7 +2631,10 @@ var EN = {
   "mon_n_look": "{n} things need a look",
   "mon_updated": "Updated {x}",
   "mon_live_from": "Live values from",
-  "mon_live_from_hint": "For a sensor the recorder keeps only now and then: the chart adds the values of this entity as they arrive."
+  "mon_live_from_hint": "For a sensor the recorder keeps only now and then: the chart adds the values of this entity as they arrive.",
+  "mon_chart_top": "Lines drawn",
+  "mon_chart_top_all": "All of them",
+  "mon_chart_top_n": "The {n} highest"
 };
 
 /* The packs of other languages put themselves here (app/lang/<code>.js). */
