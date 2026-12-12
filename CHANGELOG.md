@@ -4,7 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
-Not released: deployed to the owner's box for trying (decisions D-54 to D-58, roadmap P19). Frontend only: Home Assistant needs no restart.
+## [0.50.0] - 2026-12-12
+
+Monitoring with the dashboard's own widgets, and a dashboard that is easier to build by hand (decisions D-54 to D-62).
 
 ### Added
 
@@ -16,6 +18,14 @@ Not released: deployed to the owner's box for trying (decisions D-54 to D-58, ro
   - **A Popup can repeat**: one tile per entity whose id starts the same way, each opening the same popup filled in with its entity; widgets inside read *This tile's entity* or *A related entity* (`@`, `@_cpu`). A Folder can be filled the same way.
   - **Chart**: up to eight series, attributes among them, and dashed lines at the warning and problem limits.
   - **Attention**: a reading, list or repeat can send its problems to Attention; off until switched on for that widget, and one switch in the Attention widget turns them all off.
+  - **Status**: the number of problems on its page in one line (*No problems*, *2 problems*) and which they are, from the page's widgets and, optionally, the sentences an entity publishes; it says when the data was last updated.
+  - **Names for values**: a value can be shown in your own words (`vzdump` as *Nightly backup*), on readings, lists and repeated tiles, and a value can be drawn as a fill bar.
+- **Charts**
+  - Hovering shows the time and every line's value at that point; on a phone a tap does.
+  - Ranges of 1 minute, 5 minutes, 30 minutes and 1 hour next to 6 hours, 24 hours, 7 days and 30 days. A chart adds the values it sees arrive while the page is open and redraws every 5 seconds when something changed, so the short ranges are live.
+  - *Live values from*: a series can take its newest values from another entity or attribute, for sensors the recorder keeps only every few minutes.
+  - *Series shown*: a chart of many series can draw only the busiest few, with *+5 more* in the legend.
+  - The time axis starts where the data starts, lines are smooth averages, a chart can have a title, and a limit is a shaded band drawn only when a value comes near it.
 - *Insert a value* in notes, state texts and alert texts puts in the current state or attribute of an entity; notes and state texts read attributes inside lists and objects.
 - Widgets have the Customize page (show only when, icon colour, taps).
 - A camera intercom's door sound address and a remote key's hold time (half a second to five) can be set on screen.
