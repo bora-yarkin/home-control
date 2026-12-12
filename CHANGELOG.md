@@ -11,7 +11,6 @@ Phones, wall tablets and editing (decision D-63). Frontend only.
 - **Back closes what is open**, one step at a time: a menu, a question, a popup's previous page, then the popup. Before, Android's back gesture left the dashboard. Escape does the same on a computer.
 - **A compact header** (Appearance, *Header size*): on a phone and a landscape wall tablet the header is one line with the title and buttons, and the chips scroll sideways. *Full* keeps the big header everywhere.
 - **Two columns on a phone** (Appearance): sections side by side on a narrow screen.
-- **A pencil in the header** for administrators starts editing the page.
 - **Copy to a section** for any device or widget, and **Copy to another page** for a section. Copies are independent; a Popup widget takes its popup along.
 - **Opens** (which popup a device opens: its own, or one of the page's Popup widgets) and **Scenes leave it as it is** (an air conditioner, fan or TV that a scene turning everything else off leaves alone) in a device's settings.
 - **Commands wait for the connection**: a tap made while Home Assistant is reconnecting is sent once it is back (within 10 seconds, the latest per device) instead of being refused.

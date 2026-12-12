@@ -253,20 +253,6 @@ function initSearchBtn() {
     showPopup("search", false);
   });
   var g = document.getElementById("gbtn");
-  /* an administrator's pencil beside settings: the page goes into editing in one tap (decision D-63) */
-  if (g && ISADMIN && !document.getElementById("ebtn")) {
-    var e = document.createElement("div");
-    e.id = "ebtn";
-    e.className = "rnd pane";
-    e.setAttribute("role", "button");
-    e.setAttribute("aria-label", _T("edit_this_page"));
-    e.innerHTML = svg("edit");
-    e.addEventListener("click", function () {
-      EDIT = true;
-      render();
-    });
-    g.parentNode.insertBefore(e, g);
-  }
   if (g) {
     g.style.display = "";
     g.innerHTML = svg("cog");
