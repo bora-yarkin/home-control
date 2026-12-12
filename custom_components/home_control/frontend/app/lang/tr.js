@@ -2595,5 +2595,8 @@ LANGS["tr"] = {
   "mon_chart_top": "Gösterilen seriler",
   "mon_chart_top_all": "Hepsi",
   "mon_chart_top_n": "İlk {n}",
-  "mon_1_minute": "1 dakika"
+  "mon_1_minute": "1 dakika",
+  "mon_5_minutes": "5 dakika",
+  "mon_30_minutes": "30 dakika",
+  "mon_1_hour": "1 saat"
 };

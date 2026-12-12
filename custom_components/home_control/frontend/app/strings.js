@@ -2635,7 +2635,10 @@ var EN = {
   "mon_chart_top": "Series shown",
   "mon_chart_top_all": "All",
   "mon_chart_top_n": "Top {n}",
-  "mon_1_minute": "1 minute"
+  "mon_1_minute": "1 minute",
+  "mon_5_minutes": "5 minutes",
+  "mon_30_minutes": "30 minutes",
+  "mon_1_hour": "1 hour"
 };
 
 /* The packs of other languages put themselves here (app/lang/<code>.js). */

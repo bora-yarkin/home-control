@@ -510,9 +510,9 @@ function cameraLive(d) {
 var CHC = {},
   CHR = {},
   CHCOL = ["var(--ch1)", "var(--ch2)", "var(--ch3)", "var(--ch4)", "var(--ch5)", "var(--ch6)", "var(--ch7)", "var(--ch8)"],
-  /* "1m" is the last minute: the points the page has seen arrive, for watching a value live (decision D-62) */
-  CHH = { "1m": 1 / 60, "6h": 6, "24h": 24, "7d": 168, "30d": 720 },
-  CH_RANGES = ["1m", "6h", "24h", "7d", "30d"],
+  /* the short ranges show mostly the points the page has seen arrive, for watching a value live (decision D-62) */
+  CHH = { "1m": 1 / 60, "5m": 5 / 60, "30m": 0.5, "1h": 1, "6h": 6, "24h": 24, "7d": 168, "30d": 720 },
+  CH_RANGES = ["1m", "5m", "30m", "1h", "6h", "24h", "7d", "30d"],
   /* how long loaded history is used again; a chart on the page draws itself again every CH_EVERY, so it follows the data (decision D-59) */
   CH_FRESH = 50000,
   CH_EVERY = 60000,
@@ -1065,8 +1065,8 @@ function chartCard(sid, ds, r0, lims, title, top) {
     if (!card.isConnected) return clearInterval(quick);
     if (document.visibilityState === "hidden" || !lastData || rng() !== lastRng) return;
     var n = count();
-    /* the last-minute range moves with the clock even when no value changed */
-    if (n === seen && lastRng !== "1m") return;
+    /* a range of an hour or less moves with the clock even when no value changed */
+    if (n === seen && CHH[lastRng] > 1) return;
     seen = n;
     paint(withLive(lastData, ds), lastRng);
   }, CH_LIVE);

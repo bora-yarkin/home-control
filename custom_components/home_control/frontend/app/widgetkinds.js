@@ -379,20 +379,31 @@ registerWidget("chart", {
   },
   settings: function (box, d, save) {
     var rep = typeof repOfDev === "function" ? repOfDev(d) : null;
+    var rngNames = {
+      "1m": _T("mon_1_minute"),
+      "5m": _T("mon_5_minutes"),
+      "30m": _T("mon_30_minutes"),
+      "1h": _T("mon_1_hour"),
+      "6h": _T("6_hours"),
+      "24h": _T("24_hours"),
+      "7d": _T("7_days"),
+      "30d": _T("30_days"),
+    };
     box.appendChild(
-      seg(
-        [
-          ["1m", _T("mon_1_minute")],
-          ["6h", _T("6_hours")],
-          ["24h", _T("24_hours")],
-          ["7d", _T("7_days")],
-          ["30d", _T("30_days")],
-        ],
-        d.wx.r || "24h",
+      dropRow(
+        _T("time_range"),
+        CH_RANGES,
+        function () {
+          return d.wx.r || "24h";
+        },
         function (v) {
           d.wx.r = v;
           delete CHR[d.wid];
           save();
+        },
+        "clock",
+        function (v) {
+          return rngNames[v];
         }
       )
     );
