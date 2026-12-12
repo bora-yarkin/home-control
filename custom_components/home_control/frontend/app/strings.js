@@ -2616,7 +2616,19 @@ var EN = {
   "mon_dur_dd": "{d} d",
   "mon_dur_hh": "{h} h",
   "mon_alert_row": "{x}: 1 problem",
-  "mon_line_label": "Word before the value"
+  "mon_line_label": "Word before the value",
+  "mon_bar_full": "Fill bar full at",
+  "mon_value_names": "Names for values",
+  "mon_value_names_hint": "Show a value in your own words, such as a job's name or a state.",
+  "mon_name_a_value": "Name a value",
+  "mon_name_for": "Name for {x}",
+  "mon_status": "Status",
+  "mon_status_desc": "One sentence that says whether all is well on this page",
+  "mon_status_hint": "Sums up the problems of the widgets on this page. It can also show sentences an entity publishes.",
+  "mon_status_more": "Also show sentences from",
+  "mon_all_fine": "Everything is fine",
+  "mon_one_look": "1 thing needs a look",
+  "mon_n_look": "{n} things need a look"
 };
 
 /* The packs of other languages put themselves here (app/lang/<code>.js). */

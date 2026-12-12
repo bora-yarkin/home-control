@@ -110,7 +110,8 @@ Every device has `kind`, `id` (the entity, or `""`), `name`, `icon`.
 | `chips` | `{}` | `m` |
 | `note` | `{txt}` | `s`, `m`, `l` |
 | `chart` | `{ds: [{id, name, at, u, f, dp}], r, w, p}`: up to 8 series (`at` and the rest are optional, see *Readings*); `r`: `6h`, `24h`, `7d`, `30d`; `w`, `p`: lines at a warning and a problem limit | `m`, `l` |
-| `value` | a reading (see *Readings*) | `xs`, `s` |
+| `value` | a reading (see *Readings*); `bar`: a fill bar under the value, full at this number | `xs`, `s` |
+| `status` | `{id, at, vn}`, all optional: one sentence for the page (*Everything is fine*, or what needs a look), from the problems of the page's widgets and the sentences in an entity's list attribute | `m` |
 | `list` | `{id, at, nm, vl, sb, f, u, dp, max, he, pf, po, pv, att}` (see *Lists*) | `m`, `l` |
 | `energy` | `{price, cur}` | `m` |
 | `pinned` | `{pins: [{id, name, icon, room}], lay}` | `m` |
@@ -140,13 +141,14 @@ The Value tile, Power ring, Sensor sparkline, a chart series and a sensor tile (
 `id` (the entity, or `@...` in a repeated popup; not on a sensor tile, whose entity is its own), `at` (an attribute path, dots between keys and list positions: `"disks.0.used_percent"`),
 `f` (`bytes`, `bps`, `dur` seconds, `ago` a time, `pct`), `u` (unit, at most 10 characters), `dp` (0 to 3), `w` and `p` (warning and problem limits), `lo: 1` (the limits are lower
 limits), `bad` (up to 8 states that are a problem), `st` (stale after this many seconds, 30 to 604800), `ts` (an attribute holding the time of the data; Home Assistant's update time
-otherwise), `att: 1` (problems go to Attention). An attribute's history is drawn for at most a day.
+otherwise), `att: 1` (problems go to Attention), `vn` (names for values: `{"vzdump": "Nightly backup", "passed": "Healthy"}`, up to 30), `bar` (a fill bar,
+full at this number). An attribute's history is drawn for at most a day. A note's value can be formatted too: `{sensor.x:last_run!ago}` (`!bytes`, `!bps`, `!dur`, `!ago`, `!pct`).
 
 ### Lists
 
 `at` is a list of objects, a list of texts or an object. `nm`, `vl` and `sb` name the field of an item shown as the row's name, its value and the line under it (`$key` is an object's
 key or a position, `$value` an item that is not an object); `f`, `u`, `dp` write the value; `max` rows (1 to 50, default 10); `he: 1` hides the list while it is empty; `pf`, `po`
-(`is`, `not`, `above`, `below`), `pv` mark a row as a problem; `att: 1` sends such rows to Attention.
+(`is`, `not`, `above`, `below`), `pv` mark a row as a problem; `att: 1` sends such rows to Attention; `vn` names values; `bar` draws the value as a fill bar.
 
 **Buttons of a ready-made TV remote**: `ui.rbx`, `{"media_player.x": {"<role>": {"off": 1}}}`. Roles: `power`, `settings`, `mute`, `back`, `home`, `playpause`, `volup`, `voldown`, `chup`, `chdown` take `{"a": <remote action>}`; `keyboard` (remote, media_player, text, input_text, script), `brightness` (number, input_number) and `apps` (media_player, select, input_select) take `{"e": "<entity>"}`. Leave a role out for automatic.
 

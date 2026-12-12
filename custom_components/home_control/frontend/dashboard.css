@@ -1196,6 +1196,22 @@ body.rwall .hsky{display:none}
 .monl .mrow.mon-p .mk b::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#e5564e;margin-right:8px;vertical-align:middle}
 .monl .mrow.mon-p .mv{color:color-mix(in srgb,#e5564e 80%,var(--ink))}
 .monl .hint{margin:6px 0}
-.chartc line.lim.w{stroke:#f0a020}
-.chartc line.lim.p{stroke:#e5564e}
+.chartc rect.lim.w{fill:#f0a020;fill-opacity:.1}
+.chartc rect.lim.p{fill:#e5564e;fill-opacity:.12}
+.monbar{height:5px;border-radius:3px;background:var(--f-line);overflow:hidden;width:100%;margin:6px 0 2px}
+.monbar>i{display:block;height:100%;border-radius:3px;background:var(--aE);transition:width .4s}
+.monbar.mon-w>i{background:#f0a020}
+.monbar.mon-p>i{background:#e5564e}
+.monr .mbrow{display:grid;grid-template-columns:34px 1fr 40px;align-items:center;gap:8px;width:100%;font-size:var(--fs-xs);color:var(--ink2);font-variant-numeric:tabular-nums}
+.monr .mbrow .monbar{margin:0}
+.monr .mbrow .mbv{text-align:right}
+.monl .mk .monbar{margin:5px 0 0}
+.monstat{display:flex;gap:14px;align-items:flex-start;padding:16px 18px;margin-bottom:var(--sp)}
+.monstat .ic{flex:none}
+.monstat .mst{min-width:0}
+.monstat b{display:block;font-size:var(--fs-l);font-weight:600;margin:6px 0 4px}
+.monstat .msl{color:var(--ink2);font-size:var(--fs-m);line-height:1.5}
+.monstat.mon-w{border-color:rgba(255,193,90,.55)}
+.monstat.mon-w .ic svg{stroke:#ffc15a}
+@media (prefers-reduced-motion:reduce){.monbar>i{transition:none}}
 

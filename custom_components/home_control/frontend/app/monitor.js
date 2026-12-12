@@ -104,7 +104,52 @@ function rdClean(x, o) {
   if (isFinite(st) && st >= 30 && st <= 604800) o.st = st;
   if (o.st && typeof x.ts === "string" && RDPATH.test(x.ts)) o.ts = x.ts;
   if (x.att) o.att = 1;
+  var vn = vnClean(x.vn);
+  if (vn) o.vn = vn;
+  /* a fill bar under the value: the value that fills it */
+  if (num(x.bar) !== null && x.bar > 0) o.bar = num(x.bar);
   return o;
+}
+
+/* Names for values (decision D-59): what a value is called on the dashboard ("vzdump" reads "Nightly backup", "passed" reads "Healthy"). At most 30, each a text of up to 40 characters named by up to 32. */
+function vnClean(m) {
+  if (!m || typeof m !== "object" || Array.isArray(m)) return null;
+  var o = {},
+    n = 0;
+  Object.keys(m).forEach(function (k) {
+    var v = m[k];
+    if (n < 30 && k.length > 0 && k.length <= 40 && !/[<>]/.test(k) && typeof v === "string" && v.trim() && v.length <= 32 && !/[<>]/.test(v)) {
+      o[k] = v.trim();
+      n++;
+    }
+  });
+  return n ? o : null;
+}
+
+/* The name a value has been given, or null. */
+function vnOf(vn, v) {
+  if (!vn || v === undefined || v === null || typeof v === "object") return null;
+  var k = String(v);
+  return Object.prototype.hasOwnProperty.call(vn, k) ? vn[k] : null;
+}
+
+/* How full a bar is (0 to 1) for a value, or null when it is not a number. */
+function barFrac(v, max) {
+  var n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
+  if (!isFinite(n) || !(max > 0)) return null;
+  return Math.max(0, Math.min(1, n / max));
+}
+
+/* A thin fill bar, coloured as the status it is in. */
+function barEl() {
+  var b = mk("div", "monbar", "<i></i>");
+  b.set = function (f, cls) {
+    b.style.visibility = f === null ? "hidden" : "";
+    b.firstChild.style.width = Math.round((f || 0) * 1000) / 10 + "%";
+    b.classList.remove("mon-p", "mon-w");
+    if (cls) b.classList.add(cls);
+  };
+  return b;
 }
 
 /* The raw value a reading reads now: undefined when there is none. */
@@ -216,6 +261,8 @@ function fmtDp(n, dp) {
 /* The text of a value as a reading formats it. `unitOf` is the entity's own unit, used when the reading reads the state and names none. */
 function rdFormat(r, v, unitOf) {
   if (v === undefined || v === null || v === "") return "–";
+  var named = vnOf(r.vn, v);
+  if (named !== null) return named;
   var n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
   if (r.f === "ago") {
     var t = rdTime(v);
@@ -650,6 +697,77 @@ function rdLimitRows(box, r, save, sample, key) {
   });
 }
 
+/* A fill bar's full value: empty for no bar. */
+function barRow(box, r, save) {
+  box.appendChild(
+    limitRow(_T("mon_bar_full"), r.bar, function (v) {
+      if (v && v > 0) r.bar = v;
+      else delete r.bar;
+      save();
+    })
+  );
+}
+
+/* Names for values: each value a person has named, and adding one from the values the entity has had (or typed). `list` gives the values to offer. */
+function vnRows(box, r, save, key, list) {
+  var n = r.vn ? Object.keys(r.vn).length : 0;
+  iconFold(box, "vn:" + key, _T("mon_value_names"), n ? String(n) : _T("off"), "edit", function (b) {
+    b.appendChild(hintRow(_T("mon_value_names_hint")));
+    Object.keys(r.vn || {}).forEach(function (k) {
+      b.appendChild(
+        optionNameRow(k, r.vn[k], function (v) {
+          if (v.trim()) r.vn[k] = v.trim().slice(0, 32);
+          else delete r.vn[k];
+          if (!Object.keys(r.vn).length) delete r.vn;
+          save();
+        })
+      );
+    });
+    if (n < 30)
+      b.appendChild(
+        pill("plus", _T("mon_name_a_value"), {
+          tap: function () {
+            list(function (vals) {
+              function named(v) {
+                textAsk(_T("mon_name_for", { x: v }), "", 32, function (t) {
+                  if (!t) return;
+                  (r.vn = r.vn || {})[v] = t;
+                  save();
+                });
+              }
+              askSheet(
+                _T("mon_name_a_value"),
+                vals
+                  .filter(function (v) {
+                    return !r.vn || !Object.prototype.hasOwnProperty.call(r.vn, v);
+                  })
+                  .slice(0, 20)
+                  .map(function (v) {
+                    return {
+                      label: v,
+                      fn: function () {
+                        named(v);
+                      },
+                    };
+                  })
+                  .concat([
+                    {
+                      label: _T("mon_type_a_state"),
+                      fn: function () {
+                        textAsk(_T("mon_type_a_state"), "", 40, function (v) {
+                          if (v && !/[<>]/.test(v)) named(v);
+                        });
+                      },
+                    },
+                  ])
+              );
+            });
+          },
+        })
+      );
+  });
+}
+
 /* Everything a reading has, as rows of a settings page. `o`: {entity: false when the entity is fixed (a sensor tile), doms, rep, key}. */
 function rdSettings(box, r, save, o) {
   o = o || {};
@@ -658,6 +776,10 @@ function rdSettings(box, r, save, o) {
   if (!sample) return;
   rdAttrRow(box, r, save, sample, "value");
   rdFormatRows(box, r, save);
+  barRow(box, r, save);
+  vnRows(box, r, save, o.key || "x", function (cb) {
+    valueChoices(sample, r.at, cb);
+  });
   rdLimitRows(box, r, save, sample, o.key || "x");
 }
 
@@ -800,6 +922,8 @@ function rdTile(r, name, onTap) {
     sub = mk("i", "monst");
   nm.textContent = name;
   t.appendChild(v);
+  var bar = r.bar ? barEl() : null;
+  if (bar) t.appendChild(bar);
   t.appendChild(nm);
   t.appendChild(sub);
   function up() {
@@ -809,6 +933,7 @@ function rdTile(r, name, onTap) {
     t.classList.remove("mon-p", "mon-w", "mon-s", "off");
     var c = rdClass(s);
     if (c) t.classList.add(c);
+    if (bar) bar.set(s.k === "ok" || s.k === "warn" || s.k === "bad" ? barFrac(s.v, r.bar) : null, c);
   }
   up();
   reg(up);
@@ -864,6 +989,10 @@ function listClean(x) {
     o.pv = x.pv;
   }
   if (x.att) o.att = 1;
+  var vn = vnClean(x.vn);
+  if (vn) o.vn = vn;
+  var bar = Number(x.bar);
+  if (x.bar !== undefined && isFinite(bar) && bar > 0 && bar <= 1e15) o.bar = bar;
   return o;
 }
 
@@ -904,9 +1033,20 @@ function listBad(x, row) {
 }
 
 /* A field of an item as text: the name and the line under it are plain, the value as the list formats it. */
-function listText(v) {
+function listText(v, vn) {
   if (v === undefined || v === null || v === "") return "";
-  if (typeof v === "object") return Array.isArray(v) ? v.map(listText).filter(Boolean).join(", ").slice(0, RDMAX_TEXT) : _T("mon_n_items", { n: Object.keys(v).length });
+  var named = vnOf(vn, v);
+  if (named !== null) return named;
+  if (typeof v === "object")
+    return Array.isArray(v)
+      ? v
+          .map(function (x) {
+            return listText(x, vn);
+          })
+          .filter(Boolean)
+          .join(", ")
+          .slice(0, RDMAX_TEXT)
+      : _T("mon_n_items", { n: Object.keys(v).length });
   if (typeof v === "boolean") return v ? _T("mon_yes") : _T("mon_no");
   return String(v).slice(0, RDMAX_TEXT);
 }
@@ -958,12 +1098,17 @@ function listDraw(d, x, ed) {
         r.classList.add("mon-p");
         bad++;
       }
-      r.querySelector("b").textContent = listText(listField(row, g.nm)) || "–";
-      var sub = listText(listField(row, x.sb));
+      r.querySelector("b").textContent = listText(listField(row, g.nm), x.vn) || "–";
+      var sub = listText(listField(row, x.sb), x.vn);
       r.querySelector("i").textContent = sub;
       if (!sub) r.querySelector("i").remove();
       var v = listField(row, g.vl);
-      r.querySelector(".mv").textContent = g.vl ? (typeof v === "object" && v !== null ? listText(v) : rdFormat(x, v, "")) : "";
+      r.querySelector(".mv").textContent = g.vl ? (typeof v === "object" && v !== null ? listText(v, x.vn) : rdFormat(x, v, "")) : "";
+      if (x.bar && g.vl) {
+        var b = barEl();
+        b.set(barFrac(v, x.bar), isBad ? "mon-p" : "");
+        r.querySelector(".mk").appendChild(b);
+      }
       holder.appendChild(r);
     });
     if (rows.length > max) holder.appendChild(hintRow(_T("mon_n_more", { n: rows.length - max })));
@@ -1024,6 +1169,19 @@ function listSettings(box, d, save) {
     );
   });
   rdFormatRows(box, x, save);
+  barRow(box, x, save);
+  vnRows(box, x, save, "l" + d.wid, function (cb) {
+    var seen = [];
+    listItems(x, sample)
+      .slice(0, 50)
+      .forEach(function (r) {
+        [x.nm || listGuess(x, [r]).nm, x.vl, x.sb].forEach(function (f) {
+          var v = listField(r, f);
+          if (v !== undefined && v !== null && typeof v !== "object" && seen.indexOf(String(v)) < 0 && String(v).length <= 40) seen.push(String(v));
+        });
+      });
+    cb(seen);
+  });
   box.appendChild(
     optRow(
       _T("mon_rows"),
@@ -1144,6 +1302,7 @@ function repClean(r) {
       delete s.ts;
       /* a short word before the value ("CPU 12%") */
       if (typeof r[k].l === "string" && r[k].l.trim() && r[k].l.length <= 16 && !/[<>]/.test(r[k].l)) s.l = r[k].l.trim();
+      delete s.vn;
       o[k] = s;
     }
   });
@@ -1154,6 +1313,9 @@ function repClean(r) {
   var st = Math.round(Number(r.st));
   if (isFinite(st) && st >= 30 && st <= 604800) o.st = st;
   if (r.att) o.att = 1;
+  /* names for the states of the tiles ("online" reads "Running") */
+  var vn = vnClean(r.vn);
+  if (vn) o.vn = vn;
   return o;
 }
 
@@ -1216,10 +1378,21 @@ function repTiles(d, scope) {
       var t = mk("div", "gb pane monr"),
         top = mk("div", "mrt", ic(d.icon || "apps") + "<span class='mrn'></span>"),
         st = mk("b"),
-        sub = mk("i", "monst");
+        sub = mk("i", "monst"),
+        bars = {};
       top.querySelector(".mrn").textContent = repName(rep, id);
       t.appendChild(top);
       t.appendChild(st);
+      /* a line with a bar is its own row: its word, the bar and the value */
+      ["s1", "s2"].forEach(function (k) {
+        if (!rep[k] || !rep[k].bar) return;
+        var row = mk("div", "mbrow", "<span></span><span class='mbv'></span>"),
+          b = barEl();
+        row.firstChild.textContent = rep[k].l || "";
+        row.insertBefore(b, row.lastChild);
+        bars[k] = { row: row, bar: b };
+        t.appendChild(row);
+      });
       t.appendChild(sub);
       t.setAttribute("role", "button");
       t.addEventListener("click", function () {
@@ -1228,11 +1401,18 @@ function repTiles(d, scope) {
       function up() {
         var s = repStatus(rep, id),
           bits = [];
-        st.textContent = s.k === "none" ? "–" : svOk(id) ? cap(V_(id)) : _T("offline");
+        st.textContent = s.k === "none" ? "–" : svOk(id) ? vnOf(rep.vn, V_(id)) || cap(V_(id)) : _T("offline");
         ["s1", "s2"].forEach(function (k) {
-          if (!rep[k] || s.k === "off") return;
-          var v = rdPath(A(id), rep[k].at);
-          if (v !== undefined && v !== null && v !== "") bits.push((rep[k].l ? rep[k].l + " " : "") + rdFormat(rep[k], v, ""));
+          if (!rep[k]) return;
+          var v = s.k === "off" ? undefined : rdPath(A(id), rep[k].at),
+            has = v !== undefined && v !== null && v !== "";
+          if (bars[k]) {
+            bars[k].row.style.display = has ? "" : "none";
+            bars[k].row.lastChild.textContent = has ? rdFormat(rep[k], v, "") : "";
+            bars[k].bar.set(has ? barFrac(v, rep[k].bar) : null, rdClass(rdStatus(Object.assign({}, rep[k], { id: id }), id)));
+            return;
+          }
+          if (has) bits.push((rep[k].l ? rep[k].l + " " : "") + rdFormat(rep[k], v, ""));
         });
         if (s.stale) bits.unshift(rdStaleText(s));
         sub.textContent = bits.join(" · ");
@@ -1382,7 +1562,16 @@ function repSettings(box, d, save, onlyMatch) {
         }, 16)
       );
       rdFormatRows(box, rep[k], save);
+      barRow(box, rep[k], save);
     }
+  });
+  vnRows(box, rep, save, "r" + d.wid, function (cb) {
+    var seen = [];
+    ids.forEach(function (id) {
+      var v = String(V_(id));
+      if (seen.indexOf(v) < 0) seen.push(v);
+    });
+    cb(seen);
   });
   iconFold(box, "replim:" + d.wid, _T("mon_limits"), rep.bad || rep.warn || rep.st || rep.att ? _T("on_cap") : _T("off"), "alert", function (b) {
     [
@@ -1485,18 +1674,28 @@ function repSettings(box, d, save, onlyMatch) {
 }
 
 /* ---- Attention (decision D-54): problems of the widgets that ask for it ---- */
-function monAlertOf(name, s, text) {
-  if (s.k === "bad" || s.k === "warn") return [name + ": " + text, "", null];
-  if (s.k === "off") return [_T("is_offline", { x: name }), "", null];
+function monAlertOf(name, s, text, every) {
+  /* the Status widget's verdict counts problems; a warning (amber) is for Attention when a widget asks for it */
+  if (s.k === "bad" || (s.k === "warn" && !every)) return [name + ": " + text, "", null];
+  /* a reading that is offline because its machine is (a stopped guest's CPU) says so on its own tile; the verdict does not repeat it */
+  if (s.k === "off" && !every) return [_T("is_offline", { x: name }), "", null];
   if (s.stale) return [_T("mon_alert_stale", { x: name }), rdStaleText(s), null];
   return null;
 }
 
-/* Every problem of a reading, list or repeat whose widget sends its problems to Attention, on any page and in any popup. */
-function monAlerts() {
+/* Every problem of a reading, list or repeat whose widget sends its problems to Attention, on any page and in any popup. With `page`, only that page's; with
+   `every`, also of the widgets that do not send theirs to Attention (the Status widget sums up its own page). */
+function monAlerts(page, every) {
   var out = [];
   if (typeof UIROOM !== "object" || typeof secOrder !== "function") return out;
-  var pages = ["home"].concat(Object.keys(UIROOM));
+  var pages = page ? [page] : ["home"].concat(Object.keys(UIROOM)),
+    asks = function (x) {
+      return every || !!x;
+    },
+    /* a reading the Status widget counts: one that has limits, problem states or a staleness to watch */
+    watches = function (r) {
+      return r.w !== undefined || r.p !== undefined || !!r.bad || !!r.st;
+    };
   function goTo(p) {
     return function () {
       alertGo(p);
@@ -1506,19 +1705,19 @@ function monAlerts() {
     if (d.hide || (d.when && !itemShown(d))) return;
     var x = d.kind === "widget" ? d.wx || {} : d.rd || null;
     if (!x) return;
-    if (d.kind === "sensor" && d.rd && d.rd.att && wxVisible(d.id)) {
+    if (d.kind === "sensor" && d.rd && (d.rd.att || (every && watches(d.rd))) && wxVisible(d.id)) {
       var ss = rdStatus(d.rd, d.id),
-        a1 = monAlertOf(d.name, ss, rdText(d.rd, d.id, ss));
+        a1 = monAlertOf(d.name, ss, rdText(d.rd, d.id, ss), every && !d.rd.att);
       if (a1) out.push([a1[0], a1[1], goTo(page)]);
     }
     if (d.kind !== "widget") return;
-    if ((d.w === "value" || d.w === "ring" || d.w === "sparkline") && x.att && x.id && rdId(x.id) && wxVisible(rdId(x.id))) {
+    if ((d.w === "value" || d.w === "ring" || d.w === "sparkline") && (x.att || (every && watches(x))) && x.id && rdId(x.id) && wxVisible(rdId(x.id))) {
       var id = rdId(x.id),
         s = rdStatus(x, id),
-        a = monAlertOf(REP ? repName({}, REP) + " · " + d.name : d.name, s, rdText(x, id, s));
+        a = monAlertOf(REP ? repName({}, REP) + " · " + d.name : d.name, s, rdText(x, id, s), every && !x.att);
       if (a && s.k !== "none") out.push([a[0], a[1], goTo(page)]);
     }
-    if (d.w === "list" && x.att && x.pf && rdId(x.id) && wxVisible(rdId(x.id))) {
+    if (d.w === "list" && asks(x.att) && x.pf && rdId(x.id) && wxVisible(rdId(x.id))) {
       var lid = rdId(x.id),
         g = null,
         bad = listItems(x, lid).filter(function (r) {
@@ -1532,17 +1731,17 @@ function monAlerts() {
           bad
             .slice(0, 3)
             .map(function (r) {
-              return listText(listField(r, g.nm));
+              return listText(listField(r, g.nm), x.vn);
             })
             .join(" · "),
           goTo(page),
         ]);
       }
     }
-    if (d.w === "popup" && x.rep && x.rep.att)
+    if (d.w === "popup" && x.rep && asks(x.rep.att))
       repMatches(x.rep).filter(wxVisible).forEach(function (id) {
         var s = repStatus(x.rep, id),
-          a = monAlertOf(repName(x.rep, id), s, svOk(id) ? cap(V_(id)) : _T("offline"));
+          a = monAlertOf(repName(x.rep, id), s, svOk(id) ? vnOf(x.rep.vn, V_(id)) || cap(V_(id)) : _T("offline"));
         if (a) out.push([a[0], a[1], goTo(page)]);
       });
   }
@@ -1573,3 +1772,77 @@ function monAlerts() {
   });
   return out.slice(0, 30);
 }
+
+/* ---- the Status widget (decision D-59): one verdict for a page ----
+   "Everything is fine", or how many things need a look and what they are, in words: the problems of the widgets on its page (whether or not they go to
+   Attention) and, optionally, a list of sentences an entity publishes (wx.id, wx.at). */
+function statusLines(x, page) {
+  var lines = monAlerts(page, true).map(function (a) {
+    return a[0] + (a[1] ? " · " + a[1] : "");
+  });
+  if (x.id && x.at) {
+    var id = rdId(x.id);
+    if (id && wxVisible(id))
+      listItems(x, id).forEach(function (r) {
+        var t = listText(r.item, x.vn);
+        if (t && lines.indexOf(t) < 0) lines.push(t);
+      });
+  }
+  return lines;
+}
+
+registerWidget("status", {
+  title: _T("mon_status"),
+  icon: "check",
+  desc: _T("mon_status_desc"),
+  sizes: ["m"],
+  size: "m",
+  clean: function (x) {
+    var o = {};
+    if (rdRefOk(x.id) && typeof x.at === "string" && RDPATH.test(x.at)) {
+      o.id = x.id;
+      o.at = x.at;
+    }
+    var vn = vnClean(x.vn);
+    if (vn) o.vn = vn;
+    return o;
+  },
+  draw: function (d, x) {
+    var page = secKey(),
+      c = mk("div", "monstat pane", "<div class='mst'><b></b><div class='msl'></div></div>"),
+      okIc = mk("span", "ic", svg("check")),
+      badIc = mk("span", "ic", svg("alert")),
+      key = null;
+    c.insertBefore(badIc, c.firstChild);
+    c.insertBefore(okIc, c.firstChild);
+    function up() {
+      var lines = statusLines(x, page),
+        sig = lines.join("|");
+      if (sig === key) return;
+      key = sig;
+      c.classList.toggle("mon-w", lines.length > 0);
+      okIc.style.display = lines.length ? "none" : "";
+      badIc.style.display = lines.length ? "" : "none";
+      c.querySelector("b").textContent = !lines.length ? _T("mon_all_fine") : lines.length === 1 ? _T("mon_one_look") : _T("mon_n_look", { n: lines.length });
+      var box = c.querySelector(".msl");
+      box.innerHTML = "";
+      lines.slice(0, 4).forEach(function (t) {
+        box.appendChild(mk("div")).textContent = t;
+      });
+      if (lines.length > 4) box.appendChild(mk("div", "more")).textContent = _T("mon_n_more", { n: lines.length - 4 });
+    }
+    up();
+    reg(up);
+    return c;
+  },
+  settings: function (box, d, save) {
+    box.appendChild(hintRow(_T("mon_status_hint")));
+    var x = d.wx;
+    rdEntityRow(box, x, function () {
+      if (!x.id) delete x.at;
+      save();
+    }, { label: _T("mon_status_more"), icon: "drag" });
+    if (x.id) rdAttrRow(box, x, save, rdSample(x.id, null), "list");
+  },
+});
+

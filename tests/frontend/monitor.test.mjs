@@ -309,3 +309,56 @@ test("a note and a state text read an attribute inside an entity", () => {
   assert.equal(w.noteSubst("{sensor.lab_alpha:nothing}"), "–");
   assert.equal(w.noteSubst("{sensor.lab_alpha_cpu}"), "37.25");
 });
+
+test("a value can be named in the person's words, everywhere it is written, and names are checked", () => {
+  const w = world();
+  const vn = plain(w.vnClean({ vzdump: "Nightly backup", passed: "Healthy", "<b>": "x", long: "y".repeat(33), empty: " " }));
+  assert.deepEqual(vn, { vzdump: "Nightly backup", passed: "Healthy" });
+  assert.equal(w.rdFormat({ vn }, "vzdump"), "Nightly backup");
+  assert.equal(w.rdFormat({ vn }, "other"), "Other", "a value with no name is written as before");
+  assert.equal(w.listText("vzdump", vn), "Nightly backup");
+  assert.equal(w.vnClean(Object.fromEntries(Array.from({ length: 40 }, (_, i) => ["k" + i, "v"]))) && Object.keys(w.vnClean(Object.fromEntries(Array.from({ length: 40 }, (_, i) => ["k" + i, "v"])))).length, 30);
+  assert.equal(plain(w.repClean({ pre: "sensor.lab_", vn: { online: "Running" } })).vn.online, "Running");
+});
+
+test("a fill bar is the value against its full number, and nothing for a value that is not a number", () => {
+  const w = world();
+  assert.equal(w.barFrac(37.5, 100), 0.375);
+  assert.equal(w.barFrac("150", 100), 1, "never more than full");
+  assert.equal(w.barFrac(-5, 100), 0);
+  assert.equal(w.barFrac("online", 100), null);
+  assert.equal(w.rdClean({ bar: 0 }, {}).bar, undefined);
+  assert.equal(w.rdClean({ bar: 100 }, {}).bar, 100);
+});
+
+test("the Status widget says everything is fine, or what needs a look, from its page's widgets and an entity's sentences", () => {
+  const w = world();
+  const quiet = { kind: "widget", w: "value", wid: "wq", name: "CPU", wx: { id: "sensor.lab_alpha_cpu", p: 90 } };
+  const loud = { kind: "widget", w: "value", wid: "wl", name: "CPU", wx: { id: "sensor.lab_alpha_cpu", p: 30 } };
+  const plainTile = { kind: "widget", w: "value", wid: "wp", name: "Load", wx: { id: "sensor.nope" } };
+  let devs = [quiet, plainTile];
+  Object.assign(w, {
+    UIROOM: { lab: {} },
+    scopeKey: (p) => p,
+    secOrder: (p) => (p === "lab" ? [{ id: "s1", devs }] : []),
+    ruleOk: () => true,
+    itemShown: () => true,
+    alertGo: () => {},
+    wxVisible: () => true,
+  });
+  assert.deepEqual(plain(w.statusLines({}, "lab")), [], "nothing to report: everything is fine (a tile with no limits is not watched)");
+  devs = [loud, plainTile];
+  assert.deepEqual(plain(w.statusLines({}, "lab")), ["CPU: 37.25%"], "a reading past its limit counts, even when it does not go to Attention");
+  assert.deepEqual(plain(w.statusLines({ id: "sensor.lab_alpha", at: "failed_units", vn: { "backup.service": "Backup service failed" } }, "lab")), ["CPU: 37.25%", "Backup service failed"]);
+  assert.equal(plain(w.monAlerts("lab")).length, 0, "and Attention still takes only what asks for it");
+});
+
+test("a note's value can be written as a time ago, a size or a duration", () => {
+  const w = world();
+  const wk = read("widgetkinds.js");
+  vm.runInContext(wk.slice(wk.indexOf("var NOTE_REF"), wk.indexOf("/* A note drawn into")), w);
+  w.dom = (id) => id.split(".")[0];
+  assert.equal(w.noteSubst("{sensor.lab_alpha:uptime_seconds!dur}"), 'mon_dur_d:{"d":1,"h":2}');
+  assert.equal(w.noteSubst("{sensor.lab_alpha:disks.0.size_bytes!bytes}"), "2 GB");
+  assert.equal(w.noteSubst("{sensor.lab_alpha:updated!ago}"), "just_now");
+});

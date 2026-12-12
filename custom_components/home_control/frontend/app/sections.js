@@ -664,6 +664,28 @@ function fmtNum(v) {
   return Math.abs(v) >= 100 ? String(Math.round(v)) : String(Math.round(v * 10) / 10);
 }
 
+/* A smooth line through points (a Catmull-Rom curve as cubic Béziers): it passes through every point and does not overshoot much between them. */
+function smoothPath(p) {
+  if (p.length < 3)
+    return "M" + p.map(function (q) {
+      return q[0].toFixed(1) + " " + q[1].toFixed(1);
+    }).join("L");
+  var d = "M" + p[0][0].toFixed(1) + " " + p[0][1].toFixed(1);
+  for (var i = 0; i < p.length - 1; i++) {
+    var a = p[i - 1] || p[i],
+      b = p[i],
+      c = p[i + 1],
+      e = p[i + 2] || c;
+    d +=
+      "C" + (b[0] + (c[0] - a[0]) / 6).toFixed(1) + " " + (b[1] + (c[1] - a[1]) / 6).toFixed(1) +
+      " " + (c[0] - (e[0] - b[0]) / 6).toFixed(1) + " " + (c[1] - (e[1] - b[1]) / 6).toFixed(1) +
+      " " + c[0].toFixed(1) + " " + c[1].toFixed(1);
+  }
+  return d;
+}
+
+/* The chart's picture. The time axis starts where the data starts (a sensor that is an hour old fills the width, not the last 4% of a day); the warning and
+   problem limits (decision D-59) are shaded ranges, drawn only when a value comes near them, so a quiet chart is not crossed by lines it never reaches. */
 function chartDraw(box, ds, data, rng, sid, lims) {
   var W = 320,
     Hh = 132,
@@ -671,13 +693,16 @@ function chartDraw(box, ds, data, rng, sid, lims) {
     PB = 14,
     t1 = Date.now(),
     t0 = t1 - CHH[rng] * 3600000,
+    first = Infinity,
     any = false,
     units = {},
     gmin = Infinity,
     gmax = -Infinity,
     ser = [];
   ds.forEach(function (d) {
-    var pts = data[seriesKey(d)] || [];
+    var pts = (data[seriesKey(d)] || []).filter(function (p) {
+      return p[0] >= t0 - 3600000;
+    });
     if (pts.length) any = true;
     units[d.u || (d.at ? "" : A(d.id).unit_of_measurement) || ""] = 1;
     var lo = Infinity,
@@ -685,6 +710,7 @@ function chartDraw(box, ds, data, rng, sid, lims) {
     pts.forEach(function (p) {
       if (p[1] < lo) lo = p[1];
       if (p[1] > hi) hi = p[1];
+      if (p[0] < first) first = p[0];
     });
     ser.push({ d: d, pts: pts, lo: lo, hi: hi });
     if (lo < gmin) gmin = lo;
@@ -695,46 +721,54 @@ function chartDraw(box, ds, data, rng, sid, lims) {
     box.appendChild(hintRow(_T("no_numeric_history_for_these_sensors")));
     return;
   }
+  /* the data starts later than the range: the axis starts with it */
+  if (first > t0 && first < t1 - 60000) t0 = first;
   var shared = Object.keys(units).length === 1,
     u0 = Object.keys(units)[0] || "",
-    /* the limits are drawn as lines when every series is in one unit; the scale takes them in */
-    lines = shared
-      ? (lims || []).filter(function (l) {
-          return typeof l.v === "number" && isFinite(l.v);
-        })
+    near = shared
+      ? (lims || [])
+          .filter(function (l) {
+            return typeof l.v === "number" && isFinite(l.v) && gmax >= l.v - Math.max(Math.abs(l.v) * 0.15, (gmax - gmin) * 0.25);
+          })
+          .sort(function (x, y) {
+            return x.v - y.v;
+          })
       : [];
-  lines.forEach(function (l) {
-    if (l.v < gmin) gmin = l.v;
+  near.forEach(function (l) {
     if (l.v > gmax) gmax = l.v;
   });
-  var out =
+  /* some room above and below the lines */
+  var pad = (gmax - gmin) * 0.08 || 1;
+  if (shared) {
+    gmax += pad;
+    gmin -= gmin >= 0 && gmin - pad < 0 ? gmin : pad;
+    /* whole numbers at the ends of a wide scale, and a percentage never past 100 */
+    if (gmax - gmin > 10) {
+      gmax = Math.ceil(gmax);
+      gmin = Math.floor(gmin);
+    }
+    if (u0 === "%" && gmax > 100) gmax = Math.max(100, gmin + 1);
+  }
+  var yOf = function (v, lo, hi) {
+      return Hh - PB - ((v - lo) / (hi - lo)) * (Hh - PT - PB);
+    },
+    out =
       '<svg viewBox="0 0 ' +
       W +
       " " +
       Hh +
       '" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="cg' +
       sid +
-      '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".26"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>';
-  [PT, (PT + Hh - PB) / 2, Hh - PB].forEach(function (y) {
-    out +=
-      '<line x1="0" x2="' +
-      W +
-      '" y1="' +
-      y +
-      '" y2="' +
-      y +
-      '" stroke="currentColor" stroke-opacity=".14" stroke-width="1" vector-effect="non-scaling-stroke"/>';
+      '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".22"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>';
+  near.forEach(function (l, i) {
+    var top = i + 1 < near.length ? yOf(near[i + 1].v, gmin, gmax) : 0,
+      y = yOf(l.v, gmin, gmax);
+    out += '<rect class="lim ' + l.k + '" x="0" y="' + top.toFixed(1) + '" width="' + W + '" height="' + Math.max(0, y - top).toFixed(1) + '"/>';
   });
-  if (lines.length) {
-    var llo = gmin,
-      lhi = gmax - gmin < 1e-9 ? gmax + 1 : gmax;
-    if (gmax - gmin < 1e-9) llo -= 1;
-    lines.forEach(function (l) {
-      var y = (Hh - PB - ((l.v - llo) / (lhi - llo)) * (Hh - PT - PB)).toFixed(1);
-      out +=
-        '<line class="lim ' + l.k + '" x1="0" x2="' + W + '" y1="' + y + '" y2="' + y + '" stroke-width="1.4" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/>';
-    });
-  }
+  [PT, Hh - PB].forEach(function (y) {
+    out +=
+      '<line x1="0" x2="' + W + '" y1="' + y + '" y2="' + y + '" stroke="currentColor" stroke-opacity=".1" stroke-width="1" vector-effect="non-scaling-stroke"/>';
+  });
   ser.forEach(function (s2, i) {
     if (!s2.pts.length) return;
     var lo = shared ? gmin : s2.lo,
@@ -743,47 +777,30 @@ function chartDraw(box, ds, data, rng, sid, lims) {
       lo -= 1;
       hi += 1;
     }
+    /* at most 120 points across: the mean of each step, so a busy sensor draws a calm line */
     var bk = [],
-      last = -1;
+      sums = {};
     s2.pts.forEach(function (p) {
       var x = Math.max(0, Math.min(W, ((p[0] - t0) / (t1 - t0)) * W)),
-        b = Math.round((x / W) * 240),
-        y = Hh - PB - ((p[1] - lo) / (hi - lo)) * (Hh - PT - PB);
-      if (b === last) bk[bk.length - 1] = [x, y];
-      else {
-        bk.push([x, y]);
-        last = b;
+        b = Math.round((x / W) * 120);
+      if (!sums[b]) {
+        sums[b] = { x: 0, v: 0, n: 0 };
+        bk.push(b);
       }
+      sums[b].x += x;
+      sums[b].v += p[1];
+      sums[b].n++;
     });
-    bk.push([W, bk[bk.length - 1][1]]);
-    var d =
-      "M" +
-      bk
-        .map(function (p) {
-          return p[0].toFixed(1) + " " + p[1].toFixed(1);
-        })
-        .join("L");
-    if (i === 0)
-      out +=
-        '<path d="' +
-        d +
-        "L" +
-        W +
-        " " +
-        (Hh - PB) +
-        "L" +
-        bk[0][0].toFixed(1) +
-        " " +
-        (Hh - PB) +
-        'Z" fill="url(#cg' +
-        sid +
-        ')" />';
+    var pts = bk.map(function (b) {
+      var q = sums[b];
+      return [q.x / q.n, yOf(q.v / q.n, lo, hi)];
+    });
+    pts.push([W, pts[pts.length - 1][1]]);
+    var d = smoothPath(pts);
+    if (i === 0 && ser.length <= 3)
+      out += '<path d="' + d + "L" + W + " " + (Hh - PB) + "L" + pts[0][0].toFixed(1) + " " + (Hh - PB) + 'Z" fill="url(#cg' + sid + ')" />';
     out +=
-      '<path d="' +
-      d +
-      '" fill="none" style="stroke:' +
-      CHCOL[i] +
-      '" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>';
+      '<path d="' + d + '" fill="none" style="stroke:' + CHCOL[i] + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>';
   });
   out += "</svg>";
   var wrap = mk("div", "plw", out);
@@ -797,12 +814,13 @@ function chartDraw(box, ds, data, rng, sid, lims) {
   }
   box.appendChild(wrap);
   var tl = mk("div", "tl", "<span></span><span></span>"),
-    f = new Date(t0);
+    f = new Date(t0),
+    span = (t1 - t0) / 3600000;
   tl.firstChild.textContent =
-    rng === "30d"
+    span > 72
       ? f.toLocaleDateString(LOC(), { day: "numeric", month: "short" })
-      : rng === "7d"
-        ? f.toLocaleDateString(LOC(), { weekday: "short" })
+      : span > 20
+        ? f.toLocaleDateString(LOC(), { weekday: "short" }) + " " + tfmt(f, { hour: "2-digit", minute: "2-digit" })
         : tfmt(f, { hour: "2-digit", minute: "2-digit" });
   tl.lastChild.textContent = _T("now_2");
   box.appendChild(tl);

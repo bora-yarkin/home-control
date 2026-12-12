@@ -160,7 +160,7 @@ function widgetSettings(c) {
 /* A note's text: a line that starts with ### is a heading, **words** are bold, a blank line starts a new paragraph. {entity_id} shows that entity's value as it is now, and {entity_id|1=Low|2=High} words
    chosen values (a value with no word is shown as it is). Written out as text nodes only, never as markup. */
 /* {entity_id}, {entity_id:attribute.path} (decision D-55), with words per value after | */
-var NOTE_REF = /\{([a-z_]+\.[a-z0-9_]+)(?::([A-Za-z0-9_ -]{1,60}(?:\.[A-Za-z0-9_ -]{1,60}){0,4}))?((?:\|[^|{}=]+=[^|{}]*)*)\}/g,
+var NOTE_REF = /\{([a-z_]+\.[a-z0-9_]+)(?::([A-Za-z0-9_ -]{1,60}(?:\.[A-Za-z0-9_ -]{1,60}){0,4}))?(?:!(bytes|bps|dur|ago|pct))?((?:\|[^|{}=]+=[^|{}]*)*)\}/g,
   NOTE_HAS = new RegExp(NOTE_REF.source);
 
 /* The pieces of a line: [{b, t}] with the bold ones marked. */
@@ -193,13 +193,15 @@ function noteBlocks(txt) {
 
 /* The text of a note piece now: each {entity_id} is its value, a time without seconds, a number without a trailing .0, any other state in the dashboard's words; unavailable is a dash. */
 function noteSubst(t) {
-  return t.replace(NOTE_REF, function (m, id, at, words) {
+  return t.replace(NOTE_REF, function (m, id, at, fmt, words) {
     if (!svOk(id)) return "–";
     if (at) {
       var av = typeof rdPath === "function" ? rdPath(A(id), at) : A(id)[at];
       if (av === undefined || av === null || av === "") return "–";
-      if (!words) return typeof rdFormat === "function" ? rdFormat({}, av, "") : String(av);
     }
+    /* !ago, !bytes, !dur ... write the value as a reading would (decision D-59) */
+    if (fmt && !words && typeof rdFormat === "function") return rdFormat({ f: fmt }, at ? av : V_(id), "");
+    if (at && !words) return typeof rdFormat === "function" ? rdFormat({}, av, "") : String(av);
     var raw = String(at ? av : V_(id)).trim(),
       num = Number(raw),
       key = raw !== "" && isFinite(num) ? String(num) : raw,

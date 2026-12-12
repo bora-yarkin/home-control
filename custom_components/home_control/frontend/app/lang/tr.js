@@ -2576,5 +2576,17 @@ LANGS["tr"] = {
   "mon_dur_dd": "{d} g",
   "mon_dur_hh": "{h} sa",
   "mon_alert_row": "{x}: 1 sorun",
-  "mon_line_label": "Değerden önceki kelime"
+  "mon_line_label": "Değerden önceki kelime",
+  "mon_bar_full": "Dolu çubuk değeri",
+  "mon_value_names": "Değerlerin adları",
+  "mon_value_names_hint": "Bir değeri kendi sözcüklerinizle gösterin, örneğin bir işin adı ya da bir durum.",
+  "mon_name_a_value": "Bir değere ad verin",
+  "mon_name_for": "{x} için ad",
+  "mon_status": "Durum",
+  "mon_status_desc": "Bu sayfada her şeyin yolunda olup olmadığını söyleyen tek cümle",
+  "mon_status_hint": "Bu sayfadaki bileşenlerin sorunlarını özetler. Bir varlığın yayımladığı cümleleri de gösterebilir.",
+  "mon_status_more": "Şuradaki cümleleri de göster",
+  "mon_all_fine": "Her şey yolunda",
+  "mon_one_look": "1 şeye bakmak gerekiyor",
+  "mon_n_look": "{n} şeye bakmak gerekiyor"
 };

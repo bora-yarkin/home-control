@@ -162,6 +162,7 @@ export function buildLab(w) {
       i: "info",
       hide: false,
       devs: [
+        wd("status", "wstat", "Status", "check", {}),
         wd("value", "wsum", "Status", "info", { id: "sensor.mon_summary", bad: ["problem"], st: 180, ts: "updated" }, "xs"),
         wd("value", "wsite1", "example.org", "info", { id: "binary_sensor.mon_site_one", bad: ["off"] }, "xs"),
         wd("value", "wsite2", "status.example.org", "info", { id: "binary_sensor.mon_site_two", bad: ["off"], att: 1 }, "xs"),
@@ -180,8 +181,9 @@ export function buildLab(w) {
           rep: {
             pre: "sensor.mon_",
             has: "kind",
-            s1: { at: "cpu_percent", f: "pct" },
-            s2: { at: "uptime_seconds", f: "dur" },
+            s1: { at: "cpu_percent", f: "pct", l: "CPU", bar: 100 },
+            s2: { at: "memory_percent", f: "pct", l: "RAM", bar: 100 },
+            vn: { online: "Running", unreachable: "Not answering" },
             bad: ["unreachable"],
             st: 180,
             att: 1,
@@ -204,7 +206,7 @@ export function buildLab(w) {
         wd("value", "wvrx", "Network in", "info", { id: "@", at: "network_rx_bytes_per_second", f: "bps" }, "xs"),
         wd("value", "wvboot", "Reboot", "restart", { id: "@", at: "reboot_required", bad: ["true"] }, "xs"),
         wd("chart", "wchm", "History", "thermo", { ds: [{ id: "@_cpu", name: "CPU" }, { id: "@_memory", name: "Memory" }, { id: "@_disk", name: "Disk" }], r: "24h", w: 80, p: 90 }),
-        wd("list", "wldisk", "Disks", "sd", { id: "@", at: "disks", nm: "mount", vl: "used_percent", f: "pct", pf: "used_percent", po: "above", pv: "90" }),
+        wd("list", "wldisk", "Disks", "sd", { id: "@", at: "disks", nm: "mount", vl: "used_percent", f: "pct", bar: 100, pf: "used_percent", po: "above", pv: "90" }),
         wd("list", "wlcont", "Containers", "apps", { id: "@", at: "containers", nm: "name", vl: "state", sb: "status", pf: "state", po: "not", pv: "running", he: 1, att: 1 }),
         wd("list", "wlunit", "Failed services", "alert", { id: "@", at: "failed_units", nm: "$value", he: 1 }),
       ],
@@ -217,7 +219,7 @@ export function buildLab(w) {
       hide: false,
       devs: [
         wd("list", "wjrun", "Running", "play", { id: "sensor.mon_jobs", at: "running", nm: "job", sb: "machine", vl: "last_run", f: "ago" }),
-        wd("list", "wjfail", "Failed", "alert", { id: "sensor.mon_jobs", at: "failed", nm: "job", sb: "result", vl: "last_run", f: "ago", pf: "result", po: "not", pv: "ok", att: 1 }),
+        wd("list", "wjfail", "Failed", "alert", { id: "sensor.mon_jobs", at: "failed", nm: "job", sb: "result", vl: "last_run", f: "ago", pf: "result", po: "not", pv: "ok", att: 1, vn: { "nightly-report": "Nightly report" } }),
         wd("list", "wjrec", "Recent", "clock", { id: "sensor.mon_jobs", at: "recent", nm: "job", sb: "machine", vl: "last_run", f: "ago", max: 10, pf: "result", po: "is", pv: "failed" }),
         wd("value", "wbpct", "Backup", "sd", { id: "sensor.mon_transfers", at: "local_backup.percent", f: "pct" }, "xs"),
         wd("value", "wbspd", "Write speed", "sd", { id: "sensor.mon_transfers", at: "local_backup.write_speed" }, "xs"),
