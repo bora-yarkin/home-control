@@ -421,3 +421,22 @@ test("a chart adds the values it sees arrive, from its live source or its own en
   assert.deepEqual(plain(out["sensor.a"]), [[10, 0], [20, 2], [30, 3]], "own entity: only points after the recorded ones");
   assert.deepEqual(plain(out["sensor.b"]), [[10, 7], [40, 9]], "live source used instead of the series' own entity");
 });
+
+test("each problem of a page says since when it has been shown, kept across reloads and forgotten once it is gone", () => {
+  const store = {};
+  const w = vm.createContext({
+    JSON,
+    deviceGet: (k, f) => (k in store ? JSON.parse(store[k]) : f),
+    deviceSet: (k, v) => (store[k] = JSON.stringify(v)),
+  });
+  const mon = read("monitor.js");
+  vm.runInContext(mon.slice(mon.indexOf("function statusSince("), mon.indexOf("function sinceText(")), w);
+  const a = w.statusSince("lab", ["Disk: 95% · sda", "Backups: Overdue"], 1000);
+  assert.equal(a["Disk: 95%"], 1000);
+  const b = w.statusSince("lab", ["Disk: 96% · sda", "Backups: Overdue"], 5000);
+  assert.equal(b["Backups: Overdue"], 1000, "kept");
+  assert.equal(b["Disk: 96%"], 5000, "a headline that changes is a new problem");
+  const c = w.statusSince("lab", ["Backups: Overdue"], 9000);
+  assert.deepEqual(Object.keys(c), ["Backups: Overdue"], "gone problems are forgotten");
+  assert.equal(w.statusSince("home", [], 9000) && JSON.parse(store.mon_seen).lab["Backups: Overdue"], 1000, "pages are kept apart");
+});

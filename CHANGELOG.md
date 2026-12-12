@@ -4,6 +4,32 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+Phones, wall tablets and editing (decision D-63). Frontend only.
+
+### Added
+
+- **Back closes what is open**, one step at a time: a menu, a question, a popup's previous page, then the popup. Before, Android's back gesture left the dashboard. Escape does the same on a computer.
+- **A compact header** (Appearance, *Header size*): on a phone and a landscape wall tablet the header is one line with the title and buttons, and the chips scroll sideways. *Full* keeps the big header everywhere.
+- **Two columns on a phone** (Appearance): sections side by side on a narrow screen.
+- **A pencil in the header** for administrators starts editing the page.
+- **Copy to a section** for any device or widget, and **Copy to another page** for a section. Copies are independent; a Popup widget takes its popup along.
+- **Opens** (which popup a device opens: its own, or one of the page's Popup widgets) and **Scenes leave it as it is** (an air conditioner, fan or TV that a scene turning everything else off leaves alone) in a device's settings.
+- **Commands wait for the connection**: a tap made while Home Assistant is reconnecting is sent once it is back (within 10 seconds, the latest per device) instead of being refused.
+- A Status widget says **since when** each problem has been shown.
+- Charts have a middle line with its value and a middle time.
+
+### Changed
+
+- On a phone every page fits in the bottom bar (up to eight), no text is smaller than 12 pixels, small widgets are two to a row, and a narrow chart picks its range from one button.
+- *Add device* starts in the room's own area, and shows an entity id only where two names are the same.
+- The TV touchpad says what it does; the remote's icon buttons have names for screen readers and under the pointer.
+- The clock no longer breaks onto two lines on a tablet.
+- "Customise" is spelt the same everywhere.
+
+### Fixed
+
+- A light that only turns on and off showed 0% while on; it reads On.
+
 ## [0.50.0] - 2026-12-12
 
 Monitoring with the dashboard's own widgets, and a dashboard that is easier to build by hand (decisions D-54 to D-62).

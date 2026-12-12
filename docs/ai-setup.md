@@ -95,6 +95,9 @@ Every device has `kind`, `id` (the entity, or `""`), `name`, `icon`.
 
 `links` holds at most 12 entities.
 
+Any device may also have `pop`: the popup it opens instead of its own, `"wpop:<page>:<wid>"` for a Popup widget of its page; and a `climate`, `fan` or TV
+`media` device `keep: 1`: a scene that turns everything else off leaves it as it is (a switch and a speaker are always left as they are).
+
 **Icons:** `lights`, `light`, `lamp`, `floor`, `ceiling`, `strip`, `tv`, `media`, `speaker`, `ac`, `fan`, `purifier`, `vac`, `cam`, `printer`, `plug`, `battery`,
 `thermo`, `drop`, `scene`, `sparkle`, `home`, `sofa`, `bed`, `moon`, `lock`, `bell`, `clock`, `person`, `leave`, `movie`, `power`, `info`, `pin`, `tune`; or any
 `mdi:<name>`.
