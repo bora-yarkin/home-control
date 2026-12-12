@@ -98,6 +98,7 @@ var IC = {
   plus: "<path d='M12 5v14M5 12h14'/>",
   minus: "<path d='M5 12h14'/>",
   edit: "<path d='M4 20l4-1 11-11-3-3L5 16z'/><path d='M14 6l3 3'/>",
+  copy: "<rect x='9' y='9' width='11' height='11' rx='2'/><path d='M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3'/>",
   trash: "<path d='M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13'/>",
   eye: "<path d='M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z'/><circle cx='12' cy='12' r='3'/>",
   eyeoff:

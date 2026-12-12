@@ -34,7 +34,7 @@ function devAdd(b, rid) {
   ADDPRE = null;
   var f = {
       rid: rid,
-      st: { dom: ADDPRE_IX[pre] || 0, q: "", group: false, area: "" },
+      st: { dom: ADDPRE_IX[pre] || 0, q: "", group: false, area: pageArea(rid) },
       picked: {},
       order: [],
       count: mk("div", "hint"),
@@ -71,6 +71,25 @@ function devAdd(b, rid) {
       return addSave(f, leave);
     },
   });
+}
+
+/* The Home Assistant area a page is about: the area most of the devices already on it are in (decision D-63). A room's Add starts there instead of
+   in every area; "" for Home, for an empty page and for a page with no clear area. */
+function pageArea(rid) {
+  var scope = rid.charAt(0) === "~" ? rid.split("~")[1] : rid;
+  if (!scope || scope === "home") return "";
+  var ids = Object.keys(pageDevIds("~" + scope)),
+    count = {},
+    best = "",
+    n = 0;
+  ids.forEach(function (id) {
+    var a = areaIdOf(id);
+    if (!a) return;
+    n++;
+    count[a] = (count[a] || 0) + 1;
+    if (!best || count[a] > count[best]) best = a;
+  });
+  return best && count[best] * 2 > n && (H().areas || {})[best] ? best : "";
 }
 
 /* The line that says how many are checked (and that they become one group). */
@@ -416,6 +435,11 @@ function addEntities(f) {
         },
       })
     );
+  /* a name that two entries share is told apart by the entity id; other rows show only where the device is */
+  var seen = {};
+  shown.forEach(function (c) {
+    seen[c.name] = (seen[c.name] || 0) + 1;
+  });
   shown.forEach(function (c) {
     var kind = c.dashboard ? "scene" : DOMKIND[dom(c.id)] || "sensor",
       row = pill(defIcon(kind, c.name, c.id), c.group ? c.name + " · " + _T("lg_group") : c.name, {
@@ -423,7 +447,8 @@ function addEntities(f) {
           return !!f.picked[c.id];
         },
         sub: function () {
-          return c.dashboard ? (c.area ? c.area + " · " : "") + _T("add_dashboard_scene") : (c.area ? c.area + " · " : "") + c.id;
+          if (c.dashboard) return (c.area ? c.area + " · " : "") + _T("add_dashboard_scene");
+          return [c.area, seen[c.name] > 1 ? c.id : ""].filter(Boolean).join(" · ") || c.id;
         },
         tap: function () {
           addToggle(f, c);

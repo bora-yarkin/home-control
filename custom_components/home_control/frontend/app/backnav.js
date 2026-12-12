@@ -3,13 +3,23 @@
    menu, then a question sheet, then a popup over another, then a popup's previous page, then the popup (decision D-63). Without this, Back leaves the
    dashboard while a popup is open.
 
-   How: while anything is open, the dashboard's frame holds one entry of its own in the browser's history (pushState in the frame, so Home Assistant's own
-   address is untouched). Back takes that entry away and fires popstate here; one step is closed, and the entry is put back while something is still
-   open. When everything is closed by a tap instead, the leftover entry is taken away quietly. */
+   How: while anything is open, Home Assistant's page (the one around the dashboard's frame) holds one extra entry in the browser's history, as
+   Home Assistant's own dialogs do; its address is not changed. An entry added inside the frame does not work: the browser replaces it instead of
+   adding one, because Home Assistant writes the frame's page itself. Back takes the entry away and fires popstate; one step is closed, and the entry
+   is put back while something is still open. When everything is closed by a tap instead, the leftover entry is taken away quietly. */
 var BACK_ARMED = false,
   BACK_SKIP = 0,
   /* the close functions of the question sheets that are open, the newest last */
   BSTACK = [];
+
+/* The window whose history holds the entry: Home Assistant's page, or this one when it cannot be reached. */
+var BACK_WIN = (function () {
+  try {
+    return window.parent && window.parent !== window && window.parent.history ? window.parent : window;
+  } catch (e) {
+    return window;
+  }
+})();
 
 function backOpen() {
   return !!(SHEET || BSTACK.length || MENU);
@@ -36,7 +46,7 @@ function backStep() {
 function backArm() {
   if (BACK_ARMED) return;
   try {
-    history.pushState({ hcBack: 1 }, "");
+    BACK_WIN.history.pushState({ hcBack: 1 }, "");
     BACK_ARMED = true;
   } catch (e) {
     /* a frame that may not touch history: Back keeps its old behaviour */
@@ -48,12 +58,18 @@ function backSettle() {
   setTimeout(function () {
     if (!BACK_ARMED || backOpen()) return;
     BACK_ARMED = false;
+    /* only an entry of ours is taken away: anything else that is current now (a page Home Assistant opened) is left alone */
+    var st = null;
+    try {
+      st = BACK_WIN.history.state;
+    } catch (e) {}
+    if (!st || !st.hcBack) return;
     BACK_SKIP++;
-    history.back();
+    BACK_WIN.history.back();
   }, 0);
 }
 
-window.addEventListener("popstate", function () {
+function backPop() {
   if (BACK_SKIP) {
     BACK_SKIP--;
     return;
@@ -65,4 +81,10 @@ window.addEventListener("popstate", function () {
   setTimeout(function () {
     if (backOpen()) backArm();
   }, 0);
+}
+
+BACK_WIN.addEventListener("popstate", backPop);
+/* the frame goes when another panel of Home Assistant is opened: its listener must not stay on Home Assistant's page */
+window.addEventListener("pagehide", function () {
+  BACK_WIN.removeEventListener("popstate", backPop);
 });

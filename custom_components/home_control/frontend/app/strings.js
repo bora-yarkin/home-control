@@ -190,7 +190,7 @@ var EN = {
   "val_natural": "Natural",
   "val_normal": "Normal",
   "val_manual": "Manual",
-  "val_favorite": "Favorite",
+  "val_favorite": "Favourite",
   "val_performance": "Performance",
   "val_electric": "Electric",
   "val_gas": "Gas",
@@ -520,7 +520,7 @@ var EN = {
   "repeat_one": "One",
   "sound_mode": "Sound mode",
   "grouped": "Grouped",
-  "customize": "Customize",
+  "customize": "Customise",
   "customize_sub": "Colour, gestures, state text and when it shows",
   "icon_colour": "Icon colour",
   "gestures": "Taps and holds",
@@ -2644,7 +2644,21 @@ var EN = {
   "hdr_size_full": "Full",
   "hdr_size_compact": "Compact",
   "ph2_name": "Two columns on a phone",
-  "ph2_sub": "Sections side by side on a narrow screen, so a page needs less scrolling"
+  "ph2_sub": "Sections side by side on a narrow screen, so a page needs less scrolling",
+  "dp_category": "Category",
+  "copy_to_another_page": "Copy to another page",
+  "copy_to_a_section": "Copy to a section",
+  "copy_choose_page": "Choose the page the copy goes to. It is added at the end of that page.",
+  "copy_choose_section": "Choose the section the copy goes to, on any page.",
+  "copy_this_page": "This page",
+  "copied_to": "Copied to {x}",
+  "dev_opens": "Opens",
+  "dev_opens_own": "Its own popup",
+  "dev_keep_on": "Scenes leave it as it is",
+  "dev_keep_on_sub": "A scene that turns everything else off does not turn this off",
+  "touch_hint": "Swipe to move · Tap to select · Hold for more",
+  "mon_since": "since {x}",
+  "held_until_connected": "Connecting… it will be sent as soon as Home Assistant is back"
 };
 
 /* The packs of other languages put themselves here (app/lang/<code>.js). */

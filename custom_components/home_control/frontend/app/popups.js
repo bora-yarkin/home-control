@@ -839,6 +839,24 @@ var POPUP_DEFS = {
       },
     };
   },
+  "sec-copy": function (id) {
+    return {
+      title: _T("copy_to_another_page"),
+      icon: "copy",
+      build: function (b) {
+        secCopyPage(b, id);
+      },
+    };
+  },
+  "dev-copy": function (id) {
+    return {
+      title: _T("copy_to_a_section"),
+      icon: "copy",
+      build: function (b) {
+        devCopyPage(b, id);
+      },
+    };
+  },
   "manage-move": function (id) {
     return {
       title: _T("move_to_room"),

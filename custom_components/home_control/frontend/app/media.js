@@ -206,8 +206,17 @@ function swipePad(t, fire, onTap, onDir, onHold) {
   });
 }
 
+/* What the touchpad does, written faintly at its foot, so the empty area is not a mystery (decision D-63). */
+function touchHint(t) {
+  var h = mk("span", "tph");
+  h.textContent = _T("touch_hint");
+  t.appendChild(h);
+  t.setAttribute("aria-label", _T("touch_hint"));
+  return t;
+}
+
 function touchpad(remote, keys, onHold, hooks) {
-  var t = mk("div", "touch pane");
+  var t = touchHint(mk("div", "touch pane"));
   swipePad(
     t,
     function (d) {
@@ -962,7 +971,7 @@ function familyRemote(b, media, remote, fam, hooks) {
     };
   r2.appendChild(rkeyboard(media, type, hooks));
   b.appendChild(r2);
-  var t = mk("div", "touch pane");
+  var t = touchHint(mk("div", "touch pane"));
   swipePad(
     t,
     function (d) {

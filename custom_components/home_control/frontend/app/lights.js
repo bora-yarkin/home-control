@@ -223,7 +223,8 @@ function lightRow(id, showRoom, inPopup) {
     else liveT = setTimeout(go, wait);
   }
   function pct() {
-    if (V_(id) === "on") return Math.round(briNow(id) / 2.55);
+    /* a light that only turns on and off has no brightness: on is full */
+    if (V_(id) === "on") return lightRaw(id).bright ? Math.round(briNow(id) / 2.55) : 100;
     var syn = pluginPlays(id);
     return syn ? syn.pct() : 0;
   }
@@ -305,7 +306,7 @@ function lightRow(id, showRoom, inPopup) {
     }
     if (drag) return;
     fill.style.width = pct() + "%";
-    vl.textContent = on ? pct() + "%" : V_(id) === "unavailable" ? _T("unavailable") : _T("off");
+    vl.textContent = on ? (V_(id) === "on" && !lightRaw(id).bright ? _T("val_on") : pct() + "%") : V_(id) === "unavailable" ? _T("unavailable") : _T("off");
     inkRow(r, r._ink, pct());
   };
   reg(r.refresh);

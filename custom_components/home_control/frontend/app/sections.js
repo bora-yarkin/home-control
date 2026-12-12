@@ -815,7 +815,8 @@ function chartDraw(box, ds, data, rng, sid, lims) {
       y = yOf(l.v, gmin, gmax);
     out += '<rect class="lim ' + l.k + '" x="0" y="' + top.toFixed(1) + '" width="' + W + '" height="' + Math.max(0, y - top).toFixed(1) + '"/>';
   });
-  [PT, Hh - PB].forEach(function (y) {
+  /* the top, the middle and the bottom of the scale (decision D-63: a middle line with its value makes the lines easier to read) */
+  [PT, (PT + Hh - PB) / 2, Hh - PB].forEach(function (y) {
     out +=
       '<line x1="0" x2="' + W + '" y1="' + y + '" y2="' + y + '" stroke="currentColor" stroke-opacity=".1" stroke-width="1" vector-effect="non-scaling-stroke"/>';
   });
@@ -860,21 +861,27 @@ function chartDraw(box, ds, data, rng, sid, lims) {
     a.textContent = fmtNum(gmax) + (u0 ? " " + u0 : "");
     var b = mk("div", "ax lo");
     b.textContent = fmtNum(gmin) + (u0 ? " " + u0 : "");
+    var m = mk("div", "ax mid");
+    m.textContent = fmtNum((gmax + gmin) / 2) + (u0 ? " " + u0 : "");
     wrap.appendChild(a);
+    wrap.appendChild(m);
     wrap.appendChild(b);
   }
   box.appendChild(wrap);
-  var tl = mk("div", "tl", "<span></span><span></span>"),
+  var tl = mk("div", "tl", "<span></span><span></span><span></span>"),
     f = new Date(t0),
-    span = (t1 - t0) / 3600000;
-  tl.firstChild.textContent =
-    span < 1
-      ? tfmt(f, { hour: "2-digit", minute: "2-digit", second: "2-digit" })
-      : span > 72
-      ? f.toLocaleDateString(LOC(), { day: "numeric", month: "short" })
-      : span > 20
-        ? f.toLocaleDateString(LOC(), { weekday: "short" }) + " " + tfmt(f, { hour: "2-digit", minute: "2-digit" })
-        : tfmt(f, { hour: "2-digit", minute: "2-digit" });
+    span = (t1 - t0) / 3600000,
+    when = function (t) {
+      return span < 1
+        ? tfmt(t, { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+        : span > 72
+          ? t.toLocaleDateString(LOC(), { day: "numeric", month: "short" })
+          : span > 20
+            ? t.toLocaleDateString(LOC(), { weekday: "short" }) + " " + tfmt(t, { hour: "2-digit", minute: "2-digit" })
+            : tfmt(t, { hour: "2-digit", minute: "2-digit" });
+    };
+  tl.firstChild.textContent = when(f);
+  tl.children[1].textContent = when(new Date((t0 + t1) / 2));
   tl.lastChild.textContent = _T("now_2");
   box.appendChild(tl);
   box._cv = { t0: t0, t1: t1, ser: ser };
