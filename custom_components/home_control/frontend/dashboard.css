@@ -9,7 +9,7 @@ main{position:fixed;inset:0;z-index:1;overflow-y:auto;touch-action:pan-y;padding
 .pane>*{position:relative;z-index:1}
 .title{font-size:36px;font-weight:500;letter-spacing:-.02em;margin-top:4px}
 .clock{text-align:right}
-#clk{font-size:48px;font-weight:200;font-variant-numeric:tabular-nums;line-height:1}
+#clk{font-size:48px;font-weight:200;font-variant-numeric:tabular-nums;line-height:1;white-space:nowrap}
 #dt{font-size:var(--fs-m);color:var(--ink2);margin-top:4px}
 /* Sections are placed by script (see masonLayout): list order and measured heights decide every position, nothing else. */
 .mason{position:relative}
@@ -590,6 +590,7 @@ body.editing main{padding-top:calc(94px + env(safe-area-inset-top,0px))}
 .chartc svg{width:100%;height:132px;display:block;overflow:visible;color:var(--ink)}
 .chartc .ax{position:absolute;left:2px;top:-2px;font-size:var(--fs-xs);color:var(--ink2)}
 .chartc .ax.lo{top:auto;bottom:0}
+.chartc .ax.mid{top:calc(50% - 8px)}
 .chartc .tl{display:flex;justify-content:space-between;font-size:var(--fs-xs);color:var(--ink2);margin-top:4px}
 .chartc .lg{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:var(--fs-s);color:var(--ink2)}
 .chartc .lg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
@@ -1227,3 +1228,34 @@ body.rwall .hsky{display:none}
 .monstat.mon-w .ic svg{stroke:#ffc15a}
 @media (prefers-reduced-motion:reduce){.monbar>i{transition:none}}
 
+
+/* A compact header (decision D-63): one line, chips in a row that scrolls sideways. */
+body.hcomp .hdr{padding:12px 16px;margin-bottom:14px}
+body.hcomp .hdr .eyebrow,body.hcomp #dt{display:none}
+body.hcomp .hdrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:center}
+body.hcomp .hdrow>div:first-child{display:contents}
+body.hcomp .hdrow .trow{grid-column:1;grid-row:1;min-width:0}
+body.hcomp .hdr .rt{grid-column:2;grid-row:1}
+body.hcomp .hchips{grid-column:1/-1;grid-row:2}
+body.hcomp .hdr .title{font-size:22px;margin-top:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.hcomp .hdr .rt{flex:none;flex-direction:row;align-items:center;gap:8px}
+body.hcomp #clk{font-size:24px;font-weight:300}
+body.hcomp #obtn,body.hcomp #sbtn,body.hcomp #gbtn{width:36px;height:36px}
+body.hcomp .hchips,body.hcomp .hdr .hstat .glance{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;margin-top:8px}
+body.hcomp .hchips::-webkit-scrollbar,body.hcomp .hdr .hstat .glance::-webkit-scrollbar{display:none}
+body.hcomp .hdr .hstin{padding-top:8px}
+@media(max-width:480px){body.hcomp .hdr .clock{display:none}}
+.dock.more-r{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 44px),transparent)}
+.dock.more-l{-webkit-mask-image:linear-gradient(90deg,transparent,#000 44px);mask-image:linear-gradient(90deg,transparent,#000 44px)}
+.dock.more-l.more-r{-webkit-mask-image:linear-gradient(90deg,transparent,#000 44px,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(90deg,transparent,#000 44px,#000 calc(100% - 44px),transparent)}
+.chartc .rsel{display:none;align-items:center;gap:4px}
+.chartc .rsel svg{width:14px;height:14px}
+.chartc.narrow .rbtn[data-r]{display:none}
+.chartc.narrow .rsel{display:flex}
+/* phones: small widgets two to a row, and no text smaller than 12px (decision D-63) */
+@media(max-width:480px){.wgrid>.w-xs{grid-column:span 2}}
+@media(max-width:600px){:root{--fs-xs:12px}}
+/* phones: up to eight rooms share the bar's width, so none is hidden off the edge (decision D-63) */
+@media(max-width:480px){.dock:not(:has(>.di:nth-child(10))){left:8px;right:8px;transform:none;max-width:none;gap:0;padding:5px}
+.dock:not(:has(>.di:nth-child(10)))>.di{padding:8px 0;min-width:0;flex:1 1 0;font-size:12px}
+.dock:not(:has(>.di:nth-child(10)))>.di span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:-.02em}}

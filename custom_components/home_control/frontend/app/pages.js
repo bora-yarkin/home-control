@@ -488,11 +488,27 @@ function movePill() {
   if (!dp || !el) return;
   dp.style.width = el.offsetWidth + "px";
   dp.style.transform = "translateX(" + el.offsetLeft + "px)";
+  /* the selected room is scrolled into view, and a bar wider than the screen fades at the side where more rooms are (decision D-63) */
+  if (el.offsetLeft < d.scrollLeft || el.offsetLeft + el.offsetWidth > d.scrollLeft + d.clientWidth)
+    d.scrollLeft = el.offsetLeft - (d.clientWidth - el.offsetWidth) / 2;
+  dockEdges();
+}
+
+function dockEdges() {
+  var d = document.getElementById("dock");
+  if (!d) return;
+  var more = d.scrollWidth - d.clientWidth;
+  d.classList.toggle("more-l", more > 2 && d.scrollLeft > 2);
+  d.classList.toggle("more-r", more > 2 && d.scrollLeft < more - 2);
 }
 
 function buildDock() {
   var d = document.getElementById("dock");
   d.innerHTML = "<span class='dp'></span>";
+  if (!d._edges) {
+    d._edges = true;
+    d.addEventListener("scroll", dockEdges, { passive: true });
+  }
   DOCK.forEach(function (r) {
     var b = mk(
       "div",

@@ -214,6 +214,8 @@ function dashboard({ create, lights = ["Desk lamp", "Shelf strip", "Ceiling"], r
     iconLabel: (n) => n,
     DEVICONS: [],
     swapContent: (box, fn) => fn(),
+    pageDevIds: () => ({}),
+    areaIdOf: () => "",
     cntS: (n, a, b) => n + " " + (n === 1 ? a : b),
     confirmDlg: (t, fn) => fn(),
     pickEntity: () => {},

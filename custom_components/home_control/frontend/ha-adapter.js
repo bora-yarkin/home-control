@@ -346,7 +346,7 @@ var route={
   catch(e){try{return sessionStorage.getItem("dashboard_route")||""}catch(e2){return ""}}
  },
  set:function(key){
-  try{window.parent.history.replaceState(null,"",window.parent.location.pathname+(key?"#"+encodeURIComponent(key):""))}
+  try{window.parent.history.replaceState(window.parent.history.state,"",window.parent.location.pathname+(key?"#"+encodeURIComponent(key):""))}
   catch(e){try{sessionStorage.setItem("dashboard_route",key||"")}catch(e2){}}
  }
 };

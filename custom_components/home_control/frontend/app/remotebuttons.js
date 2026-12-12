@@ -40,7 +40,13 @@ function rkey(media, role, run, hooks, label, hold) {
           if (!rmo(hooks, role)) remotePress({ a: cfg.a });
         }
       : run;
-  return rbtn(RBX_ICON[role], own, label || "", hold);
+  var b = rbtn(RBX_ICON[role], own, label || "", hold);
+  /* an icon-only button says what it does to a screen reader and under the pointer (decision D-63) */
+  if (!label) {
+    b.setAttribute("aria-label", _T("rbx_" + role));
+    b.title = _T("rbx_" + role);
+  }
+  return b;
 }
 
 /* Typing through a chosen entity: a text field is set, a script gets `text`, a remote or media player is asked the way its integration types. */
@@ -64,13 +70,16 @@ function rbxType(entity, text) {
 function rkeyboard(media, type, hooks) {
   var cfg = rbxGet(media, "keyboard");
   if ((cfg && cfg.off) || (!(cfg && cfg.e) && !type)) return mk("div");
-  return rbtn("keyboard", function () {
+  var b = rbtn("keyboard", function () {
     kbDlg(function (v) {
       if (rmo(hooks, "text", v)) return;
       if (cfg && cfg.e) rbxType(cfg.e, v);
       else type(v);
     });
   });
+  b.setAttribute("aria-label", _T("rbx_keyboard"));
+  b.title = _T("rbx_keyboard");
+  return b;
 }
 
 /* The brightness cell: the chosen number, else the TV's own Backlight number, else empty. */

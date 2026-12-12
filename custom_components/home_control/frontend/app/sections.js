@@ -110,7 +110,8 @@ function pageCols(sc) {
 function colCount(h) {
   var w = window.innerWidth,
     pc = h._pc || 0,
-    max = w >= 1500 ? 4 : w >= 1100 ? 3 : w >= 760 ? 2 : 1,
+    /* a phone shows one column, or two when this screen asks for them in Appearance (decision D-63) */
+    max = w >= 1500 ? 4 : w >= 1100 ? 3 : w >= 760 ? 2 : PREFS.ph2 && w >= 340 ? 2 : 1,
     n = pc ? Math.min(pc, max) : Math.min(2, max);
   return Math.max(1, Math.min(n, h._items.length));
 }
@@ -713,22 +714,59 @@ function fmtNum(v) {
   return Math.abs(v) >= 100 ? String(Math.round(v)) : String(Math.round(v * 10) / 10);
 }
 
-/* A smooth line through points (a Catmull-Rom curve as cubic Béziers): it passes through every point and does not overshoot much between them. */
-function smoothPath(p) {
-  if (p.length < 3)
+/* The chart's line through its points (decision D-63): a monotone cubic curve (Fritsch and Carlson), the curve chart tools use for time series. It
+   never goes back in time and never overshoots past a value between two points; the spline used before bent backwards where points close in time
+   were far apart in value (where ten-minute history meets the live points). Points are sorted by x, and points at the same x are averaged. */
+function chartCurve(raw) {
+  var p = [];
+  raw
+    .slice()
+    .sort(function (a, b) {
+      return a[0] - b[0];
+    })
+    .forEach(function (q) {
+      var last = p[p.length - 1];
+      if (last && q[0] - last[0] < 0.05) {
+        last[1] = (last[1] * last[2] + q[1]) / (last[2] + 1);
+        last[2]++;
+      } else p.push([q[0], q[1], 1]);
+    });
+  var n = p.length,
+    f = function (v) {
+      return v.toFixed(1);
+    };
+  if (!n) return "";
+  if (n < 3)
     return "M" + p.map(function (q) {
-      return q[0].toFixed(1) + " " + q[1].toFixed(1);
+      return f(q[0]) + " " + f(q[1]);
     }).join("L");
-  var d = "M" + p[0][0].toFixed(1) + " " + p[0][1].toFixed(1);
-  for (var i = 0; i < p.length - 1; i++) {
-    var a = p[i - 1] || p[i],
-      b = p[i],
-      c = p[i + 1],
-      e = p[i + 2] || c;
+  var m = [],
+    t = [];
+  for (var i = 0; i < n - 1; i++) m.push((p[i + 1][1] - p[i][1]) / (p[i + 1][0] - p[i][0]));
+  t.push(m[0]);
+  for (i = 1; i < n - 1; i++) t.push(m[i - 1] * m[i] <= 0 ? 0 : (m[i - 1] + m[i]) / 2);
+  t.push(m[n - 2]);
+  for (i = 0; i < n - 1; i++) {
+    if (m[i] === 0) {
+      t[i] = t[i + 1] = 0;
+      continue;
+    }
+    var a = t[i] / m[i],
+      b = t[i + 1] / m[i],
+      h = a * a + b * b;
+    if (h > 9) {
+      var k = 3 / Math.sqrt(h);
+      t[i] = k * a * m[i];
+      t[i + 1] = k * b * m[i];
+    }
+  }
+  var d = "M" + f(p[0][0]) + " " + f(p[0][1]);
+  for (i = 0; i < n - 1; i++) {
+    var dx = (p[i + 1][0] - p[i][0]) / 3;
     d +=
-      "C" + (b[0] + (c[0] - a[0]) / 6).toFixed(1) + " " + (b[1] + (c[1] - a[1]) / 6).toFixed(1) +
-      " " + (c[0] - (e[0] - b[0]) / 6).toFixed(1) + " " + (c[1] - (e[1] - b[1]) / 6).toFixed(1) +
-      " " + c[0].toFixed(1) + " " + c[1].toFixed(1);
+      "C" + f(p[i][0] + dx) + " " + f(p[i][1] + t[i] * dx) +
+      " " + f(p[i + 1][0] - dx) + " " + f(p[i + 1][1] - t[i + 1] * dx) +
+      " " + f(p[i + 1][0]) + " " + f(p[i + 1][1]);
   }
   return d;
 }
@@ -814,7 +852,8 @@ function chartDraw(box, ds, data, rng, sid, lims) {
       y = yOf(l.v, gmin, gmax);
     out += '<rect class="lim ' + l.k + '" x="0" y="' + top.toFixed(1) + '" width="' + W + '" height="' + Math.max(0, y - top).toFixed(1) + '"/>';
   });
-  [PT, Hh - PB].forEach(function (y) {
+  /* the top, the middle and the bottom of the scale (decision D-63: a middle line with its value makes the lines easier to read) */
+  [PT, (PT + Hh - PB) / 2, Hh - PB].forEach(function (y) {
     out +=
       '<line x1="0" x2="' + W + '" y1="' + y + '" y2="' + y + '" stroke="currentColor" stroke-opacity=".1" stroke-width="1" vector-effect="non-scaling-stroke"/>';
   });
@@ -845,8 +884,12 @@ function chartDraw(box, ds, data, rng, sid, lims) {
       var q = sums[b];
       return [q.x / q.n, yOf(q.v / q.n, lo, hi)];
     });
+    /* in time order, whatever order the history and the live points came in */
+    pts.sort(function (x, y) {
+      return x[0] - y[0];
+    });
     pts.push([W, pts[pts.length - 1][1]]);
-    var d = smoothPath(pts);
+    var d = chartCurve(pts);
     if (ser.length === 1)
       out += '<path d="' + d + "L" + W + " " + (Hh - PB) + "L" + pts[0][0].toFixed(1) + " " + (Hh - PB) + 'Z" fill="url(#cg' + sid + ')" />';
     out +=
@@ -859,21 +902,27 @@ function chartDraw(box, ds, data, rng, sid, lims) {
     a.textContent = fmtNum(gmax) + (u0 ? " " + u0 : "");
     var b = mk("div", "ax lo");
     b.textContent = fmtNum(gmin) + (u0 ? " " + u0 : "");
+    var m = mk("div", "ax mid");
+    m.textContent = fmtNum((gmax + gmin) / 2) + (u0 ? " " + u0 : "");
     wrap.appendChild(a);
+    wrap.appendChild(m);
     wrap.appendChild(b);
   }
   box.appendChild(wrap);
-  var tl = mk("div", "tl", "<span></span><span></span>"),
+  var tl = mk("div", "tl", "<span></span><span></span><span></span>"),
     f = new Date(t0),
-    span = (t1 - t0) / 3600000;
-  tl.firstChild.textContent =
-    span < 1
-      ? tfmt(f, { hour: "2-digit", minute: "2-digit", second: "2-digit" })
-      : span > 72
-      ? f.toLocaleDateString(LOC(), { day: "numeric", month: "short" })
-      : span > 20
-        ? f.toLocaleDateString(LOC(), { weekday: "short" }) + " " + tfmt(f, { hour: "2-digit", minute: "2-digit" })
-        : tfmt(f, { hour: "2-digit", minute: "2-digit" });
+    span = (t1 - t0) / 3600000,
+    when = function (t) {
+      return span < 1
+        ? tfmt(t, { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+        : span > 72
+          ? t.toLocaleDateString(LOC(), { day: "numeric", month: "short" })
+          : span > 20
+            ? t.toLocaleDateString(LOC(), { weekday: "short" }) + " " + tfmt(t, { hour: "2-digit", minute: "2-digit" })
+            : tfmt(t, { hour: "2-digit", minute: "2-digit" });
+    };
+  tl.firstChild.textContent = when(f);
+  tl.children[1].textContent = when(new Date((t0 + t1) / 2));
   tl.lastChild.textContent = _T("now_2");
   box.appendChild(tl);
   box._cv = { t0: t0, t1: t1, ser: ser };
@@ -979,19 +1028,38 @@ function chartCard(sid, ds, r0, lims, title, top) {
   function rng() {
     return CHR[sid] || r0 || "24h";
   }
+  /* the ranges are buttons; on a narrow chart (a phone) one button names the range and opens the list (decision D-63) */
+  var rsel = mk("div", "rbtn pane rsel", "<span></span>" + svg("chev"));
+  rsel.setAttribute("role", "button");
+  rsel.setAttribute("aria-haspopup", "true");
+  function setRange(r) {
+    CHR[sid] = r;
+    [].forEach.call(rg.querySelectorAll(".rbtn[data-r]"), function (c) {
+      c.classList.toggle("act", c.dataset.r === r);
+    });
+    rsel.firstChild.textContent = r;
+    load();
+  }
+  rsel.firstChild.textContent = rng();
+  rsel.addEventListener("click", function (e) {
+    e.stopPropagation();
+    openMenu(rsel, CH_RANGES, rng(), setRange);
+  });
   CH_RANGES.forEach(function (r) {
     var b = mk("div", "rbtn pane" + (r === rng() ? " act" : ""));
     b.textContent = r;
+    b.dataset.r = r;
     b.addEventListener("click", function (e) {
       e.stopPropagation();
-      CHR[sid] = r;
-      [].forEach.call(rg.children, function (c) {
-        c.classList.toggle("act", c === b);
-      });
-      load();
+      setRange(r);
     });
     rg.appendChild(b);
   });
+  rg.appendChild(rsel);
+  if (typeof ResizeObserver === "function")
+    new ResizeObserver(function () {
+      card.classList.toggle("narrow", card.clientWidth > 0 && card.clientWidth < 520);
+    }).observe(card);
   ds.forEach(function (d, i) {
     d.c = CHCOL[i];
     var l = mk("span", "", "<i></i><span></span><b></b>");

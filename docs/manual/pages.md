@@ -14,7 +14,11 @@ Add section creates one (room pages suggest a few), and Reorder sections moves t
 
 ## Columns
 
-A page can have one to four columns. Screens narrower than 760 px always show one.
+A page can have one to four columns. Screens narrower than 760 px show one, unless *Two columns on a phone* is on in Appearance (only for you).
+
+## Copying
+
+In the editor, a device's or widget's settings have *Copy to a section*: any section, on any page, this one included. A section's settings have *Duplicate this section* (on the same page) and *Copy to another page* (added at the end of that page). A copy is independent: its widgets get ids of their own, and a Popup widget takes a copy of its popup along.
 
 ## Showing a section only sometimes
 
@@ -23,6 +27,8 @@ You can give a section conditions: a device's state (is, or is not), a sensor ab
 *Add a condition* opens a new condition: choose what has to be true and tap the checkmark. Nothing is added until you do. A condition can read any entity, either its state or one of its attributes, and for a state it offers what the entity has been in the last day.
 
 ## The header
+
+*Header size* in Appearance is *Automatic* (compact on a phone and on a short landscape screen such as a wall tablet), *Full* or *Compact*. The compact header is one line with the title and the buttons, and the chips in a row that scrolls sideways.
 
 Tap the header in the editor to choose the greeting, the line above the title and the clock. You can add up to four header items (weather, who's home, number of lights on, Attention, or any entity) and a weather sky behind it all, which each person can turn off.
 

@@ -6,6 +6,8 @@ var BOOTED = false;
 function refresh() {
   if (!H() || !BOOTED) return;
   a11yScan();
+  /* a turned tablet or an emulated size may not send a resize to the frame: the header's size is checked here too */
+  hdrSize();
   dockState();
   hdrLive();
   connCheck();

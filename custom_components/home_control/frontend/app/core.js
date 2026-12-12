@@ -195,7 +195,7 @@ function verifyCmd(d, s, data) {
   }, 6000);
 }
 
-/* While the connection to Home Assistant is down a command would be lost silently, so say so and keep the controls from pretending. Commands are refused at once; the banners wait BANNER_AFTER ms, because a connection that comes back at once (a phone waking up) is not worth a warning. */
+/* While the connection to Home Assistant is down a command would be lost silently, so say so and keep the controls from pretending. Commands wait a few seconds for it (holdCmd); the banners wait BANNER_AFTER ms, because a connection that comes back at once (a phone waking up) is not worth a warning. */
 var OFFLINE = false,
   BANNER_AFTER = 1500,
   DOWNSEEN = 0;
@@ -222,6 +222,41 @@ function offlineSet(v) {
     toast(_T("connected_again"));
   }
   refresh();
+  holdFlush();
+}
+
+/* Roadmap P7-2, the owner's choice: a command given while the connection is coming back (opening the app, a phone waking up) is held for
+   HOLD_MS and sent once it is back, instead of being refused. Only the latest command per device is kept, so two taps on a light while waiting
+   send the second. A command that waits longer is dropped, and the page says it was not sent. */
+var HELD = {},
+  HOLD_MS = 10000;
+
+function holdKey(d, s, data) {
+  var ids = entIds(data).slice().sort();
+  return ids.length ? ids.join(",") : d + "." + s + ":" + JSON.stringify(data || {});
+}
+
+function holdCmd(d, s, data) {
+  var k = holdKey(d, s, data),
+    first = !Object.keys(HELD).length;
+  HELD[k] = { d: d, s: s, data: data, at: Date.now() };
+  if (first) toast(_T("held_until_connected"));
+  setTimeout(function () {
+    var c = HELD[k];
+    if (!c || Date.now() - c.at < HOLD_MS) return;
+    delete HELD[k];
+    toast(_T("not_connected_to_home_assistant"));
+  }, HOLD_MS + 50);
+}
+
+function holdFlush() {
+  var now = Date.now(),
+    cmds = HELD;
+  HELD = {};
+  Object.keys(cmds).forEach(function (k) {
+    var c = cmds[k];
+    if (now - c.at <= HOLD_MS) callRaw(c.d, c.s, c.data);
+  });
 }
 
 function offlineInit() {
@@ -249,7 +284,7 @@ function callRaw(d, s, data) {
     return;
   }
   if (OFFLINE) {
-    toast(_T("not_connected_to_home_assistant"));
+    holdCmd(d, s, data);
     return;
   }
   var p;

@@ -1271,6 +1271,54 @@ function advDevicePill(d) {
 
 /* Whether it is shown, which section it is in, and taking it off the page; and what it is. A light a lights master keeps (not a device of a section) has none of the first three. */
 /* What this device's popup is made of, beyond its own controls (decision D-47): added blocks, the order of an appliance's parts, and its Advanced settings' items. */
+/* Two saved choices that had no screen (decision D-63): which popup the device opens (its own, or a Popup widget of its page), and whether a scene
+   that turns everything else off leaves it alone (`keep`). Lights are turned off by such a scene by their own rule, and a switch or a speaker is
+   always left alone, so the choice is shown for the rest. */
+function devOpensRow(c, scope) {
+  var d = c.d,
+    pops = [];
+  secOrder(scopeKey(scope)).forEach(function (s) {
+    (s.devs || []).forEach(function (x) {
+      if (x.kind === "widget" && x.w === "popup" && x.wid) pops.push(["wpop:" + scope + ":" + x.wid, x.name || _T("popup_widget")]);
+    });
+  });
+  if (pops.length || d.pop) {
+    var names = {};
+    pops.forEach(function (p) {
+      names[p[0]] = p[1];
+    });
+    c.box.appendChild(
+      dropRow(
+        _T("dev_opens"),
+        [""].concat(
+          pops.map(function (p) {
+            return p[0];
+          })
+        ),
+        function () {
+          return d.pop && names[d.pop] ? d.pop : "";
+        },
+        function (v) {
+          if (v) d.pop = v;
+          else delete d.pop;
+          uiChanged();
+          c.redraw();
+        },
+        "apps",
+        function (v) {
+          return v ? names[v] : _T("dev_opens_own");
+        }
+      )
+    );
+  }
+  if (["climate", "fan"].indexOf(d.kind) >= 0 || (d.kind === "media" && d.icon === "tv"))
+    c.box.appendChild(
+      flagPill("power", _T("dev_keep_on"), d, "keep", function () {
+        return _T("dev_keep_on_sub");
+      })
+    );
+}
+
 function devPopupRows(c, advOf) {
   var d = c.d,
     kind = d.kind,
@@ -1280,6 +1328,7 @@ function devPopupRows(c, advOf) {
     scope = parts.length > 1 ? parts[1] : parts[0];
   if (scope !== "home" && !UI.layout.rooms[scope]) scope = "home";
   c.box.appendChild(sep(_T("more_popup"), "apps"));
+  devOpensRow(c, scope);
   var holder = mk("div");
   c.box.appendChild(holder);
   function draw() {
@@ -1363,11 +1412,18 @@ function devPlaceRows(c) {
         },
       })
     );
+    act.appendChild(
+      pill("copy", _T("copy_to_a_section"), {
+        tap: function () {
+          showPopup("dev-copy:" + c.key, true);
+        },
+      })
+    );
     act.appendChild(rm);
     c.box.appendChild(act);
   }
   c.box.appendChild(sep(_T("dp_what_it_is"), "info"));
-  c.box.appendChild(entRow(_T("type"), function () { return KINDLAB[d.kind]; }));
+  c.box.appendChild(entRow(_T("dp_category"), function () { return KINDLAB[d.kind]; }));
   if (d.id) c.box.appendChild(entRow(_T("entity"), function () { return d.id; }));
 }
 

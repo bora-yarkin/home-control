@@ -362,7 +362,7 @@ function wallBoot() {
       return;
     }
     if (e.key === "Escape") {
-      if (SHEET) closeSheet();
+      backStep();
       return;
     }
     var el = e.target;

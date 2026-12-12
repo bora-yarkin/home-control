@@ -4,6 +4,35 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+## [0.51.0] - 2026-12-12
+
+Phones, wall tablets and editing (decision D-63).
+
+### Added
+
+- **Back closes what is open**, one step at a time: a menu, a question, a popup's previous page, then the popup. Before, Android's back gesture left the dashboard. Escape does the same on a computer.
+- **A compact header** (Appearance, *Header size*): on a phone and a landscape wall tablet the header is one line with the title and buttons, and the chips scroll sideways. *Full* keeps the big header everywhere.
+- **Two columns on a phone** (Appearance): sections side by side on a narrow screen.
+- **Copy to a section** for any device or widget, and **Copy to another page** for a section. Copies are independent; a Popup widget takes its popup along.
+- **Opens** (which popup a device opens: its own, or one of the page's Popup widgets) and **Scenes leave it as it is** (an air conditioner, fan or TV that a scene turning everything else off leaves alone) in a device's settings.
+- **Commands wait for the connection**: a tap made while Home Assistant is reconnecting is sent once it is back (within 10 seconds, the latest per device) instead of being refused.
+- A Status widget says **since when** each problem has been shown.
+- Charts have a middle line with its value and a middle time.
+
+### Changed
+
+- On a phone every page fits in the bottom bar (up to eight), no text is smaller than 12 pixels, small widgets are two to a row, and a narrow chart picks its range from one button.
+- *Add device* starts in the room's own area, and shows an entity id only where two names are the same.
+- The remote's icon buttons have names for screen readers and under the pointer.
+- The clock no longer breaks onto two lines on a tablet.
+- "Customise" is spelt the same everywhere.
+
+### Fixed
+
+- **Chart lines bent backwards in time** where the stored history met the live points. Charts now draw a monotone curve, which never goes back in time or past a value.
+- The light panel's gradient lines were drawn with the chart's curve since 0.50.0 (two functions had the same name); they have their own again, and a test now refuses two functions of one name.
+- A light that only turns on and off (a smart plug Home Assistant shows as a light) had a brightness slider and read 0% while on. It has no slider, reads On or Off, and a tap switches it; holding still opens its popup.
+
 ## [0.50.0] - 2026-12-12
 
 Monitoring with the dashboard's own widgets, and a dashboard that is easier to build by hand (decisions D-54 to D-62).

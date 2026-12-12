@@ -1055,6 +1055,14 @@ function secEditor(b, key) {
           },
         })
       );
+    if (!e.of)
+      acts.push(
+        pill("copy", _T("copy_to_another_page"), {
+          tap: function () {
+            showPopup("sec-copy:" + key, true);
+          },
+        })
+      );
     acts.push(del);
     stgActions(box, acts, [del]);
   }

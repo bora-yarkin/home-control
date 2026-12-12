@@ -839,6 +839,24 @@ var POPUP_DEFS = {
       },
     };
   },
+  "sec-copy": function (id) {
+    return {
+      title: _T("copy_to_another_page"),
+      icon: "copy",
+      build: function (b) {
+        secCopyPage(b, id);
+      },
+    };
+  },
+  "dev-copy": function (id) {
+    return {
+      title: _T("copy_to_a_section"),
+      icon: "copy",
+      build: function (b) {
+        devCopyPage(b, id);
+      },
+    };
+  },
   "manage-move": function (id) {
     return {
       title: _T("move_to_room"),
@@ -1209,6 +1227,7 @@ function showPopup(key, push, layer) {
   if (!ISADMIN && ADMINPOP.test(key)) return;
   POPGUARD = null;
   closeMenu();
+  backArm();
   var dim = null;
   if (layer && SHEET && SHEET.sh) {
     dim = mk("div", "scrim layer");
@@ -1353,6 +1372,7 @@ function closeSheet() {
     c.bg.remove();
     if (c.sh) c.sh.remove();
   }, 380);
+  backSettle();
 }
 
 /* Closes the popup that was opened over another one (and what it opened in turn), and shows the one below again as it was. */

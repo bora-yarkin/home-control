@@ -4,7 +4,7 @@ Tap the gear in the header. There's a search box.
 
 | Group | Entry | What it's for |
 |---|---|---|
-| Look | Appearance | Theme, accent colour, larger display, start page, weather sky, time format. Only for you |
+| Look | Appearance | Theme, accent colour, larger display, start page, header size, two columns on a phone, weather sky, time format. Only for you |
 | | Wall mode | For a wall tablet: a clock or photos when idle, dimmed at night |
 | | Colours and shape | Icon colours, corners, size and spacing. For everyone |
 | Pages and editing | Editor | Edit the current page |

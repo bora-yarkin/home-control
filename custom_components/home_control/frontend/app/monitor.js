@@ -1814,6 +1814,29 @@ function statusLines(x, page) {
   return lines;
 }
 
+/* Since when each problem of a page has been shown (decision D-63): the first time a screen saw it, kept on that screen across reloads and forgotten
+   once the problem is gone. A screen that was closed when a problem began says when it was opened. Keyed by the problem's first part, so a detail
+   that changes (a count, a value) does not reset it. */
+function statusSince(page, lines, now) {
+  var all = deviceGet("mon_seen", {}) || {},
+    seen = all[page] || {},
+    keep = {};
+  lines.forEach(function (t) {
+    var k = t.split(" · ")[0];
+    keep[k] = seen[k] || now;
+  });
+  all[page] = keep;
+  if (JSON.stringify(seen) !== JSON.stringify(keep)) deviceSet("mon_seen", all);
+  return keep;
+}
+
+function sinceText(ms, now) {
+  var d = new Date(ms),
+    today = new Date(now).toDateString() === d.toDateString(),
+    hm = tfmt(d, { hour: "2-digit", minute: "2-digit" });
+  return _T("mon_since", { x: today ? hm : d.toLocaleDateString(LOC(), { weekday: "short" }) + " " + hm });
+}
+
 registerWidget("status", {
   title: _T("mon_status"),
   icon: "check",
@@ -1847,10 +1870,12 @@ registerWidget("status", {
       okIc.style.display = lines.length ? "none" : "";
       badIc.style.display = lines.length ? "" : "none";
       c.querySelector("b").textContent = !lines.length ? _T("mon_all_fine") : lines.length === 1 ? _T("mon_one_look") : _T("mon_n_look", { n: lines.length });
-      var box = c.querySelector(".msl");
+      var box = c.querySelector(".msl"),
+        now = Date.now(),
+        since = statusSince(page, lines, now);
       box.innerHTML = "";
       lines.slice(0, 4).forEach(function (t) {
-        box.appendChild(mk("div")).textContent = t;
+        box.appendChild(mk("div")).textContent = t + " · " + sinceText(since[t.split(" · ")[0]], now);
       });
       if (lines.length > 4) box.appendChild(mk("div", "more")).textContent = _T("mon_n_more", { n: lines.length - 4 });
     }
