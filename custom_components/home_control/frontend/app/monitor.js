@@ -111,14 +111,14 @@ function rdClean(x, o) {
   return o;
 }
 
-/* Names for values (decision D-59): what a value is called on the dashboard ("vzdump" reads "Nightly backup", "passed" reads "Healthy"). At most 30, each a text of up to 40 characters named by up to 32. */
+/* Names for values (decision D-59): what a value is called on the dashboard ("vzdump" reads "Nightly backup", "passed" reads "Healthy"). At most 60, each a text of up to 40 characters named by up to 32. */
 function vnClean(m) {
   if (!m || typeof m !== "object" || Array.isArray(m)) return null;
   var o = {},
     n = 0;
   Object.keys(m).forEach(function (k) {
     var v = m[k];
-    if (n < 30 && k.length > 0 && k.length <= 40 && !/[<>]/.test(k) && typeof v === "string" && v.trim() && v.length <= 32 && !/[<>]/.test(v)) {
+    if (n < 60 && k.length > 0 && k.length <= 40 && !/[<>]/.test(k) && typeof v === "string" && v.trim() && v.length <= 32 && !/[<>]/.test(v)) {
       o[k] = v.trim();
       n++;
     }
@@ -723,7 +723,7 @@ function vnRows(box, r, save, key, list) {
         })
       );
     });
-    if (n < 30)
+    if (n < 60)
       b.appendChild(
         pill("plus", _T("mon_name_a_value"), {
           tap: function () {

@@ -317,7 +317,7 @@ test("a value can be named in the person's words, everywhere it is written, and 
   assert.equal(w.rdFormat({ vn }, "vzdump"), "Nightly backup");
   assert.equal(w.rdFormat({ vn }, "other"), "Other", "a value with no name is written as before");
   assert.equal(w.listText("vzdump", vn), "Nightly backup");
-  assert.equal(w.vnClean(Object.fromEntries(Array.from({ length: 40 }, (_, i) => ["k" + i, "v"]))) && Object.keys(w.vnClean(Object.fromEntries(Array.from({ length: 40 }, (_, i) => ["k" + i, "v"])))).length, 30);
+  assert.equal(Object.keys(w.vnClean(Object.fromEntries(Array.from({ length: 80 }, (_, i) => ["k" + i, "v"])))).length, 60, "at most 60 names");
   assert.equal(plain(w.repClean({ pre: "sensor.lab_", vn: { online: "Running" } })).vn.online, "Running");
   assert.equal(w.repName({ nm: "kind", vn: { host: "Main server" } }, "sensor.lab_alpha"), "Main server", "a tile's name can be named too");
 });

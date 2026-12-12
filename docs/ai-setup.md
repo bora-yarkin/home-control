@@ -141,7 +141,7 @@ The Value tile, Power ring, Sensor sparkline, a chart series and a sensor tile (
 `id` (the entity, or `@...` in a repeated popup; not on a sensor tile, whose entity is its own), `at` (an attribute path, dots between keys and list positions: `"disks.0.used_percent"`),
 `f` (`bytes`, `bps`, `dur` seconds, `ago` a time, `pct`), `u` (unit, at most 10 characters), `dp` (0 to 3), `w` and `p` (warning and problem limits), `lo: 1` (the limits are lower
 limits), `bad` (up to 8 states that are a problem), `st` (stale after this many seconds, 30 to 604800), `ts` (an attribute holding the time of the data; Home Assistant's update time
-otherwise), `att: 1` (problems go to Attention), `vn` (names for values: `{"vzdump": "Nightly backup", "passed": "Healthy"}`, up to 30), `bar` (a fill bar,
+otherwise), `att: 1` (problems go to Attention), `vn` (names for values: `{"vzdump": "Nightly backup", "passed": "Healthy"}`, up to 60), `bar` (a fill bar,
 full at this number). An attribute's history is drawn for at most a day. A note's value can be formatted too: `{sensor.x:last_run!ago}` (`!bytes`, `!bps`, `!dur`, `!ago`, `!pct`).
 
 ### Lists

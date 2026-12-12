@@ -777,12 +777,13 @@ function chartDraw(box, ds, data, rng, sid, lims) {
       lo -= 1;
       hi += 1;
     }
-    /* at most 120 points across: the mean of each step, so a busy sensor draws a calm line */
+    /* at most 120 points across (48 when many lines share the chart): the mean of each step, so a busy sensor draws a calm line */
     var bk = [],
-      sums = {};
+      sums = {},
+      steps = ser.length > 3 ? 48 : 120;
     s2.pts.forEach(function (p) {
       var x = Math.max(0, Math.min(W, ((p[0] - t0) / (t1 - t0)) * W)),
-        b = Math.round((x / W) * 120);
+        b = Math.round((x / W) * steps);
       if (!sums[b]) {
         sums[b] = { x: 0, v: 0, n: 0 };
         bk.push(b);
