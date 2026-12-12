@@ -98,7 +98,9 @@ test("a reading says what it is: missing, offline, a problem, a warning, or fine
   const w = world();
   const s = (r) => w.rdStatus(r).k;
   assert.equal(s({ id: "sensor.nope" }), "none");
-  assert.equal(s({ id: "sensor.lab_alpha", at: "nothing.here" }), "off", "an attribute that is not there is no value");
+  assert.equal(s({ id: "sensor.lab_alpha", at: "nothing.here" }), "empty", "an attribute that is not there is no value, not an offline entity");
+  assert.equal(w.rdText({ id: "sensor.lab_alpha", at: "nothing.here" }), "–");
+  assert.equal(w.rdClass(w.rdStatus({ id: "sensor.lab_alpha", at: "nothing.here" })), "", "and it is not coloured");
   assert.equal(s({ id: "sensor.lab_alpha_cpu", w: 30, p: 50 }), "warn");
   assert.equal(s({ id: "sensor.lab_alpha_cpu", w: 10, p: 30 }), "bad");
   assert.equal(s({ id: "sensor.lab_alpha_cpu", w: 40, p: 50 }), "ok");
@@ -185,10 +187,11 @@ test("a repeat finds the entities whose id starts the same way, leaves out their
   assert.deepEqual(plain(w.repMatches({ pre: "sensor.lab_", has: "kind" })), ["sensor.lab_alpha", "sensor.lab_beta"]);
   assert.deepEqual(plain(w.repMatches({ pre: "sensor.lab_", ex: ["sensor.lab_beta"] })), ["sensor.lab_alpha", "sensor.lab_gamma"]);
   assert.equal(w.repClean({ pre: "not an id" }), null);
-  assert.deepEqual(plain(w.repClean({ pre: "sensor.lab_", has: "kind", s1: { at: "uptime_seconds", f: "dur", att: 1 }, bad: ["unreachable"], att: 1, junk: 1 })), {
+  assert.deepEqual(plain(w.repClean({ pre: "sensor.lab_", has: "kind", s1: { at: "uptime_seconds", f: "dur", att: 1, l: "Up" }, s2: { at: "load_1m", l: "<b>" }, bad: ["unreachable"], att: 1, junk: 1 })), {
     pre: "sensor.lab_",
     has: "kind",
-    s1: { at: "uptime_seconds", f: "dur" },
+    s1: { at: "uptime_seconds", f: "dur", l: "Up" },
+    s2: { at: "load_1m" },
     bad: ["unreachable"],
     att: 1,
   });

@@ -2575,5 +2575,6 @@ LANGS["tr"] = {
   "vacap_pick_action": "Eylemi seçin",
   "mon_dur_dd": "{d} g",
   "mon_dur_hh": "{h} sa",
-  "mon_alert_row": "{x}: 1 sorun"
+  "mon_alert_row": "{x}: 1 sorun",
+  "mon_line_label": "Değerden önceki kelime"
 };

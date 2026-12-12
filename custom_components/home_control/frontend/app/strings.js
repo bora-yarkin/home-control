@@ -2615,7 +2615,8 @@ var EN = {
   "vacap_pick_action": "Choose the action",
   "mon_dur_dd": "{d} d",
   "mon_dur_hh": "{h} h",
-  "mon_alert_row": "{x}: 1 problem"
+  "mon_alert_row": "{x}: 1 problem",
+  "mon_line_label": "Word before the value"
 };
 
 /* The packs of other languages put themselves here (app/lang/<code>.js). */

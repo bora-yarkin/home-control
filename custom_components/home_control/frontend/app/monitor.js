@@ -138,7 +138,7 @@ function rdAge(r, id) {
   return Math.max(0, Math.round((haNow() - t) / 1000));
 }
 
-/* What a reading is now: k is "none" (no such entity), "off" (unavailable, unknown or no value), "bad", "warn" or "ok"; stale holds the age in seconds when it is older than allowed. */
+/* What a reading is now: k is "none" (no such entity), "off" (unavailable or unknown), "empty" (the entity is there, the value it reads is not), "bad", "warn" or "ok"; stale holds the age in seconds when it is older than allowed. */
 function rdStatus(r, id) {
   id = id || rdId(r.id);
   var out = { k: "ok", v: undefined, stale: 0 };
@@ -146,11 +146,16 @@ function rdStatus(r, id) {
     out.k = "none";
     return out;
   }
-  var st = V_(id);
+  var st = V_(id),
+    down = st === "unavailable" || st === "unknown";
   out.v = rdRaw(r, id);
-  if ((!r.at && (st === "unavailable" || st === "unknown")) || out.v === undefined || out.v === null || out.v === "") {
+  if (down) {
     out.k = "off";
-    if (r.at && (st === "unavailable" || st === "unknown")) out.v = undefined;
+    if (r.at) out.v = undefined;
+  } else if (out.v === undefined || out.v === null || out.v === "") {
+    /* the entity is there but this value is not (an attribute that is empty for now): a dash, not "offline" */
+    out.k = "empty";
+    out.v = undefined;
   } else {
     var txt = typeof out.v === "object" ? "" : String(out.v),
       n = typeof out.v === "number" ? out.v : txt.trim() !== "" ? Number(txt) : NaN;
@@ -235,8 +240,8 @@ function rdFormat(r, v, unitOf) {
 function rdText(r, id, status) {
   id = id || rdId(r.id);
   var s = status || rdStatus(r, id);
-  if (s.k === "none") return "–";
-  if (s.k === "off") return r.at && s.v === undefined && svOk(id) ? "–" : _T("offline");
+  if (s.k === "none" || s.k === "empty") return "–";
+  if (s.k === "off") return _T("offline");
   return rdFormat(r, s.v, r.at ? "" : A(id).unit_of_measurement);
 }
 
@@ -1137,6 +1142,8 @@ function repClean(r) {
       delete s.att;
       delete s.st;
       delete s.ts;
+      /* a short word before the value ("CPU 12%") */
+      if (typeof r[k].l === "string" && r[k].l.trim() && r[k].l.length <= 16 && !/[<>]/.test(r[k].l)) s.l = r[k].l.trim();
       o[k] = s;
     }
   });
@@ -1225,7 +1232,7 @@ function repTiles(d, scope) {
         ["s1", "s2"].forEach(function (k) {
           if (!rep[k] || s.k === "off") return;
           var v = rdPath(A(id), rep[k].at);
-          if (v !== undefined && v !== null && v !== "") bits.push(rdFormat(rep[k], v, ""));
+          if (v !== undefined && v !== null && v !== "") bits.push((rep[k].l ? rep[k].l + " " : "") + rdFormat(rep[k], v, ""));
         });
         if (s.stale) bits.unshift(rdStaleText(s));
         sub.textContent = bits.join(" · ");
@@ -1366,7 +1373,16 @@ function repSettings(box, d, save, onlyMatch) {
         }
       )
     );
-    if (rep[k]) rdFormatRows(box, rep[k], save);
+    if (rep[k]) {
+      box.appendChild(
+        textRow("edit", _T("mon_line_label"), rep[k].l || "", function (v) {
+          if (v.trim()) rep[k].l = v.trim().slice(0, 16);
+          else delete rep[k].l;
+          save();
+        }, 16)
+      );
+      rdFormatRows(box, rep[k], save);
+    }
   });
   iconFold(box, "replim:" + d.wid, _T("mon_limits"), rep.bad || rep.warn || rep.st || rep.att ? _T("on_cap") : _T("off"), "alert", function (b) {
     [
