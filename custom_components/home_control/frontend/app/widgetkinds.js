@@ -365,7 +365,7 @@ registerWidget("chart", {
     if (x.w !== undefined) lims.push({ v: x.w, k: "w" });
     if (x.p !== undefined) lims.push({ v: x.p, k: "p" });
     /* the range picked on a repeated popup is kept for that entity's chart */
-    return chartCard(d.wid + (typeof REP === "string" && REP ? "_" + REP.replace(/[^a-z0-9]/g, "") : ""), ds, x.r, lims);
+    return chartCard(d.wid + (typeof REP === "string" && REP ? "_" + REP.replace(/[^a-z0-9]/g, "") : ""), ds, x.r, lims, d.name && d.name !== _T("chart") ? d.name : "");
   },
   settings: function (box, d, save) {
     var rep = typeof repOfDev === "function" ? repOfDev(d) : null;

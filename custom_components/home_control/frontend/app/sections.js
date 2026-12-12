@@ -827,7 +827,7 @@ function chartDraw(box, ds, data, rng, sid, lims) {
   box.appendChild(tl);
 }
 
-function chartCard(sid, ds, r0, lims) {
+function chartCard(sid, ds, r0, lims, title) {
   var card = mk("div", "chartc pane"),
     rg = mk("div", "rg"),
     plot = mk("div", "pl"),
@@ -879,6 +879,12 @@ function chartCard(sid, ds, r0, lims) {
     });
   }
   load();
+  /* its name beside the range buttons, so two charts of one section can be told apart */
+  if (title) {
+    var tt = mk("b", "ctt");
+    tt.textContent = title;
+    rg.insertBefore(tt, rg.firstChild);
+  }
   card.appendChild(rg);
   card.appendChild(plot);
   card.appendChild(lg);
