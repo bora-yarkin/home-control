@@ -109,9 +109,9 @@ Every device has `kind`, `id` (the entity, or `""`), `name`, `icon`.
 | `glance`, `now`, `rooms` | `{}` | `s`, `m` |
 | `chips` | `{}` | `m` |
 | `note` | `{txt}` | `s`, `m`, `l` |
-| `chart` | `{ds: [{id, name, at, u, f, dp, lv}], r, w, p}` (`lv: {id, at}`: live values from another entity or attribute, drawn after the recorded history); `top`: draw only the 1 to 7 busiest series (highest mean over the range): up to 8 series (`at` and the rest are optional, see *Readings*); `r`: `6h`, `24h`, `7d`, `30d`; `w`, `p`: lines at a warning and a problem limit | `m`, `l` |
+| `chart` | `{ds: [{id, name, at, u, f, dp, lv}], r, w, p}` (`lv: {id, at}`: live values from another entity or attribute, drawn after the recorded history); `r`: `1m` (the last minute, live), `6h`, `24h`, `7d` or `30d`; `top`: draw only the 1 to 7 busiest series (highest mean over the range): up to 8 series (`at` and the rest are optional, see *Readings*); `r`: `6h`, `24h`, `7d`, `30d`; `w`, `p`: lines at a warning and a problem limit | `m`, `l` |
 | `value` | a reading (see *Readings*); `bar`: a fill bar under the value, full at this number | `xs`, `s` |
-| `status` | `{id, at, vn}`, all optional: one sentence for the page (*Everything is fine*, or what needs a look), from the problems of the page's widgets and the sentences in an entity's list attribute | `m` |
+| `status` | `{id, at, vn}`, all optional: the page's problems in one line (*No problems*, or how many and which), from the problems of the page's widgets and the sentences in an entity's list attribute | `m` |
 | `list` | `{id, at, nm, vl, sb, f, u, dp, max, he, pf, po, pv, att}` (see *Lists*) | `m`, `l` |
 | `energy` | `{price, cur}` | `m` |
 | `pinned` | `{pins: [{id, name, icon, room}], lay}` | `m` |

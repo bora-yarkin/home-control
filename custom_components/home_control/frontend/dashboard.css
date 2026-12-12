@@ -595,6 +595,13 @@ body.editing main{padding-top:calc(94px + env(safe-area-inset-top,0px))}
 .chartc .lg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
 .chartc .lg b{color:var(--ink);font-weight:600;margin-left:6px}
 .chartc .lg .lgm:empty{display:none}
+.chartc .pl{touch-action:pan-y}
+.chartc .plw{cursor:crosshair}
+.chartc .cvl{position:absolute;top:14px;bottom:14px;width:1px;background:var(--ink2);opacity:.55;pointer-events:none}
+.chartc .ctip{position:absolute;top:4px;z-index:3;pointer-events:none;padding:8px 10px;border-radius:10px;background:var(--f-raise);border:1px solid var(--f-line);font-size:var(--fs-s);color:var(--ink2);white-space:nowrap;display:flex;flex-direction:column;gap:3px}
+.chartc .ctip .ctt2{color:var(--ink);font-weight:600;margin-bottom:2px}
+.chartc .ctip i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.chartc .ctip b{color:var(--ink);font-weight:600;margin-left:10px;float:right}
 .chartc .hint{margin:18px 6px}
 .notec{padding:16px 18px;font-size:var(--fs-l);line-height:1.45;overflow-wrap:anywhere}
 .notec.dim{color:var(--ink2)}

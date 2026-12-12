@@ -510,7 +510,9 @@ function cameraLive(d) {
 var CHC = {},
   CHR = {},
   CHCOL = ["var(--ch1)", "var(--ch2)", "var(--ch3)", "var(--ch4)", "var(--ch5)", "var(--ch6)", "var(--ch7)", "var(--ch8)"],
-  CHH = { "6h": 6, "24h": 24, "7d": 168, "30d": 720 },
+  /* "1m" is the last minute: the points the page has seen arrive, for watching a value live (decision D-62) */
+  CHH = { "1m": 1 / 60, "6h": 6, "24h": 24, "7d": 168, "30d": 720 },
+  CH_RANGES = ["1m", "6h", "24h", "7d", "30d"],
   /* how long loaded history is used again; a chart on the page draws itself again every CH_EVERY, so it follows the data (decision D-59) */
   CH_FRESH = 50000,
   CH_EVERY = 60000,
@@ -532,7 +534,12 @@ function liveSample(src) {
   if (buf.length > LIVEBUF_MAX) buf.splice(0, buf.length - LIVEBUF_MAX);
 }
 
-/* History with the live points after it: the recorder keeps ten-minute values, the page adds what it has seen since. */
+/* Where a series' live points come from: its live source (lv), or the series' own entity. */
+function liveSrc(d) {
+  return d.lv || { id: d.id, at: d.at };
+}
+
+/* History with the live points after it: the recorder keeps what it keeps (for some sensors ten-minute values), the page adds what it has seen since. */
 function withLive(data, ds) {
   if (!data) return data;
   var out = {};
@@ -540,12 +547,13 @@ function withLive(data, ds) {
     out[k] = data[k];
   });
   ds.forEach(function (d) {
-    if (!d.lv) return;
+    if (!d.id) return;
     var k = seriesKey(d),
+      src = liveSrc(d),
       hist = data[k] || [],
       last = hist.length ? hist[hist.length - 1][0] : 0;
     out[k] = hist.concat(
-      (LIVEBUF[d.lv.id + "|" + (d.lv.at || "")] || []).filter(function (p) {
+      (LIVEBUF[src.id + "|" + (src.at || "")] || []).filter(function (p) {
         return p[0] > last;
       })
     );
@@ -753,7 +761,7 @@ function chartDraw(box, ds, data, rng, sid, lims) {
       if (p[1] > hi) hi = p[1];
       if (p[0] < first) first = p[0];
     });
-    ser.push({ d: d, pts: pts, lo: lo, hi: hi });
+    ser.push({ d: d, pts: pts, lo: lo, hi: hi, i: ser.length });
     if (lo < gmin) gmin = lo;
     if (hi > gmax) gmax = hi;
   });
@@ -859,13 +867,85 @@ function chartDraw(box, ds, data, rng, sid, lims) {
     f = new Date(t0),
     span = (t1 - t0) / 3600000;
   tl.firstChild.textContent =
-    span > 72
+    span < 1
+      ? tfmt(f, { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+      : span > 72
       ? f.toLocaleDateString(LOC(), { day: "numeric", month: "short" })
       : span > 20
         ? f.toLocaleDateString(LOC(), { weekday: "short" }) + " " + tfmt(f, { hour: "2-digit", minute: "2-digit" })
         : tfmt(f, { hour: "2-digit", minute: "2-digit" });
   tl.lastChild.textContent = _T("now_2");
   box.appendChild(tl);
+  box._cv = { t0: t0, t1: t1, ser: ser };
+  chartHover(box);
+}
+
+/* The time and every line's value under the pointer (decision D-62). The place is kept as a fraction of the width, so a chart drawn again
+   every few seconds keeps showing it; a mouse that leaves hides it, a finger's tap stays until the next tap. */
+function chartHover(box) {
+  if (!box._hov) {
+    box._hov = true;
+    var at = function (e) {
+      var w = box.querySelector(".plw");
+      if (!w) return;
+      var r = w.getBoundingClientRect();
+      if (!r.width) return;
+      box._hf = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      chartTip(box);
+    };
+    box.addEventListener("pointermove", at);
+    box.addEventListener("pointerdown", at);
+    box.addEventListener("pointerleave", function (e) {
+      if (e.pointerType === "touch") return;
+      box._hf = null;
+      chartTip(box);
+    });
+  }
+  chartTip(box);
+}
+
+function chartTip(box) {
+  var w = box.querySelector(".plw"),
+    cv = box._cv;
+  if (!w) return;
+  [].slice.call(w.querySelectorAll(".cvl,.ctip")).forEach(function (n) {
+    n.remove();
+  });
+  if (box._hf === null || box._hf === undefined || !cv) return;
+  var f = box._hf,
+    t = cv.t0 + f * (cv.t1 - cv.t0),
+    span = (cv.t1 - cv.t0) / 3600000,
+    rows = [];
+  cv.ser.forEach(function (s) {
+    var best = null;
+    s.pts.forEach(function (p) {
+      if (!best || Math.abs(p[0] - t) < Math.abs(best[0] - t)) best = p;
+    });
+    if (best) rows.push({ s: s, v: best[1] });
+  });
+  if (!rows.length) return;
+  var line = mk("div", "cvl");
+  line.style.left = (f * 100).toFixed(2) + "%";
+  w.appendChild(line);
+  var tip = mk("div", "ctip"),
+    when = new Date(t),
+    head = mk("div", "ctt2");
+  head.textContent =
+    span > 20
+      ? when.toLocaleDateString(LOC(), { weekday: "short", day: "numeric", month: "short" }) + " " + tfmt(when, { hour: "2-digit", minute: "2-digit" })
+      : tfmt(when, span < 1 ? { hour: "2-digit", minute: "2-digit", second: "2-digit" } : { hour: "2-digit", minute: "2-digit" });
+  tip.appendChild(head);
+  rows.forEach(function (r) {
+    var d = r.s.d,
+      row = mk("div", "", "<i></i><span></span><b></b>");
+    row.firstChild.style.background = d.c || CHCOL[r.s.i];
+    row.children[1].textContent = d.name || "";
+    row.lastChild.textContent = rdFormat(d, Math.round(r.v * 100) / 100, d.at ? "" : A(d.id).unit_of_measurement);
+    tip.appendChild(row);
+  });
+  if (f > 0.5) tip.style.right = ((1 - f) * 100 + 1).toFixed(2) + "%";
+  else tip.style.left = (f * 100 + 1).toFixed(2) + "%";
+  w.appendChild(tip);
 }
 
 /* The series a chart draws: all of them, or with `top` only the busiest ones, by their mean over the range (decision D-61), so eight machines are
@@ -899,7 +979,7 @@ function chartCard(sid, ds, r0, lims, title, top) {
   function rng() {
     return CHR[sid] || r0 || "24h";
   }
-  ["6h", "24h", "7d", "30d"].forEach(function (r) {
+  CH_RANGES.forEach(function (r) {
     var b = mk("div", "rbtn pane" + (r === rng() ? " act" : ""));
     b.textContent = r;
     b.addEventListener("click", function (e) {
@@ -958,28 +1038,38 @@ function chartCard(sid, ds, r0, lims, title, top) {
     });
   }
   load();
-  /* while the chart is on the page it is drawn again with the newest points, without the loading line: its history every CH_EVERY, its live
-     values (lv) every CH_LIVE */
-  var lives = ds.filter(function (d) {
-      return d.lv;
-    }),
+  /* while the chart is on the page it is drawn again with the newest points, without the loading line: its history every CH_EVERY, and the
+     values seen arriving every CH_LIVE when there are new ones (decision D-62) */
+  var srcs = ds
+      .filter(function (d) {
+        return d.id;
+      })
+      .map(liveSrc),
+    seen = -1,
     every = setInterval(function () {
       if (!card.isConnected) clearInterval(every);
       else if (document.visibilityState !== "hidden") load(true);
     }, CH_EVERY);
-  if (lives.length) {
-    var sample = function () {
-      lives.forEach(function (d) {
-        liveSample(d.lv);
-      });
-    };
-    sample();
-    reg(sample);
-    var quick = setInterval(function () {
-      if (!card.isConnected) clearInterval(quick);
-      else if (document.visibilityState !== "hidden" && lastData && rng() === lastRng) paint(withLive(lastData, ds), lastRng);
-    }, CH_LIVE);
-  }
+  var count = function () {
+    return srcs.reduce(function (n, src) {
+      var b = LIVEBUF[src.id + "|" + (src.at || "")];
+      return n + (b ? b.length + (b.length ? b[b.length - 1][0] : 0) : 0);
+    }, 0);
+  };
+  var sample = function () {
+    srcs.forEach(liveSample);
+  };
+  sample();
+  reg(sample);
+  var quick = setInterval(function () {
+    if (!card.isConnected) return clearInterval(quick);
+    if (document.visibilityState === "hidden" || !lastData || rng() !== lastRng) return;
+    var n = count();
+    /* the last-minute range moves with the clock even when no value changed */
+    if (n === seen && lastRng !== "1m") return;
+    seen = n;
+    paint(withLive(lastData, ds), lastRng);
+  }, CH_LIVE);
   /* its name beside the range buttons, so two charts of one section can be told apart */
   if (title) {
     var tt = mk("b", "ctt");

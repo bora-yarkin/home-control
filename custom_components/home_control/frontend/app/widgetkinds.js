@@ -382,6 +382,7 @@ registerWidget("chart", {
     box.appendChild(
       seg(
         [
+          ["1m", _T("mon_1_minute")],
           ["6h", _T("6_hours")],
           ["24h", _T("24_hours")],
           ["7d", _T("7_days")],

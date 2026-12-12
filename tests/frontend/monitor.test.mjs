@@ -407,3 +407,17 @@ test("a chart can draw only its busiest lines, keeping each line's colour", () =
   assert.equal(w.chartTop(ds, data, 0).length, 4, "no limit: all of them");
   assert.equal(w.chartTop(ds, data, 9).length, 4);
 });
+
+test("a chart adds the values it sees arrive, from its live source or its own entity", () => {
+  const w = world();
+  const sec = read("sections.js");
+  vm.runInContext(sec.slice(sec.indexOf("/* The key a series' points are kept under"), sec.indexOf("/* The history of series that may read attributes")), w);
+  vm.runInContext("var LIVEBUF = {};" + sec.slice(sec.indexOf("/* Where a series' live points come from"), sec.indexOf("function chartLoad")), w);
+  w.LIVEBUF["sensor.a|"] = [[5, 1], [20, 2], [30, 3]];
+  w.LIVEBUF["sensor.m|cpu"] = [[40, 9]];
+  const own = { id: "sensor.a" },
+    other = { id: "sensor.b", lv: { id: "sensor.m", at: "cpu" } };
+  const out = w.withLive({ "sensor.a": [[10, 0]], "sensor.b": [[10, 7]] }, [own, other]);
+  assert.deepEqual(plain(out["sensor.a"]), [[10, 0], [20, 2], [30, 3]], "own entity: only points after the recorded ones");
+  assert.deepEqual(plain(out["sensor.b"]), [[10, 7], [40, 9]], "live source used instead of the series' own entity");
+});

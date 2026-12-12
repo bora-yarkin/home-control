@@ -1797,7 +1797,7 @@ function monAlerts(page, every) {
 }
 
 /* ---- the Status widget (decision D-59): one verdict for a page ----
-   "Everything is fine", or how many things need a look and what they are, in words: the problems of the widgets on its page (whether or not they go to
+   "No problems", or how many problems and which, in words: the problems of the widgets on its page (whether or not they go to
    Attention) and, optionally, a list of sentences an entity publishes (wx.id, wx.at). */
 function statusLines(x, page) {
   var lines = monAlerts(page, true).map(function (a) {
