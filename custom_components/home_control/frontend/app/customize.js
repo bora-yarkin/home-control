@@ -38,12 +38,18 @@ function itemShown(d) {
 
 /* {state}, {name}, {attr:x}, {entity.id} and {entity.id:attr} in a state text. Only values are put in; nothing is evaluated. */
 function fillText(template, id, name) {
+  /* an attribute path that goes inside a list or an object ("disks.0.used_percent") is read with the readings' rules (app/monitor.js) */
+  var attr = function (eid, at) {
+    if (at.indexOf(".") < 0 || typeof rdPath !== "function") return domAttrText(eid, at);
+    var v = rdPath(A(eid), at);
+    return v === undefined || v === null || v === "" ? "–" : rdFormat({}, v, "");
+  };
   return String(template).replace(/\{([^{}]{1,120})\}/g, function (all, token) {
     var p = token.split(":");
     if (token === "state") return id ? domState(id) : "";
     if (token === "name") return name || "";
-    if (p[0] === "attr" && p[1]) return id ? domAttrText(id, p[1]) : "";
-    if (p[0].indexOf(".") > 0) return p[1] ? domAttrText(p[0], p[1]) : domState(p[0]);
+    if (p[0] === "attr" && p[1]) return id ? attr(id, p[1]) : "";
+    if (p[0].indexOf(".") > 0) return p[1] ? attr(p[0], p[1]) : domState(p[0]);
     return all;
   });
 }
@@ -385,6 +391,8 @@ function custPage(b, key) {
         return on ? _T("on_cap") : _T("off");
       })
     );
+    /* a widget draws its own content: state texts and the names of choices are for devices */
+    if (d.kind === "widget") return whenRows();
     box.appendChild(sep(_T("state_text"), "edit"));
     box.appendChild(hintRow(_T("state_text_hint")));
     box.appendChild(
@@ -393,6 +401,18 @@ function custPage(b, key) {
         else delete d.txt;
         save();
       }, 80)
+    );
+    box.appendChild(
+      insertValueRow(
+        function () {
+          return d.txt || "";
+        },
+        function (v) {
+          d.txt = v.slice(0, 80);
+          save();
+          redraw();
+        }
+      )
     );
     (d.txtif || []).forEach(function (x, i) {
       box.appendChild(
@@ -410,13 +430,22 @@ function custPage(b, key) {
       box.appendChild(
         pill("plus", _T("add_text_when"), {
           tap: function () {
-            (d.txtif = d.txtif || []).push({ c: { c: "state", id: d.id, is: "on" }, t: "{state}" });
-            save();
-            showPopup("cust-cond:" + key + ":txtif:" + (d.txtif.length - 1), true);
+            condDraft({
+              text: true,
+              tokens: true,
+              label: _T("state_text"),
+              onSave: function (c, t) {
+                (d.txtif = d.txtif || []).push({ c: c, t: t });
+                save();
+              },
+            });
           },
         })
       );
     optionNames(box, d, save);
+    whenRows();
+  }
+  function whenRows() {
     box.appendChild(sep(_T("show_only_when"), "clock"));
     (d.when || []).forEach(function (c, i) {
       box.appendChild(
@@ -427,13 +456,19 @@ function custPage(b, key) {
         })
       );
     });
-    if ((d.when || []).length < 4)
+    if ((d.when || []).length < 8)
       box.appendChild(
         pill("plus", _T("add_a_condition"), {
+          sub: function () {
+            return (d.when || []).length ? "" : _T("cond_always");
+          },
           tap: function () {
-            (d.when = d.when || []).push({ c: "between", from: "22:00", to: "07:00" });
-            save();
-            showPopup("cust-cond:" + key + ":when:" + (d.when.length - 1), true);
+            condDraft({
+              onSave: function (c) {
+                (d.when = d.when || []).push(c);
+                save();
+              },
+            });
           },
         })
       );
@@ -650,8 +685,14 @@ function myAlertsPage(b) {
     box.appendChild(
       pill("plus", _T("add_alert"), {
         tap: function () {
-          myAlertsSave(myAlerts().concat([{ c: { c: "state", id: "sun.sun", is: "below_horizon" }, t: _T("new_alert") }]));
-          showPopup("my-alert:" + (myAlerts().length - 1), true);
+          condDraft({
+            text: true,
+            tokens: true,
+            label: _T("alert_text"),
+            onSave: function (c, t) {
+              myAlertsSave(myAlerts().concat([{ c: c, t: t }]));
+            },
+          });
         },
       })
     );

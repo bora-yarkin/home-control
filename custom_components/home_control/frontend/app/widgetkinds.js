@@ -159,7 +159,8 @@ function widgetSettings(c) {
 /* Note: free text. */
 /* A note's text: a line that starts with ### is a heading, **words** are bold, a blank line starts a new paragraph. {entity_id} shows that entity's value as it is now, and {entity_id|1=Low|2=High} words
    chosen values (a value with no word is shown as it is). Written out as text nodes only, never as markup. */
-var NOTE_REF = /\{([a-z_]+\.[a-z0-9_]+)((?:\|[^|{}=]+=[^|{}]*)*)\}/g,
+/* {entity_id}, {entity_id:attribute.path} (decision D-55), with words per value after | */
+var NOTE_REF = /\{([a-z_]+\.[a-z0-9_]+)(?::([A-Za-z0-9_ -]{1,60}(?:\.[A-Za-z0-9_ -]{1,60}){0,4}))?(?:!(bytes|bps|dur|ago|pct))?((?:\|[^|{}=]+=[^|{}]*)*)\}/g,
   NOTE_HAS = new RegExp(NOTE_REF.source);
 
 /* The pieces of a line: [{b, t}] with the bold ones marked. */
@@ -192,9 +193,16 @@ function noteBlocks(txt) {
 
 /* The text of a note piece now: each {entity_id} is its value, a time without seconds, a number without a trailing .0, any other state in the dashboard's words; unavailable is a dash. */
 function noteSubst(t) {
-  return t.replace(NOTE_REF, function (m, id, words) {
+  return t.replace(NOTE_REF, function (m, id, at, fmt, words) {
     if (!svOk(id)) return "–";
-    var raw = String(V_(id)).trim(),
+    if (at) {
+      var av = typeof rdPath === "function" ? rdPath(A(id), at) : A(id)[at];
+      if (av === undefined || av === null || av === "") return "–";
+    }
+    /* !ago, !bytes, !dur ... write the value as a reading would (decision D-59) */
+    if (fmt && !words && typeof rdFormat === "function") return rdFormat({ f: fmt }, at ? av : V_(id), "");
+    if (at && !words) return typeof rdFormat === "function" ? rdFormat({}, av, "") : String(av);
+    var raw = String(at ? av : V_(id)).trim(),
       num = Number(raw),
       key = raw !== "" && isFinite(num) ? String(num) : raw,
       map = {};
@@ -250,7 +258,8 @@ registerWidget("note", {
     var txt = (x.txt || "").trim();
     if (!txt && !ed) return null;
     var c = mk("div", "notec pane");
-    if (txt) noteDraw(c, x.txt);
+    /* in a repeated popup {@...} is the tile's entity (decision D-54): named once, as the note is drawn */
+    if (txt) noteDraw(c, typeof REP === "string" && REP ? x.txt.replace(/\{@([a-z0-9_]{0,40})/g, "{" + REP + "$1") : x.txt);
     else {
       c.textContent = _T("empty_note_open_this_widget_s_setti");
       c.classList.add("dim");
@@ -279,6 +288,18 @@ registerWidget("note", {
         1000
       )
     );
+    box.appendChild(
+      insertValueRow(
+        function () {
+          return d.wx.txt || "";
+        },
+        function (v) {
+          d.wx.txt = v.slice(0, 1000);
+          save();
+        },
+        typeof repOfDev === "function" ? repOfDev(d) : null
+      )
+    );
     box.appendChild(hintRow(_T("note_text_hint")));
   },
 });
@@ -290,25 +311,45 @@ registerWidget("chart", {
   desc: _T("history_of_up_to_four_sensors"),
   sizes: ["m", "l"],
   size: "m",
+  /* Up to eight series, each an entity (or @ in a repeated popup) and optionally an attribute, with its own unit and format; w and p are lines at a warning and a problem limit (decision D-54). */
   clean: function (x) {
     var ds = [];
     (Array.isArray(x.ds) ? x.ds : []).forEach(function (s) {
       if (
-        ds.length < 4 &&
+        ds.length < 8 &&
         s &&
-        typeof s.id === "string" &&
-        ENTRE.test(s.id) &&
+        (typeof rdRefOk === "function" ? rdRefOk(s.id) : typeof s.id === "string" && ENTRE.test(s.id)) &&
         typeof s.name === "string" &&
         s.name &&
         s.name.length <= 40 &&
         ds.every(function (y) {
-          return y.id !== s.id;
+          return y.id !== s.id || (y.at || "") !== (s.at || "");
         })
-      )
-        ds.push({ id: s.id, name: s.name });
+      ) {
+        var o = { id: s.id, name: s.name };
+        if (typeof rdClean === "function") {
+          var r = rdClean(s, {});
+          ["at", "u", "f", "dp"].forEach(function (k) {
+            if (r[k] !== undefined) o[k] = r[k];
+          });
+          /* live values from another source, drawn after the recorded history (decision D-60) */
+          if (s.lv && typeof s.lv === "object" && rdRefOk(s.lv.id)) {
+            o.lv = { id: s.lv.id };
+            if (typeof s.lv.at === "string" && RDPATH.test(s.lv.at)) o.lv.at = s.lv.at;
+          }
+        }
+        ds.push(o);
+      }
     });
     var o = { ds: ds };
     if (CHH[x.r]) o.r = x.r;
+    /* draw only the busiest few series (decision D-61) */
+    var top = Math.round(Number(x.top));
+    if (top >= 1 && top <= 7) o.top = top;
+    ["w", "p"].forEach(function (k) {
+      var n = Number(x[k]);
+      if (x[k] !== "" && x[k] !== null && x[k] !== undefined && isFinite(n) && Math.abs(n) <= 1e15) o[k] = n;
+    });
     return o;
   },
   draw: function (d, x, ed) {
@@ -320,22 +361,49 @@ registerWidget("chart", {
         },
       });
     }
-    return chartCard(d.wid, x.ds, x.r);
+    var ds = x.ds
+      .map(function (s) {
+        var o = Object.assign({}, s, { id: typeof rdId === "function" ? rdId(s.id) : s.id });
+        if (s.lv) o.lv = { id: rdId(s.lv.id), at: s.lv.at };
+        return o;
+      })
+      .filter(function (s) {
+        return s.id && S(s.id);
+      });
+    if (!ds.length) return ed ? pill("info", _T("mon_not_found"), {}) : null;
+    var lims = [];
+    if (x.w !== undefined) lims.push({ v: x.w, k: "w" });
+    if (x.p !== undefined) lims.push({ v: x.p, k: "p" });
+    /* the range picked on a repeated popup is kept for that entity's chart */
+    return chartCard(d.wid + (typeof REP === "string" && REP ? "_" + REP.replace(/[^a-z0-9]/g, "") : ""), ds, x.r, lims, d.name && d.name !== _T("chart") ? d.name : "", x.top || 0);
   },
   settings: function (box, d, save) {
+    var rep = typeof repOfDev === "function" ? repOfDev(d) : null;
+    var rngNames = {
+      "1m": _T("mon_1_minute"),
+      "5m": _T("mon_5_minutes"),
+      "30m": _T("mon_30_minutes"),
+      "1h": _T("mon_1_hour"),
+      "6h": _T("6_hours"),
+      "24h": _T("24_hours"),
+      "7d": _T("7_days"),
+      "30d": _T("30_days"),
+    };
     box.appendChild(
-      seg(
-        [
-          ["6h", _T("6_hours")],
-          ["24h", _T("24_hours")],
-          ["7d", _T("7_days")],
-          ["30d", _T("30_days")],
-        ],
-        d.wx.r || "24h",
+      dropRow(
+        _T("time_range"),
+        CH_RANGES,
+        function () {
+          return d.wx.r || "24h";
+        },
         function (v) {
           d.wx.r = v;
           delete CHR[d.wid];
           save();
+        },
+        "clock",
+        function (v) {
+          return rngNames[v];
         }
       )
     );
@@ -343,36 +411,150 @@ registerWidget("chart", {
       box.appendChild(
         pill("thermo", s.name, {
           sub: function () {
-            return s.id + " · " + _T("tap_to_remove");
+            return (s.id.charAt(0) === "@" ? (s.id === "@" ? _T("mon_this_tile") : _T("mon_related", { x: s.id.slice(1) })) : s.id) + (s.at ? " · " + s.at : "");
           },
           tap: function () {
-            d.wx.ds.splice(i, 1);
-            save();
+            showPopup("chart-series:" + chartKey(d) + ":" + i, true);
           },
         })
       );
     });
-    if (d.wx.ds.length < 4)
+    if (d.wx.ds.length < 8)
       box.appendChild(
         pill("plus", _T("add_a_sensor"), {
           tap: function () {
-            pickEntity(
-              _T("add_a_sensor"),
-              ["sensor"],
-              null,
-              function (id) {
-                d.wx.ds.push({ id: id, name: (A(id).friendly_name || id).slice(0, 40) });
-                save();
+            var add = function (id) {
+              var sample = typeof rdSample === "function" ? rdSample(id, rep) : id;
+              d.wx.ds.push({ id: id, name: ((sample && A(sample).friendly_name) || id).slice(0, 40) });
+              save();
+            };
+            if (!rep) {
+              pickEntity(_T("add_a_sensor"), allDomains(), null, add);
+              return;
+            }
+            askSheet(_T("add_a_sensor"), [
+              {
+                label: _T("mon_this_tile"),
+                fn: function () {
+                  add("@");
+                },
               },
-              d.wx.ds.map(function (s) {
-                return s.id;
-              })
-            );
+              {
+                label: _T("mon_related_pick"),
+                fn: function () {
+                  repRelatedPick(rep, function (suffix) {
+                    add("@" + suffix);
+                  });
+                },
+              },
+              {
+                label: _T("mon_another_entity"),
+                fn: function () {
+                  pickEntity(_T("add_a_sensor"), allDomains(), null, add);
+                },
+              },
+            ]);
           },
         })
       );
+    if (d.wx.ds.length > 1)
+      box.appendChild(
+        dropRow(
+          _T("mon_chart_top"),
+          [0, 1, 2, 3, 4, 5],
+          function () {
+            return d.wx.top || 0;
+          },
+          function (v) {
+            if (v) d.wx.top = v;
+            else delete d.wx.top;
+            save();
+          },
+          "thermo",
+          function (v) {
+            return v ? _T("mon_chart_top_n", { n: v }) : _T("mon_chart_top_all");
+          }
+        )
+      );
+    box.appendChild(sep(_T("mon_limit_lines"), "tune"));
+    [
+      ["w", _T("mon_warn_at")],
+      ["p", _T("mon_problem_at")],
+    ].forEach(function (k) {
+      box.appendChild(
+        limitRow(k[1], d.wx[k[0]], function (v) {
+          if (v === null) delete d.wx[k[0]];
+          else d.wx[k[0]] = v;
+          save();
+        })
+      );
+    });
   },
 });
+
+/* A chart's place, to open the settings of one of its series: "page~section~widget". */
+function chartKey(d) {
+  var found = "";
+  ["home"].concat(Object.keys(UIROOM || {})).forEach(function (p) {
+    secOrder(scopeKey(p)).forEach(function (s) {
+      if (!found && (s.devs || []).indexOf(d) >= 0) found = p + "~" + s.id + "~" + d.wid;
+    });
+  });
+  return found;
+}
+
+/* One series of a chart: its name, what it reads and how it is written. `key` is "page~section~widget:index". */
+function chartSeriesPage(b, key) {
+  var q = key.split(":"),
+    at = q[0].split("~"),
+    d = widgetOfSection(at[0], at[1], at[2]),
+    s = d && d.wx.ds[+q[1]];
+  if (!s) return;
+  var box = mk("div"),
+    rep = typeof repOfDev === "function" ? repOfDev(d) : null;
+  b.appendChild(box);
+  function save() {
+    uiChanged();
+    redrawBox(box, draw);
+  }
+  function draw() {
+    box.appendChild(
+      textRow("edit", _T("act_name"), s.name, function (v) {
+        if (v.trim()) {
+          s.name = v.trim().slice(0, 40);
+          uiChanged();
+        }
+      }, 40)
+    );
+    var sample = rdSample(s.id, rep);
+    if (sample) {
+      rdAttrRow(box, s, save, sample, "value");
+      rdFormatRows(box, s, save);
+      if (s.at) box.appendChild(hintRow(_T("mon_attr_history_day")));
+    }
+    /* live values from another entity or attribute, for a sensor the recorder keeps only now and then (decision D-60) */
+    box.appendChild(sep(_T("mon_live_from"), "play"));
+    box.appendChild(hintRow(_T("mon_live_from_hint")));
+    var lv = (s.lv = s.lv || {});
+    rdEntityRow(box, lv, function () {
+      if (!lv.id) delete s.lv;
+      save();
+    }, { rep: rep, label: _T("mon_live_from"), icon: "play" });
+    var lsample = lv.id ? rdSample(lv.id, rep) : "";
+    if (lsample) rdAttrRow(box, lv, save, lsample, "value");
+    if (!lv.id) delete s.lv;
+    box.appendChild(
+      pill("trash", _T("remove_word"), {
+        tap: function () {
+          d.wx.ds.splice(+q[1], 1);
+          uiChanged();
+          popBack();
+        },
+      })
+    );
+  }
+  draw();
+}
 
 /* Security, Energy and Cameras: overviews built from the home's own entities (drawn in security.js and camera.js). */
 registerWidget("security", {
@@ -492,6 +674,7 @@ registerWidget("alerts", {
       ["lock", _T("lock_offline"), "lock"],
       ["climate", _T("air_conditioner_offline"), "ac"],
       ["lights", _T("light_unavailable"), "lights"],
+      ["monitor", _T("mon_alerts_widgets"), "info"],
     ].forEach(function (a) {
       box.appendChild(
         pill(a[2], a[1], {

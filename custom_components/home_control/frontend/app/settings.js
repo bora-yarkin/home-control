@@ -105,11 +105,13 @@ var CATS = [
   ["data", _T("backup_and_about"), "stg-data", "sd"],
 ];
 
-/* The five groups Settings is in: what a category belongs to. A category a plugin adds is under Plugins. */
+/* The groups Settings is in (decision D-58): what a category belongs to. A category a plugin adds is under Plugins. */
 var CAT_GROUPS = [
   ["display", "stg_group_display", ["appearance", "look", "wall"]],
-  ["dashboard", "stg_group_dashboard", ["dev", "types", "lgroups", "areas", "share", "effects"]],
-  ["people", "stg_group_people", ["access", "notify", "myalerts"]],
+  ["dashboard", "stg_group_dashboard", ["dev", "types"]],
+  ["lights", "stg_group_lights", ["lgroups", "areas", "effects", "share"]],
+  ["alerts", "stg_group_alerts", ["myalerts", "notify"]],
+  ["people", "stg_group_people", ["access"]],
   ["data", "stg_group_data", ["hist", "data"]],
   ["plugins", "stg_group_plugins", null],
 ];
@@ -124,7 +126,7 @@ function catGroup(id) {
 /* A line under each settings category: what is inside, or its current state. */
 function stgNavSub(id) {
   if (PLUGIN_SETTINGS[id]) return PLUGIN_SETTINGS[id].sub ? PLUGIN_SETTINGS[id].sub() : "";
-  if (id === "appearance") return themeLight() ? _T("light") : _T("dark");
+  if (id === "appearance") return (themeLight() ? _T("light") : _T("dark")) + " · " + _T("stg_only_you");
   if (id === "look") return _T("look_sub");
   if (id === "types") return _T("types_sub");
   if (id === "myalerts") return _T("my_alerts_sub");

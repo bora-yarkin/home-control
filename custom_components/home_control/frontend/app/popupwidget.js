@@ -53,10 +53,11 @@ function popupItems(scope, wid) {
 }
 
 /* The popup itself: its devices and widgets drawn exactly as a Section draws them. */
-function popupBody(b, scope, wid, name) {
+function popupBody(b, scope, wid, name, rep) {
   var s = popupSection(scope, wid),
     was = CURSCOPE,
-    sec = CURSEC;
+    sec = CURSEC,
+    wasRep = REP;
   if (!s || !popupItems(scope, wid).length) {
     b.appendChild(hintRow(_T("popup_empty")));
     if (ISADMIN)
@@ -71,6 +72,8 @@ function popupBody(b, scope, wid, name) {
   }
   CURSCOPE = scopeKey(scope);
   CURSEC = s;
+  /* a repeated popup is drawn for one entity: `@` in its widgets is that entity (app/monitor.js) */
+  if (rep) REP = rep;
   try {
     var rows = [];
     popupItems(scope, wid).forEach(function (d) {
@@ -88,6 +91,7 @@ function popupBody(b, scope, wid, name) {
   } finally {
     CURSCOPE = was;
     CURSEC = sec;
+    REP = wasRep;
   }
 }
 
@@ -127,13 +131,14 @@ function popupList(box, scope, s, redraw, add) {
 }
 
 /* The widget's settings: what is in the popup, in its order, and Add. */
-function popupSettings(box, d, redraw) {
+function popupSettings(box, d, save) {
   var scope = popupScope(d);
   if (!scope) return;
-  box.appendChild(hintRow(_T("popup_settings_hint")));
-  popupList(box, scope, popupSection(scope, d.wid), redraw, function () {
+  box.appendChild(hintRow(_T(d.wx.rep ? "mon_repeat_popup_hint" : "popup_settings_hint")));
+  popupList(box, scope, popupSection(scope, d.wid), save, function () {
     popupAddTo(scope, d.wid, d.name);
   });
+  repSettings(box, d, save);
 }
 
 /* ---- blocks added to a device's popup (decision D-47) ----
@@ -182,10 +187,16 @@ registerWidget("popup", {
   desc: _T("popup_widget_desc"),
   sizes: [],
   size: "row",
-  clean: function () {
-    return {};
+  /* repeated, it is a grid of tiles as wide as the page (decision D-54) */
+  wide: function (d) {
+    return !!(d.wx && d.wx.rep);
+  },
+  clean: function (x) {
+    var rep = typeof repClean === "function" ? repClean(x.rep) : null;
+    return rep ? { rep: rep } : {};
   },
   draw: function (d) {
+    if (d.wx && d.wx.rep) return repTiles(d, secKey());
     var scope = secKey(),
       lit = function () {
         return popupItems(scope, d.wid).filter(function (x) {

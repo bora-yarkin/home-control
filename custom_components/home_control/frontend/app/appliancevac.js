@@ -1051,6 +1051,19 @@ function vacapZonePage(b, aid) {
     );
   }
   b.appendChild(hintRow(_T("vacap_zones_hint")));
+  b.appendChild(
+    pill("play", _T("vacap_pick_action"), {
+      sub: function () {
+        return z.action || _T("ap_not_set");
+      },
+      tap: function () {
+        servicePick(z.action, function (s) {
+          z.action = s;
+          keep();
+        });
+      },
+    })
+  );
   field("vacap_action", "action", /^[a-z_]+\.[a-z0-9_]+$/, 80);
   b.appendChild(sep(_T("vacap_data"), "edit"));
   b.appendChild(
@@ -1177,6 +1190,19 @@ function vacapItemPage(b, key, list) {
     b.appendChild(
       flagPill("repeat", _T("vacap_each_room"), x, "each", function (on) {
         return on ? _T("vacap_each_room_on") : _T("off");
+      })
+    );
+    b.appendChild(
+      pill("play", _T("vacap_pick_action"), {
+        sub: function () {
+          return x.action || _T("ap_not_set");
+        },
+        tap: function () {
+          servicePick(x.action, function (s) {
+            x.action = s;
+            uiChanged();
+          });
+        },
       })
     );
     field("vacap_action", x.action, function (v) { if (/^[a-z_]+\.[a-z0-9_]+$/.test(v)) x.action = v; else toast(_T("vacap_bad_value")); }, 80, "vacap_action_hint");

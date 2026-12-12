@@ -561,6 +561,22 @@ function profileSettings(box, d, key) {
         })
       );
     });
+    /* the door's sound during a call, when the call indicator does not publish it (docs/intercom-contract.md, decision D-57) */
+    box.appendChild(
+      textRow("edit", _T("px_listen_path"), (d.ix && d.ix.listen) || "", function (v) {
+        v = v.trim();
+        if (v && !(/^\/api\/[A-Za-z0-9_.\/-]{1,200}$/.test(v) && v.indexOf("..") < 0)) {
+          toast(_T("px_listen_path_bad"));
+          return;
+        }
+        d.ix = d.ix || {};
+        if (v) d.ix.listen = v;
+        else delete d.ix.listen;
+        if (!Object.keys(d.ix).length) delete d.ix;
+        uiChanged();
+      }, 200)
+    );
+    box.appendChild(hintRow(_T("px_listen_path_hint")));
   }
   if (d.kind === "light" && d.id)
     box.appendChild(

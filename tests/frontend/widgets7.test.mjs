@@ -48,13 +48,13 @@ test("a readings section keeps its sensors, each now a tile, and its hidden ones
   assert.deepEqual(out[0].devs.map((d) => [d.id, d.sz, !!d.hide]), [["sensor.a", "s", false], ["sensor.b", "s", true]]);
 });
 
-test("a chart section is a chart widget with its sensors (at most four, once each) and its range", () => {
-  const sensors = ["a", "b", "c", "d", "e"].map((x) => dev("sensor." + x, "sensor"));
+test("a chart section is a chart widget with its sensors (at most eight since decision D-54, once each) and its range", () => {
+  const sensors = ["a", "b", "c", "d", "e", "f", "g", "h", "i"].map((x) => dev("sensor." + x, "sensor"));
   const out = plain(world().cleanLayout([{ id: "c1", k: "chart", r: "7d", devs: [...sensors, dev("sensor.a", "sensor")] }]));
   const [w] = out[0].devs;
   assert.equal(w.kind, "widget");
   assert.equal(w.w, "chart");
-  assert.deepEqual(w.wx.ds.map((s) => s.id), ["sensor.a", "sensor.b", "sensor.c", "sensor.d"]);
+  assert.deepEqual(w.wx.ds.map((s) => s.id), ["sensor.a", "sensor.b", "sensor.c", "sensor.d", "sensor.e", "sensor.f", "sensor.g", "sensor.h"]);
   assert.equal(w.wx.r, "7d");
   assert.equal(out[0].r, undefined);
 });

@@ -112,6 +112,12 @@ function actEdit(a, done) {
   showPopup("act-edit", true);
 }
 
+/* Choosing one action of Home Assistant from the searchable list, for a place that keeps only its name ("domain.service"). */
+function servicePick(current, cb) {
+  ACTEDIT = { a: { t: "do", s: current || "" }, done: null, onPick: cb };
+  showPopup("act-pick", true);
+}
+
 /* One value of a field, as the action wants it: JSON where it reads as JSON, else the text. */
 function actValue(text) {
   var t = String(text).trim();
@@ -251,23 +257,25 @@ function actEditPage(b) {
           )
         );
     });
-    box.appendChild(sep(_T("act_data"), "edit"));
-    box.appendChild(
-      areaRow(
-        _T("act_data"),
-        a.d && Object.keys(a.d).length ? JSON.stringify(a.d, null, 2) : "",
-        function (v) {
-          try {
-            var o = JSON.parse(v || "{}");
-            if (!o || typeof o !== "object" || Array.isArray(o) || JSON.stringify(o).length > 1000) throw new Error("not usable");
-            a.d = o;
-          } catch (e) {
-            toast(_T("act_bad_data"));
-          }
-        },
-        1000
-      )
-    );
+    /* the fields above are the action's own; the whole data as JSON is for what they do not cover (decision D-57) */
+    iconFold(box, "actjson", _T("act_advanced"), a.d && Object.keys(a.d).length ? _T("act_data") : _T("off"), "edit", function (fb) {
+      fb.appendChild(
+        areaRow(
+          _T("act_data"),
+          a.d && Object.keys(a.d).length ? JSON.stringify(a.d, null, 2) : "",
+          function (v) {
+            try {
+              var o = JSON.parse(v || "{}");
+              if (!o || typeof o !== "object" || Array.isArray(o) || JSON.stringify(o).length > 1000) throw new Error("not usable");
+              a.d = o;
+            } catch (e) {
+              toast(_T("act_bad_data"));
+            }
+          },
+          1000
+        )
+      );
+    });
     box.appendChild(sep(_T("act_name"), "edit"));
     box.appendChild(
       textRow(
@@ -339,6 +347,12 @@ function actPickPage(b) {
             return x[0];
           },
           tap: function () {
+            if (K.onPick) {
+              ACTEDIT = null;
+              K.onPick(x[0]);
+              popBack();
+              return;
+            }
             if (K.a.s !== x[0]) delete K.a.d;
             K.a.s = x[0];
             popBack();

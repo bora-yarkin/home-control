@@ -127,7 +127,7 @@ test("an offline lock needs attention, whether or not it is on a page, and the k
   };
   assert.deepEqual(run([]).map((a) => Array.from(a)), [["Front door is offline", "function"], ["Shed lock is offline", "object"]]);
   assert.equal(run(["lock"]).length, 0);
-  assert.match(status, /ALERT_KEYS = \["battery", "vacuum", "camera", "lock", "climate", "lights"\]/);
+  assert.match(status, /ALERT_KEYS = \["battery", "vacuum", "camera", "lock", "climate", "lights", "monitor"\]/);
 });
 
 test("the Attention chip and tile of the header open a popup of the details", () => {

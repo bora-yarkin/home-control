@@ -295,6 +295,13 @@ registerWidget("vacuum", {
 });
 
 /* ---- Power ring ---- */
+/* A reading of a ring or a sparkline (decision D-54): the entity (or @ in a repeated popup), and what is read of it. Older settings with only a sensor stay as they were. */
+function wxReading(x) {
+  var o = {};
+  if (typeof rdRefOk === "function" ? rdRefOk(x.id) : wxEntity(x, ["sensor"])) o.id = x.id;
+  return typeof rdClean === "function" ? rdClean(x, o) : o;
+}
+
 registerWidget("ring", {
   title: _T("power_ring"),
   icon: "plug",
@@ -302,39 +309,45 @@ registerWidget("ring", {
   sizes: ["xs", "s"],
   size: "s",
   clean: function (x) {
-    var o = {},
-      id = wxEntity(x, ["sensor"]),
+    var o = wxReading(x),
       mx = Number(x.max);
-    if (id) o.id = id;
-    if (isFinite(mx) && mx > 0 && mx <= 1000000) o.max = mx;
+    if (isFinite(mx) && mx > 0 && mx <= 1e15) o.max = mx;
     return o;
   },
   draw: function (d, x, ed) {
-    if (!x.id || !wxVisible(x.id)) return ed && !x.id ? pill("plug", _T("choose_a_sensor"), {}) : null;
-    var id = x.id,
-      t = wxTile("ringw"),
+    var id = rdId(x.id);
+    if (!x.id || (id && !wxVisible(id))) return ed && !x.id ? pill("plug", _T("choose_a_sensor"), {}) : null;
+    var t = wxTile("ringw"),
       R = 26,
       L = 2 * Math.PI * R,
-      g = mk("div", "rg2");
+      g = mk("div", "rg2"),
+      sub = mk("i", "monst");
     g.innerHTML =
       "<svg viewBox='0 0 64 64'><circle class='bg' cx='32' cy='32' r='" + R + "'/><circle class='fg' cx='32' cy='32' r='" + R +
       "' stroke-dasharray='" + L.toFixed(1) + "' stroke-dashoffset='" + L.toFixed(1) + "' transform='rotate(-90 32 32)'/></svg><b></b>";
     t.appendChild(g);
-    t.appendChild(mk("span")).textContent = entName(id);
+    t.appendChild(mk("span")).textContent = x.id.charAt(0) === "@" || d.name !== _T("power_ring") ? d.name : entName(id);
+    t.appendChild(sub);
     var fg = g.querySelector(".fg"),
       vl = g.querySelector("b");
     function up() {
-      var v = Number(V_(id)),
-        f = isFinite(v) && x.max ? Math.max(0, Math.min(1, v / x.max)) : 0;
+      var s = rdStatus(x, id),
+        v = Number(s.v),
+        f = s.k !== "off" && s.k !== "none" && isFinite(v) && x.max ? Math.max(0, Math.min(1, v / x.max)) : 0;
       fg.setAttribute("stroke-dashoffset", (L * (1 - f)).toFixed(1));
-      vl.textContent = readText(id);
+      vl.textContent = rdText(x, id, s);
+      sub.textContent = rdStaleText(s);
+      t.classList.remove("mon-p", "mon-w", "mon-s", "off");
+      var c = rdClass(s);
+      if (c) t.classList.add(c);
     }
     up();
     reg(up);
+    if (x.st) wxEvery(t, 30000, up);
     return t;
   },
   settings: function (box, d, save) {
-    wxPick(box, d, _T("sensor"), "plug", ["sensor"], save);
+    rdSettings(box, d.wx, save, { rep: repOfDev(d), key: d.wid });
     box.appendChild(
       numRow(
         "plug",
@@ -346,7 +359,7 @@ registerWidget("ring", {
           save();
         },
         0,
-        1000000
+        1e15
       )
     );
   },
@@ -360,28 +373,37 @@ registerWidget("sparkline", {
   sizes: ["s", "m"],
   size: "s",
   clean: function (x) {
-    var o = {},
-      id = wxEntity(x, ["sensor"]);
-    if (id) o.id = id;
+    var o = wxReading(x);
     if (x.r === "6h" || x.r === "24h" || x.r === "7d") o.r = x.r;
     return o;
   },
   draw: function (d, x, ed) {
-    if (!x.id || !wxVisible(x.id)) return ed && !x.id ? pill("thermo", _T("choose_a_sensor"), {}) : null;
-    var id = x.id,
-      t = wxTile("spark"),
+    var id = rdId(x.id);
+    if (!x.id || (id && !wxVisible(id))) return ed && !x.id ? pill("thermo", _T("choose_a_sensor"), {}) : null;
+    var t = wxTile("spark"),
       v = mk("b"),
-      pl = mk("div", "pl");
+      pl = mk("div", "pl"),
+      sub = mk("i", "monst");
     t.appendChild(v);
     t.appendChild(pl);
-    t.appendChild(mk("span")).textContent = entName(id);
+    t.appendChild(mk("span")).textContent = x.id.charAt(0) === "@" || d.name !== _T("sensor_sparkline") ? d.name : entName(id);
+    t.appendChild(sub);
     function up() {
-      v.textContent = readText(id);
+      var s = rdStatus(x, id);
+      v.textContent = rdText(x, id, s);
+      sub.textContent = rdStaleText(s);
+      t.classList.remove("mon-p", "mon-w", "mon-s", "off");
+      var c = rdClass(s);
+      if (c) t.classList.add(c);
     }
     up();
     reg(up);
-    chartLoad([id], x.r || "24h", function (data) {
-      var pts = (data && data[id]) || [];
+    if (x.st) wxEvery(t, 30000, up);
+    var series = { id: id, at: x.at },
+      rng = x.r || "24h";
+    if (!id) return t;
+    seriesLoad([series], x.at && CHH[rng] > SERIES_ATTR_H ? "24h" : rng, function (data) {
+      var pts = (data && data[seriesKey(series)]) || [];
       if (pts.length < 2) {
         pl.textContent = _T("no_history_yet");
         return;
@@ -400,7 +422,7 @@ registerWidget("sparkline", {
     return t;
   },
   settings: function (box, d, save) {
-    wxPick(box, d, _T("sensor"), "thermo", ["sensor"], save);
+    rdSettings(box, d.wx, save, { rep: repOfDev(d), key: d.wid });
     box.appendChild(
       seg(
         [
@@ -767,10 +789,12 @@ registerWidget("folder", {
     (Array.isArray(x.ids) ? x.ids : []).forEach(function (id) {
       if (ids.length < 12 && typeof id === "string" && ENTRE.test(id) && FOLDER_DOMS.indexOf(id.split(".")[0]) >= 0 && ids.indexOf(id) < 0) ids.push(id);
     });
-    return { ids: ids };
+    /* or filled by itself with every entity whose id starts with a text (decision D-54) */
+    var rep = typeof repClean === "function" ? repClean(x.rep) : null;
+    return rep ? { ids: ids, rep: { pre: rep.pre, has: rep.has, ex: rep.ex } } : { ids: ids };
   },
   draw: function (d, x, ed) {
-    var ids = x.ids.filter(wxVisible);
+    var ids = folderIds(x).filter(wxVisible);
     if (!ids.length && !ed) return null;
     var t = wxTile("fold", function () {
         showPopup("wfolder:" + secKey() + ":" + CURSEC.id + ":" + d.wid, true);
@@ -784,6 +808,15 @@ registerWidget("folder", {
     return t;
   },
   settings: function (box, d, save) {
+    repSettings(box, d, function () {
+      if (d.wx.rep) {
+        Object.keys(d.wx.rep).forEach(function (k) {
+          if (["pre", "has", "ex"].indexOf(k) < 0) delete d.wx.rep[k];
+        });
+      }
+      save();
+    }, true);
+    if (d.wx.rep) return;
     d.wx.ids.forEach(function (id, i) {
       box.appendChild(
         pill(folderIcon(id), entName(id), {
@@ -811,12 +844,22 @@ registerWidget("folder", {
   },
 });
 
+/* The entities of a folder: the ones chosen, or every one its repeat finds that a folder can switch or run. */
+function folderIds(x) {
+  if (!x.rep || typeof repMatches !== "function") return x.ids;
+  return repMatches(x.rep)
+    .filter(function (id) {
+      return FOLDER_DOMS.indexOf(dom(id)) >= 0;
+    })
+    .slice(0, 40);
+}
+
 /* The folder's contents, opened from its tile. `key` is "page:section:widget". */
 function folderPage(b, key) {
   var q = key.split(":"),
     d = widgetOfSection(q[0], q[1], q[2]);
   if (!d) return;
-  d.wx.ids.forEach(function (id) {
+  folderIds(d.wx).forEach(function (id) {
     if (!S(id) || !wxVisible(id)) return;
     b.appendChild(
       pill(folderIcon(id), entName(id), {

@@ -358,6 +358,23 @@ function readTile(d) {
   var t = mk("div", "gb pane wgt w-" + sizeOf(d), "<b></b><span></span>"),
     b = t.firstChild;
   t.lastChild.textContent = d.name || d.id;
+  /* a tile with reading settings (decision D-54): an attribute, a format, limits and staleness */
+  if (d.rd && typeof rdStatus === "function") {
+    var sub = mk("i", "monst");
+    t.appendChild(sub);
+    var upr = function () {
+      var s = rdStatus(d.rd, d.id);
+      b.textContent = rdText(d.rd, d.id, s);
+      sub.textContent = rdStaleText(s);
+      t.classList.remove("mon-p", "mon-w", "mon-s", "off");
+      var c = rdClass(s);
+      if (c) t.classList.add(c);
+    };
+    upr();
+    reg(upr);
+    if (d.rd.st) wxEvery(t, 30000, upr);
+    return t;
+  }
   function up() {
     b.textContent = readText(d.id);
   }
@@ -492,13 +509,62 @@ function cameraLive(d) {
 /* Chart: history of up to four sensors, drawn from Home Assistant's recorder. */
 var CHC = {},
   CHR = {},
-  CHCOL = ["var(--ch1)", "var(--ch2)", "var(--ch3)", "var(--ch4)"],
-  CHH = { "6h": 6, "24h": 24, "7d": 168, "30d": 720 };
+  CHCOL = ["var(--ch1)", "var(--ch2)", "var(--ch3)", "var(--ch4)", "var(--ch5)", "var(--ch6)", "var(--ch7)", "var(--ch8)"],
+  /* the short ranges show mostly the points the page has seen arrive, for watching a value live (decision D-62) */
+  CHH = { "1m": 1 / 60, "5m": 5 / 60, "30m": 0.5, "1h": 1, "6h": 6, "24h": 24, "7d": 168, "30d": 720 },
+  CH_RANGES = ["1m", "5m", "30m", "1h", "6h", "24h", "7d", "30d"],
+  /* how long loaded history is used again; a chart on the page draws itself again every CH_EVERY, so it follows the data (decision D-59) */
+  CH_FRESH = 50000,
+  CH_EVERY = 60000,
+  /* a series with live values (lv) is drawn again every CH_LIVE with the points seen since the page opened */
+  CH_LIVE = 5000,
+  LIVEBUF = {},
+  LIVEBUF_MAX = 4000;
+
+/* The live points of a source ({id, at}) seen while the page is open: one per change of the entity, at its update time. Kept for the page, not saved. */
+function liveSample(src) {
+  var key = src.id + "|" + (src.at || ""),
+    s = S(src.id);
+  if (!s) return;
+  var t = Date.parse(s.last_updated),
+    v = Number(src.at ? rdPath(s.attributes || {}, src.at) : s.state),
+    buf = (LIVEBUF[key] = LIVEBUF[key] || []);
+  if (!isFinite(t) || !isFinite(v) || (buf.length && buf[buf.length - 1][0] >= t)) return;
+  buf.push([t, v]);
+  if (buf.length > LIVEBUF_MAX) buf.splice(0, buf.length - LIVEBUF_MAX);
+}
+
+/* Where a series' live points come from: its live source (lv), or the series' own entity. */
+function liveSrc(d) {
+  return d.lv || { id: d.id, at: d.at };
+}
+
+/* History with the live points after it: the recorder keeps what it keeps (for some sensors ten-minute values), the page adds what it has seen since. */
+function withLive(data, ds) {
+  if (!data) return data;
+  var out = {};
+  Object.keys(data).forEach(function (k) {
+    out[k] = data[k];
+  });
+  ds.forEach(function (d) {
+    if (!d.id) return;
+    var k = seriesKey(d),
+      src = liveSrc(d),
+      hist = data[k] || [],
+      last = hist.length ? hist[hist.length - 1][0] : 0;
+    out[k] = hist.concat(
+      (LIVEBUF[src.id + "|" + (src.at || "")] || []).filter(function (p) {
+        return p[0] > last;
+      })
+    );
+  });
+  return out;
+}
 
 function chartLoad(ids, rng, cb) {
   var key = ids.join(",") + rng,
     c = CHC[key];
-  if (c && Date.now() - c.t < 120000) {
+  if (c && Date.now() - c.t < CH_FRESH) {
     cb(c.d);
     return;
   }
@@ -567,33 +633,135 @@ function chartLoad(ids, rng, cb) {
     });
 }
 
+/* The key a series' points are kept under: the entity, or the entity and the attribute it reads. */
+function seriesKey(x) {
+  return x.at ? x.id + "|" + x.at : x.id;
+}
+
+/* The history of series that may read attributes (decision D-54). States come from chartLoad; an attribute needs the states with their attributes, which are large,
+   so it is read for at most a day (SERIES_ATTR_H) and left out of longer ranges. `cb(data)` gets the points by seriesKey, or null when nothing could be loaded. */
+var SERIES_ATTR_H = 24;
+
+function seriesLoad(series, rng, cb) {
+  var plain = [],
+    attr = [];
+  series.forEach(function (x) {
+    if (!x.id) return;
+    if (x.at) {
+      if (CHH[rng] <= SERIES_ATTR_H && attr.indexOf(x.id) < 0) attr.push(x.id);
+    } else if (plain.indexOf(x.id) < 0) plain.push(x.id);
+  });
+  var out = {},
+    left = (plain.length ? 1 : 0) + (attr.length ? 1 : 0),
+    failed = false;
+  function done() {
+    if (--left > 0) return;
+    cb(failed && !Object.keys(out).length ? null : out);
+  }
+  if (!left) return cb(out);
+  if (plain.length)
+    chartLoad(plain, rng, function (d) {
+      if (!d) failed = true;
+      else
+        plain.forEach(function (id) {
+          out[id] = d[id] || [];
+        });
+      done();
+    });
+  if (attr.length) {
+    var key = "a:" + attr.join(",") + rng,
+      c = CHC[key];
+    var pick = function (raw) {
+      series.forEach(function (x) {
+        if (!x.at || attr.indexOf(x.id) < 0) return;
+        var pts = [];
+        ((raw && raw[x.id]) || []).forEach(function (p) {
+          var t = (p.lu || p.lc || 0) * 1000 || Date.parse(p.last_updated || ""),
+            v = Number(rdPath(p.a || p.attributes || {}, x.at));
+          if (t && isFinite(v)) pts.push([t, v]);
+        });
+        out[seriesKey(x)] = pts;
+      });
+    };
+    if (c && Date.now() - c.t < CH_FRESH) {
+      pick(c.d);
+      done();
+      return;
+    }
+    var end = new Date();
+    HA.history({
+      start_time: new Date(end.getTime() - CHH[rng] * 3600000).toISOString(),
+      end_time: end.toISOString(),
+      entity_ids: attr,
+      minimal_response: false,
+      no_attributes: false,
+      significant_changes_only: false,
+    })
+      .then(function (r) {
+        CHC[key] = { t: Date.now(), d: r };
+        pick(r);
+        done();
+      })
+      .catch(function () {
+        failed = true;
+        done();
+      });
+  }
+}
+
 function fmtNum(v) {
   return Math.abs(v) >= 100 ? String(Math.round(v)) : String(Math.round(v * 10) / 10);
 }
 
-function chartDraw(box, ds, data, rng, sid) {
+/* A smooth line through points (a Catmull-Rom curve as cubic Béziers): it passes through every point and does not overshoot much between them. */
+function smoothPath(p) {
+  if (p.length < 3)
+    return "M" + p.map(function (q) {
+      return q[0].toFixed(1) + " " + q[1].toFixed(1);
+    }).join("L");
+  var d = "M" + p[0][0].toFixed(1) + " " + p[0][1].toFixed(1);
+  for (var i = 0; i < p.length - 1; i++) {
+    var a = p[i - 1] || p[i],
+      b = p[i],
+      c = p[i + 1],
+      e = p[i + 2] || c;
+    d +=
+      "C" + (b[0] + (c[0] - a[0]) / 6).toFixed(1) + " " + (b[1] + (c[1] - a[1]) / 6).toFixed(1) +
+      " " + (c[0] - (e[0] - b[0]) / 6).toFixed(1) + " " + (c[1] - (e[1] - b[1]) / 6).toFixed(1) +
+      " " + c[0].toFixed(1) + " " + c[1].toFixed(1);
+  }
+  return d;
+}
+
+/* The chart's picture. The time axis starts where the data starts (a sensor that is an hour old fills the width, not the last 4% of a day); the warning and
+   problem limits (decision D-59) are shaded ranges, drawn only when a value comes near them, so a quiet chart is not crossed by lines it never reaches. */
+function chartDraw(box, ds, data, rng, sid, lims) {
   var W = 320,
     Hh = 132,
     PT = 14,
     PB = 14,
     t1 = Date.now(),
     t0 = t1 - CHH[rng] * 3600000,
+    first = Infinity,
     any = false,
     units = {},
     gmin = Infinity,
     gmax = -Infinity,
     ser = [];
   ds.forEach(function (d) {
-    var pts = data[d.id] || [];
+    var pts = (data[seriesKey(d)] || []).filter(function (p) {
+      return p[0] >= t0 - 3600000;
+    });
     if (pts.length) any = true;
-    units[A(d.id).unit_of_measurement || ""] = 1;
+    units[d.u || (d.at ? "" : A(d.id).unit_of_measurement) || ""] = 1;
     var lo = Infinity,
       hi = -Infinity;
     pts.forEach(function (p) {
       if (p[1] < lo) lo = p[1];
       if (p[1] > hi) hi = p[1];
+      if (p[0] < first) first = p[0];
     });
-    ser.push({ d: d, pts: pts, lo: lo, hi: hi });
+    ser.push({ d: d, pts: pts, lo: lo, hi: hi, i: ser.length });
     if (lo < gmin) gmin = lo;
     if (hi > gmax) gmax = hi;
   });
@@ -602,8 +770,37 @@ function chartDraw(box, ds, data, rng, sid) {
     box.appendChild(hintRow(_T("no_numeric_history_for_these_sensors")));
     return;
   }
+  /* the data starts later than the range: the axis starts with it */
+  if (first > t0 && first < t1 - 60000) t0 = first;
   var shared = Object.keys(units).length === 1,
     u0 = Object.keys(units)[0] || "",
+    near = shared
+      ? (lims || [])
+          .filter(function (l) {
+            return typeof l.v === "number" && isFinite(l.v) && gmax >= l.v - Math.max(Math.abs(l.v) * 0.15, (gmax - gmin) * 0.25);
+          })
+          .sort(function (x, y) {
+            return x.v - y.v;
+          })
+      : [];
+  near.forEach(function (l) {
+    if (l.v > gmax) gmax = l.v;
+  });
+  /* some room above and below the lines */
+  var pad = (gmax - gmin) * 0.08 || 1;
+  if (shared) {
+    gmax += pad;
+    gmin -= gmin >= 0 && gmin - pad < 0 ? gmin : pad;
+    /* whole numbers at the ends of a wide scale, and a percentage never past 100 */
+    if (gmax - gmin > 10) {
+      gmax = Math.ceil(gmax);
+      gmin = Math.floor(gmin);
+    }
+    if (u0 === "%" && gmax > 100) gmax = Math.max(100, gmin + 1);
+  }
+  var yOf = function (v, lo, hi) {
+      return Hh - PB - ((v - lo) / (hi - lo)) * (Hh - PT - PB);
+    },
     out =
       '<svg viewBox="0 0 ' +
       W +
@@ -611,16 +808,15 @@ function chartDraw(box, ds, data, rng, sid) {
       Hh +
       '" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="cg' +
       sid +
-      '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".26"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>';
-  [PT, (PT + Hh - PB) / 2, Hh - PB].forEach(function (y) {
+      '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".22"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>';
+  near.forEach(function (l, i) {
+    var top = i + 1 < near.length ? yOf(near[i + 1].v, gmin, gmax) : 0,
+      y = yOf(l.v, gmin, gmax);
+    out += '<rect class="lim ' + l.k + '" x="0" y="' + top.toFixed(1) + '" width="' + W + '" height="' + Math.max(0, y - top).toFixed(1) + '"/>';
+  });
+  [PT, Hh - PB].forEach(function (y) {
     out +=
-      '<line x1="0" x2="' +
-      W +
-      '" y1="' +
-      y +
-      '" y2="' +
-      y +
-      '" stroke="currentColor" stroke-opacity=".14" stroke-width="1" vector-effect="non-scaling-stroke"/>';
+      '<line x1="0" x2="' + W + '" y1="' + y + '" y2="' + y + '" stroke="currentColor" stroke-opacity=".1" stroke-width="1" vector-effect="non-scaling-stroke"/>';
   });
   ser.forEach(function (s2, i) {
     if (!s2.pts.length) return;
@@ -630,47 +826,31 @@ function chartDraw(box, ds, data, rng, sid) {
       lo -= 1;
       hi += 1;
     }
+    /* at most 120 points across (48 when many lines share the chart): the mean of each step, so a busy sensor draws a calm line */
     var bk = [],
-      last = -1;
+      sums = {},
+      steps = ser.length > 1 ? 32 : 120;
     s2.pts.forEach(function (p) {
       var x = Math.max(0, Math.min(W, ((p[0] - t0) / (t1 - t0)) * W)),
-        b = Math.round((x / W) * 240),
-        y = Hh - PB - ((p[1] - lo) / (hi - lo)) * (Hh - PT - PB);
-      if (b === last) bk[bk.length - 1] = [x, y];
-      else {
-        bk.push([x, y]);
-        last = b;
+        b = Math.round((x / W) * steps);
+      if (!sums[b]) {
+        sums[b] = { x: 0, v: 0, n: 0 };
+        bk.push(b);
       }
+      sums[b].x += x;
+      sums[b].v += p[1];
+      sums[b].n++;
     });
-    bk.push([W, bk[bk.length - 1][1]]);
-    var d =
-      "M" +
-      bk
-        .map(function (p) {
-          return p[0].toFixed(1) + " " + p[1].toFixed(1);
-        })
-        .join("L");
-    if (i === 0)
-      out +=
-        '<path d="' +
-        d +
-        "L" +
-        W +
-        " " +
-        (Hh - PB) +
-        "L" +
-        bk[0][0].toFixed(1) +
-        " " +
-        (Hh - PB) +
-        'Z" fill="url(#cg' +
-        sid +
-        ')" />';
+    var pts = bk.map(function (b) {
+      var q = sums[b];
+      return [q.x / q.n, yOf(q.v / q.n, lo, hi)];
+    });
+    pts.push([W, pts[pts.length - 1][1]]);
+    var d = smoothPath(pts);
+    if (ser.length === 1)
+      out += '<path d="' + d + "L" + W + " " + (Hh - PB) + "L" + pts[0][0].toFixed(1) + " " + (Hh - PB) + 'Z" fill="url(#cg' + sid + ')" />';
     out +=
-      '<path d="' +
-      d +
-      '" fill="none" style="stroke:' +
-      CHCOL[i] +
-      '" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>';
+      '<path d="' + d + '" fill="none" style="stroke:' + (s2.d.c || CHCOL[i]) + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>';
   });
   out += "</svg>";
   var wrap = mk("div", "plw", out);
@@ -684,19 +864,114 @@ function chartDraw(box, ds, data, rng, sid) {
   }
   box.appendChild(wrap);
   var tl = mk("div", "tl", "<span></span><span></span>"),
-    f = new Date(t0);
+    f = new Date(t0),
+    span = (t1 - t0) / 3600000;
   tl.firstChild.textContent =
-    rng === "30d"
+    span < 1
+      ? tfmt(f, { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+      : span > 72
       ? f.toLocaleDateString(LOC(), { day: "numeric", month: "short" })
-      : rng === "7d"
-        ? f.toLocaleDateString(LOC(), { weekday: "short" })
+      : span > 20
+        ? f.toLocaleDateString(LOC(), { weekday: "short" }) + " " + tfmt(f, { hour: "2-digit", minute: "2-digit" })
         : tfmt(f, { hour: "2-digit", minute: "2-digit" });
   tl.lastChild.textContent = _T("now_2");
   box.appendChild(tl);
+  box._cv = { t0: t0, t1: t1, ser: ser };
+  chartHover(box);
 }
 
-function chartCard(sid, ds, r0) {
-  var card = mk("div", "chartc pane"),
+/* The time and every line's value under the pointer (decision D-62). The place is kept as a fraction of the width, so a chart drawn again
+   every few seconds keeps showing it; a mouse that leaves hides it, a finger's tap stays until the next tap. */
+function chartHover(box) {
+  if (!box._hov) {
+    box._hov = true;
+    var at = function (e) {
+      var w = box.querySelector(".plw");
+      if (!w) return;
+      var r = w.getBoundingClientRect();
+      if (!r.width) return;
+      box._hf = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      chartTip(box);
+    };
+    box.addEventListener("pointermove", at);
+    box.addEventListener("pointerdown", at);
+    box.addEventListener("pointerleave", function (e) {
+      if (e.pointerType === "touch") return;
+      box._hf = null;
+      chartTip(box);
+    });
+  }
+  chartTip(box);
+}
+
+function chartTip(box) {
+  var w = box.querySelector(".plw"),
+    cv = box._cv;
+  if (!w) return;
+  [].slice.call(w.querySelectorAll(".cvl,.ctip")).forEach(function (n) {
+    n.remove();
+  });
+  if (box._hf === null || box._hf === undefined || !cv) return;
+  var f = box._hf,
+    t = cv.t0 + f * (cv.t1 - cv.t0),
+    span = (cv.t1 - cv.t0) / 3600000,
+    rows = [];
+  cv.ser.forEach(function (s) {
+    var best = null;
+    s.pts.forEach(function (p) {
+      if (!best || Math.abs(p[0] - t) < Math.abs(best[0] - t)) best = p;
+    });
+    if (best) rows.push({ s: s, v: best[1] });
+  });
+  if (!rows.length) return;
+  var line = mk("div", "cvl");
+  line.style.left = (f * 100).toFixed(2) + "%";
+  w.appendChild(line);
+  var tip = mk("div", "ctip"),
+    when = new Date(t),
+    head = mk("div", "ctt2");
+  head.textContent =
+    span > 20
+      ? when.toLocaleDateString(LOC(), { weekday: "short", day: "numeric", month: "short" }) + " " + tfmt(when, { hour: "2-digit", minute: "2-digit" })
+      : tfmt(when, span < 1 ? { hour: "2-digit", minute: "2-digit", second: "2-digit" } : { hour: "2-digit", minute: "2-digit" });
+  tip.appendChild(head);
+  rows.forEach(function (r) {
+    var d = r.s.d,
+      row = mk("div", "", "<i></i><span></span><b></b>");
+    row.firstChild.style.background = d.c || CHCOL[r.s.i];
+    row.children[1].textContent = d.name || "";
+    row.lastChild.textContent = rdFormat(d, Math.round(r.v * 100) / 100, d.at ? "" : A(d.id).unit_of_measurement);
+    tip.appendChild(row);
+  });
+  if (f > 0.5) tip.style.right = ((1 - f) * 100 + 1).toFixed(2) + "%";
+  else tip.style.left = (f * 100 + 1).toFixed(2) + "%";
+  w.appendChild(tip);
+}
+
+/* The series a chart draws: all of them, or with `top` only the busiest ones, by their mean over the range (decision D-61), so eight machines are
+   three readable lines and "5 more", and the choice does not change with every new point. */
+function chartTop(ds, data, top) {
+  if (!top || ds.length <= top) return ds;
+  var mean = function (d) {
+    var pts = (data && data[seriesKey(d)]) || [];
+    return pts.length
+      ? pts.reduce(function (a, p) {
+          return a + p[1];
+        }, 0) / pts.length
+      : -Infinity;
+  };
+  return ds
+    .slice()
+    .sort(function (a, b) {
+      return mean(b) - mean(a);
+    })
+    .slice(0, top);
+}
+
+function chartCard(sid, ds, r0, lims, title, top) {
+  var lastData = null,
+    lastRng = null,
+    card = mk("div", "chartc pane"),
     rg = mk("div", "rg"),
     plot = mk("div", "pl"),
     lg = mk("div", "lg"),
@@ -704,7 +979,7 @@ function chartCard(sid, ds, r0) {
   function rng() {
     return CHR[sid] || r0 || "24h";
   }
-  ["6h", "24h", "7d", "30d"].forEach(function (r) {
+  CH_RANGES.forEach(function (r) {
     var b = mk("div", "rbtn pane" + (r === rng() ? " act" : ""));
     b.textContent = r;
     b.addEventListener("click", function (e) {
@@ -718,40 +993,89 @@ function chartCard(sid, ds, r0) {
     rg.appendChild(b);
   });
   ds.forEach(function (d, i) {
+    d.c = CHCOL[i];
     var l = mk("span", "", "<i></i><span></span><b></b>");
-    l.firstChild.style.background = CHCOL[i];
+    l.firstChild.style.background = d.c;
     l.children[1].textContent = d.name;
     lg.appendChild(l);
     legs.push(l);
   });
+  var more = mk("span", "lgm");
+  lg.appendChild(more);
+  /* draws the chart with the series it shows, and a legend of those alone */
+  function paint(data, r) {
+    var shown = chartTop(ds, data, top);
+    ds.forEach(function (d, i) {
+      legs[i].style.display = shown.indexOf(d) >= 0 ? "" : "none";
+    });
+    more.textContent = shown.length < ds.length ? "+" + _T("mon_n_more", { n: ds.length - shown.length }) : "";
+    chartDraw(plot, shown, data, r, sid, lims);
+  }
   function live() {
     ds.forEach(function (d, i) {
-      legs[i].lastChild.textContent = readText(d.id);
+      legs[i].lastChild.textContent = d.at || d.u || d.f ? rdText(d, d.id) : readText(d.id);
     });
   }
   live();
   reg(live);
-  function load() {
-    plot.innerHTML = "";
-    plot.appendChild(hintRow(_T("loading")));
+  function load(quiet) {
+    if (!quiet) {
+      plot.innerHTML = "";
+      plot.appendChild(hintRow(_T("loading")));
+    }
     var r = rng();
-    chartLoad(
-      ds.map(function (d) {
-        return d.id;
-      }),
-      r,
-      function (data) {
-        if (r !== rng()) return;
-        if (!data) {
-          plot.innerHTML = "";
-          plot.appendChild(hintRow(_T("couldn_t_load_the_history_2")));
-          return;
-        }
-        chartDraw(plot, ds, data, r, sid);
+    seriesLoad(ds, r, function (data) {
+      if (r !== rng()) return;
+      if (!data) {
+        plot.innerHTML = "";
+        plot.appendChild(hintRow(_T("couldn_t_load_the_history_2")));
+        return;
       }
-    );
+      lastData = data;
+      lastRng = r;
+      paint(withLive(data, ds), r);
+      if (CHH[r] > SERIES_ATTR_H && ds.some(function (d) { return d.at; })) plot.appendChild(hintRow(_T("mon_attr_history_day")));
+    });
   }
   load();
+  /* while the chart is on the page it is drawn again with the newest points, without the loading line: its history every CH_EVERY, and the
+     values seen arriving every CH_LIVE when there are new ones (decision D-62) */
+  var srcs = ds
+      .filter(function (d) {
+        return d.id;
+      })
+      .map(liveSrc),
+    seen = -1,
+    every = setInterval(function () {
+      if (!card.isConnected) clearInterval(every);
+      else if (document.visibilityState !== "hidden") load(true);
+    }, CH_EVERY);
+  var count = function () {
+    return srcs.reduce(function (n, src) {
+      var b = LIVEBUF[src.id + "|" + (src.at || "")];
+      return n + (b ? b.length + (b.length ? b[b.length - 1][0] : 0) : 0);
+    }, 0);
+  };
+  var sample = function () {
+    srcs.forEach(liveSample);
+  };
+  sample();
+  reg(sample);
+  var quick = setInterval(function () {
+    if (!card.isConnected) return clearInterval(quick);
+    if (document.visibilityState === "hidden" || !lastData || rng() !== lastRng) return;
+    var n = count();
+    /* a range of an hour or less moves with the clock even when no value changed */
+    if (n === seen && CHH[lastRng] > 1) return;
+    seen = n;
+    paint(withLive(lastData, ds), lastRng);
+  }, CH_LIVE);
+  /* its name beside the range buttons, so two charts of one section can be told apart */
+  if (title) {
+    var tt = mk("b", "ctt");
+    tt.textContent = title;
+    rg.insertBefore(tt, rg.firstChild);
+  }
   card.appendChild(rg);
   card.appendChild(plot);
   card.appendChild(lg);

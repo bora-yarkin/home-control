@@ -1,25 +1,6 @@
 /* Show rules: a section appears only while conditions hold. */
 
 /* Show rules: a section can appear only while an entity is (or is not) in a given state. While editing it always shows, marked. */
-var RULEDOMS = [
-  "light",
-  "switch",
-  "input_boolean",
-  "binary_sensor",
-  "sensor",
-  "person",
-  "device_tracker",
-  "media_player",
-  "climate",
-  "vacuum",
-  "cover",
-  "lock",
-  "fan",
-  "sun",
-  "alarm_control_panel",
-  "weather",
-];
-
 var STATEOPT = {
   light: ["on", "off"],
   switch: ["on", "off"],
@@ -37,13 +18,8 @@ var STATEOPT = {
   alarm_control_panel: ["disarmed", "armed_home", "armed_away", "triggered"],
 };
 
-/* A section shows only while its device rule and every extra condition hold. */
+/* A section shows only while every condition of its list holds (a saved device rule is its first condition, decision D-56). */
 function ruleOk(s) {
-  var w = s.when;
-  if (w) {
-    var m = V_(w.id) === w.is;
-    if (w.not ? m : !m) return false;
-  }
   return !(s.and || []).some(function (c) {
     return !ruleEvalCond(c);
   });
@@ -111,7 +87,7 @@ function ruleEvalCond(c) {
     var me = H() && H().user ? H().user.id : "";
     return !c.ids.length || c.ids.indexOf(me) >= 0;
   }
-  if (c.c === "state") return condValue(c) === c.is;
+  if (c.c === "state") return (condValue(c) === c.is) !== !!c.not;
   if (c.c === "sensor") {
     var x = parseFloat(condValue(c));
     if (!isFinite(x)) return false;
@@ -173,106 +149,14 @@ function ruleMark(el) {
   }
 }
 
+/* A section's conditions: one list, as a device has (decision D-56). While editing, the section always shows. */
 function ruleControls(box, e, save, redraw, key) {
-  function choose(then) {
-    pickEntity(_T("choose_what_decides"), RULEDOMS, null, function (id) {
-      var o = STATEOPT[dom(id)];
-      then(id, o ? o[0] : V_(id));
-    });
-  }
-  box.appendChild(
-    seg(
-      [
-        ["always", _T("always")],
-        ["when", _T("only_when")],
-      ],
-      e.when ? "when" : "always",
-      function (v) {
-        if (v === "always") {
-          if (e.when) {
-            delete e.when;
-            save();
-            redraw();
-          }
-          return;
-        }
-        if (e.when) return;
-        choose(function (id, st) {
-          e.when = { id: id, is: st, not: false };
-          save();
-        });
-      }
-    )
-  );
-  if (!e.when) {
-    ruleMore(box, e, save, key);
-    return;
-  }
-  var w = e.when,
-    o = STATEOPT[dom(w.id)];
-  box.appendChild(
-    pill(sensorIcon(w.id), entName(w.id), {
-      sub: function () {
-        return _T("tap_to_choose_another");
-      },
-      tap: function () {
-        choose(function (id, st) {
-          w.id = id;
-          w.is = st;
-          save();
-        });
-      },
-    })
-  );
-  box.appendChild(
-    seg(
-      [
-        ["is", _T("is")],
-        ["not", _T("is_not")],
-      ],
-      w.not ? "not" : "is",
-      function (v) {
-        w.not = v === "not";
-        save();
-        redraw();
-      }
-    )
-  );
-  if (o)
-    box.appendChild(
-      seg(
-        (o.indexOf(w.is) >= 0 ? o : o.concat([w.is])).slice(0, 5).map(function (x) {
-          return [x, ruleStateText(x)];
-        }),
-        w.is,
-        function (v) {
-          w.is = v;
-          save();
-          redraw();
-        }
-      )
-    );
-  else
-    box.appendChild(
-      textRow(
-        "edit",
-        _T("state_to_match"),
-        w.is,
-        function (v) {
-          if (v) {
-            w.is = v.slice(0, 40);
-            save();
-          }
-        },
-        40
-      )
-    );
-  box.appendChild(hintRow(_T("while_editing_the_section_always_sho")));
   ruleMore(box, e, save, key);
+  if ((e.and || []).length) box.appendChild(hintRow(_T("while_editing_the_section_always_sho")));
 }
 
 function ruleMore(box, e, save, key) {
-  box.appendChild(sep(_T("time_people_and_more"), "clock"));
+  box.appendChild(sep(_T("show_only_when"), "clock"));
   (e.and || []).forEach(function (c, i) {
     box.appendChild(
       pill("clock", condText(c), {
@@ -285,13 +169,19 @@ function ruleMore(box, e, save, key) {
       })
     );
   });
-  if ((e.and || []).length < 4)
+  if ((e.and || []).length < 8)
     box.appendChild(
       pill("plus", _T("add_a_condition"), {
+        sub: function () {
+          return (e.and || []).length ? "" : _T("cond_always");
+        },
         tap: function () {
-          (e.and = e.and || []).push({ c: "between", from: "22:00", to: "07:00" });
-          save();
-          showPopup("sec-cond:" + key + ":" + (e.and.length - 1), true);
+          condDraft({
+            onSave: function (c) {
+              (e.and = e.and || []).push(c);
+              save();
+            },
+          });
         },
       })
     );

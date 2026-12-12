@@ -4,6 +4,42 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+## [0.50.0] - 2026-12-12
+
+Monitoring with the dashboard's own widgets, and a dashboard that is easier to build by hand (decisions D-54 to D-62).
+
+### Added
+
+- **Monitoring with the dashboard's own widgets.** Nothing is specific to a kind of server or a brand: the widgets read whatever entities publish.
+  - Every reading (Value tile, Power ring, Sensor sparkline, a sensor tile, each Chart series) can read an attribute, also inside a list or an object (`disks.0.used_percent`), with a format (bytes, bytes per second, a duration, "5 min ago", a percentage), a unit and decimals.
+  - Optional limits: a warning (amber) and a problem (red) limit, above or below, states that count as a problem, and *Stale after*, measured by Home Assistant's own clock so a phone with a wrong clock does not show false stale data.
+  - **Value tile**: any state or attribute as a tile.
+  - **List**: rows from a list or object an entity publishes (containers, jobs, a problem list), with the fields chosen for name, value and the line under it, a row limit, *Hide when empty* and a rule that marks problem rows.
+  - **A Popup can repeat**: one tile per entity whose id starts the same way, each opening the same popup filled in with its entity; widgets inside read *This tile's entity* or *A related entity* (`@`, `@_cpu`). A Folder can be filled the same way.
+  - **Chart**: up to eight series, attributes among them, and dashed lines at the warning and problem limits.
+  - **Attention**: a reading, list or repeat can send its problems to Attention; off until switched on for that widget, and one switch in the Attention widget turns them all off.
+  - **Status**: the number of problems on its page in one line (*No problems*, *2 problems*) and which they are, from the page's widgets and, optionally, the sentences an entity publishes; it says when the data was last updated.
+  - **Names for values**: a value can be shown in your own words (`vzdump` as *Nightly backup*), on readings, lists and repeated tiles, and a value can be drawn as a fill bar.
+- **Charts**
+  - Hovering shows the time and every line's value at that point; on a phone a tap does.
+  - Ranges of 1 minute, 5 minutes, 30 minutes and 1 hour next to 6 hours, 24 hours, 7 days and 30 days. A chart adds the values it sees arrive while the page is open and redraws every 5 seconds when something changed, so the short ranges are live.
+  - *Live values from*: a series can take its newest values from another entity or attribute, for sensors the recorder keeps only every few minutes.
+  - *Series shown*: a chart of many series can draw only the busiest few, with *+5 more* in the legend.
+  - The time axis starts where the data starts, lines are smooth averages, a chart can have a title, and a limit is a shaded band drawn only when a value comes near it.
+- *Insert a value* in notes, state texts and alert texts puts in the current state or attribute of an entity; notes and state texts read attributes inside lists and objects.
+- Widgets have the Customize page (show only when, icon colour, taps).
+- A camera intercom's door sound address and a remote key's hold time (half a second to five) can be set on screen.
+- The vacuum appliance's actions can be chosen from the list of Home Assistant's actions.
+
+### Changed
+
+- **Nothing is saved before you choose it.** *Add a condition*, *Add text when* and *Add an alert* open a new condition with a checkmark instead of saving a default one at once.
+- **One condition list for sections and devices.** A section's "Always / Only when" rule is now the first condition of its list (with *is not*); saved dashboards are converted when they load and show the same. Up to eight conditions.
+- A state to match offers the states the entity had in the last day.
+- **Settings are regrouped**: Look, Pages and editing, Lights and scenes, Alerts and notifications, People and access, Data. Appearance says it is only for you, Colours and shape that it is for everyone.
+- The header's status tiles show their reading instead of an entity id, and the tiles of another page are edited from the bottom of the list; the explanation is one line.
+- An action's data as JSON is folded under *Advanced*, below the action's own fields.
+
 ## [0.49.1] - 2026-12-11
 
 ### Fixed

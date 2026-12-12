@@ -3,6 +3,7 @@
 
 import { kitStates, kitEntities, kitDevices, kitReact } from "./kit.js";
 import { showcaseStates, showcaseEntities, showcaseDevices } from "./showcase.js";
+import { monStates, monHistory } from "./monitorfixture.js";
 
 const BRIDGE = "bridgeuid00000000000000000000000000";
 const BOX = "boxuid0000000000000000000000000000";
@@ -122,6 +123,7 @@ export function makeHass(query, home = null) {
       : []),
     ...(withKit ? kitStates() : []),
     ...(withShowcase ? showcaseStates() : []),
+    ...(withShowcase ? monStates() : []),
     ...(withBox
       ? [
           state("switch.living_room_box_sync", "on", { friendly_name: "Living room box" }),
@@ -349,7 +351,7 @@ export function makeHass(query, home = null) {
           return Promise.resolve();
         case "frontend/set_system_data": stored.system[msg.key] = msg.value; if (msg.key === "dashboard") stored.saved = true; return Promise.resolve();
         case "config/auth/list": return Promise.resolve([]);
-        case "history/history_during_period": return Promise.resolve({});
+        case "history/history_during_period": return Promise.resolve(monHistory(msg) || {});
         case "todo/item/list": return Promise.resolve({ items: todoItems.map((i) => ({ ...i })) });
         case "logbook/get_events": return Promise.resolve([]);
         case "home_control/effects": return home && home.effects ? Promise.resolve(home.effects) : effectSources().then((sources) => ({ sources }));

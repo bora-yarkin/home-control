@@ -36,7 +36,7 @@ function world() {
     CHH: { "6h": 1, "24h": 1, "7d": 1, "30d": 1 },
     TITLES: {},
   });
-  for (const f of ["model.js", "sections.js", "widgetkinds.js", "homewidgets.js", "remotemaster.js", "pins.js", "store.js"]) vm.runInContext(read(f), ctx, { filename: f });
+  for (const f of ["model.js", "sections.js", "widgetkinds.js", "homewidgets.js", "monitor.js", "remotemaster.js", "pins.js", "store.js"]) vm.runInContext(read(f), ctx, { filename: f });
   ctx.cleanCond = () => null;
   return ctx;
 }

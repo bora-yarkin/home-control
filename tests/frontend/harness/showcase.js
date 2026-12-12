@@ -1,6 +1,8 @@
 /* Invented devices of every kind the dashboard supports, for looking at their popups. `?showcase=1` adds them (and the kit of kit.js); `await buildShowcase()` then makes a page "Showcase"
    and puts one of each kind on it through the same code the Add popup and the appliance and remote builders use. Names and ids are invented. */
 
+import { buildLab } from "./monitorfixture.js";
+
 function s(entity_id, value, attributes = {}) {
   const now = new Date().toISOString();
   return [entity_id, { entity_id, state: String(value), attributes, last_changed: now, last_updated: now, context: {} }];
@@ -137,6 +139,8 @@ export async function buildShowcase() {
     ["wmore", "Widgets: folder and stack", "tune"],
   ];
   w.UI.rooms.push({ id: "showcase", name: "Showcase", short: "Showcase", icon: "home", area: "" });
+  /* the Lab page: invented machines watched with the monitoring widgets (monitorfixture.js) */
+  buildLab(w);
   w.UI.layout.rooms.showcase = [w.statusSection([w.statusDevice({ l: "Temperature", id: "sensor.showcase_temperature" }), w.statusDevice({ l: "Humidity", id: "sensor.showcase_humidity" })]), { id: "camera", k: "devs", t: "Camera", i: "cam", hide: false, devs: [] }].concat(sections.map(([id, t, i]) => ({ id, k: "devs", t, i, hide: false, devs: [] })));
   /* The first invented room of the harness, the demo living room, is not made by the dashboard's seeding when a real home is loaded (its saved layout is used instead): it is made here. */
   if (window.__home && !w.UI.rooms.some((r) => r.id === "r_living")) {

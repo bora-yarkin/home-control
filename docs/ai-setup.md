@@ -58,8 +58,15 @@ Leave `extras` as the owner's backup had it. `data` has `v: 1`, `ui` (pages), `s
 { "id": "lights", "k": "devs", "t": "Lights", "i": "lights", "hide": false, "devs": [] }
 ```
 
-`id`: starts with a letter, then `a-z0-9_`, 2 to 15 characters. Optional: `span` (1 to 4 columns), `lay` (`list`, `grid2`, `grid3`, `grid4`), `when` (`{id, is, not}`:
-shown only while an entity has a state).
+`id`: starts with a letter, then `a-z0-9_`, 2 to 15 characters. Optional: `span` (1 to 4 columns), `lay` (`list`, `grid2`, `grid3`, `grid4`), `and` (up to eight
+conditions, all of which must hold for the section to show; see *Conditions* below). An older `when` (`{id, is, not}`) is turned into the first condition of `and` when the
+dashboard loads.
+
+### Conditions
+
+`{"c": "state", "id": "<entity>", "is": "<state>", "not": 1, "attr": "<attribute path>"}` (`not` and `attr` optional), `{"c": "sensor", "id": "<entity>", "op": "above"|"below"|"between", "val": 10, "val2": 20, "attr": "..."}`,
+`{"c": "days", "days": [7 booleans, Monday first]}`, `{"c": "between", "from": "22:00", "to": "07:00"}`, `{"c": "home", "v": "someone"|"nobody"|"person.x"}`, `{"c": "sun", "v": "dark"|"light"}`,
+`{"c": "sunrise", "op": "after"|"before", "at": "06:30"}`, `{"c": "users", "ids": [user ids]}`.
 
 ### Devices
 
@@ -102,7 +109,10 @@ Every device has `kind`, `id` (the entity, or `""`), `name`, `icon`.
 | `glance`, `now`, `rooms` | `{}` | `s`, `m` |
 | `chips` | `{}` | `m` |
 | `note` | `{txt}` | `s`, `m`, `l` |
-| `chart` | `{ds: [{id, name}], r}`: up to 4 sensors; `r`: `6h`, `24h`, `7d`, `30d` | `m`, `l` |
+| `chart` | `{ds: [{id, name, at, u, f, dp, lv}], r, w, p}` (`lv: {id, at}`: live values from another entity or attribute, drawn after the recorded history); `r`: `1m`, `5m`, `30m`, `1h` (short ranges, filled live while the page is open), `6h`, `24h`, `7d` or `30d`; `top`: draw only the 1 to 7 busiest series (highest mean over the range): up to 8 series (`at` and the rest are optional, see *Readings*); `r`: `6h`, `24h`, `7d`, `30d`; `w`, `p`: lines at a warning and a problem limit | `m`, `l` |
+| `value` | a reading (see *Readings*); `bar`: a fill bar under the value, full at this number | `xs`, `s` |
+| `status` | `{id, at, vn}`, all optional: the page's problems in one line (*No problems*, or how many and which), from the problems of the page's widgets and the sentences in an entity's list attribute | `m` |
+| `list` | `{id, at, nm, vl, sb, f, u, dp, max, he, pf, po, pv, att}` (see *Lists*) | `m`, `l` |
 | `energy` | `{price, cur}` | `m` |
 | `pinned` | `{pins: [{id, name, icon, room}], lay}` | `m` |
 | `link` | `{ref: "<room id>:<section id>"}` | `m` |
@@ -110,15 +120,35 @@ Every device has `kind`, `id` (the entity, or `""`), `name`, `icon`.
 | `nowplaying` | `{id: "media_player.*"}` | `m` |
 | `snapshot` | `{id: "camera.*"}` | `s`, `m` |
 | `vacuum` | `{id: "vacuum.*"}` | `m` |
-| `ring` | `{id: "sensor.*", max}` | `xs`, `s` |
-| `sparkline` | `{id: "sensor.*", r}`: `6h`, `24h`, `7d` | `s`, `m` |
+| `ring` | a reading and `max` | `xs`, `s` |
+| `sparkline` | a reading and `r`: `6h`, `24h`, `7d` | `s`, `m` |
 | `agenda`, `todo` | `{id: "calendar.*"}`, `{id: "todo.*"}` | `m`, `l` |
-| `folder` | `{ids: [up to 12 entities]}` | `xs`, `s` |
+| `folder` | `{ids: [up to 12 entities]}`, or `{ids: [], rep: {pre, has, ex}}` for every switch, light, scene or script whose id starts with `pre` | `xs`, `s` |
 | `stack` | `{items: [up to 5 widget devices]}` | `s`, `m`, `l` |
 | `lmaster` | See below | row |
 | `rmaster` | `{def: "media_player.tv", subs: [{id, src}], spk: [media players], keep}` | row |
 
 **Popup** (`w: "popup"`, `wx: {}`): a row that opens a popup. Its contents are one more section of the same page, `{"id": "...", "k": "devs", "of": "<the widget's wid>", "devs": [...]}`; that section is never drawn on the page, and is dropped when no popup widget on the page has that `wid`.
+
+**A repeated popup** (`wx: {"rep": {...}}`) is a grid of tiles, one per entity whose id starts with `pre`, each opening the popup filled in with that entity. `rep`: `pre`
+(`domain.` and the start of the id), `has` (only entities that have this attribute), `ex` (entities left out), `nm` (an attribute that names a tile), `s1`, `s2` (two values a tile shows:
+`{at, f, u, dp}`), `bad`, `warn` (states that are a problem or a warning), `st` (stale after seconds), `att` (problems go to Attention). An entity whose id is another match's id plus
+`_something` gets no tile of its own. Inside the popup a reading's `id` may be `"@"` (the tile's entity) or `"@<suffix>"` (the tile's entity id plus the suffix, such as `"@_cpu"`), and a note may write `{@}` or `{@_cpu}`.
+
+### Readings
+
+The Value tile, Power ring, Sensor sparkline, a chart series and a sensor tile (`sz` `xs` or `s`, its settings in `"rd": {...}`) read a value with these optional fields:
+`id` (the entity, or `@...` in a repeated popup; not on a sensor tile, whose entity is its own), `at` (an attribute path, dots between keys and list positions: `"disks.0.used_percent"`),
+`f` (`bytes`, `bps`, `dur` seconds, `ago` a time, `pct`), `u` (unit, at most 10 characters), `dp` (0 to 3), `w` and `p` (warning and problem limits), `lo: 1` (the limits are lower
+limits), `bad` (up to 8 states that are a problem), `st` (stale after this many seconds, 30 to 604800), `ts` (an attribute holding the time of the data; Home Assistant's update time
+otherwise), `att: 1` (problems go to Attention), `vn` (names for values: `{"vzdump": "Nightly backup", "passed": "Healthy"}`, up to 60), `bar` (a fill bar,
+full at this number). An attribute's history is drawn for at most a day. A note's value can be formatted too: `{sensor.x:last_run!ago}` (`!bytes`, `!bps`, `!dur`, `!ago`, `!pct`).
+
+### Lists
+
+`at` is a list of objects, a list of texts or an object. `nm`, `vl` and `sb` name the field of an item shown as the row's name, its value and the line under it (`$key` is an object's
+key or a position, `$value` an item that is not an object); `f`, `u`, `dp` write the value; `max` rows (1 to 50, default 10); `he: 1` hides the list while it is empty; `pf`, `po`
+(`is`, `not`, `above`, `below`), `pv` mark a row as a problem; `att: 1` sends such rows to Attention; `vn` names values; `bar` draws the value as a fill bar.
 
 **Buttons of a ready-made TV remote**: `ui.rbx`, `{"media_player.x": {"<role>": {"off": 1}}}`. Roles: `power`, `settings`, `mute`, `back`, `home`, `playpause`, `volup`, `voldown`, `chup`, `chdown` take `{"a": <remote action>}`; `keyboard` (remote, media_player, text, input_text, script), `brightness` (number, input_number) and `apps` (media_player, select, input_select) take `{"e": "<entity>"}`. Leave a role out for automatic.
 
@@ -270,3 +300,20 @@ Entity ids and names are made up.
 ## Customising
 
 Per device (on the entry in a section): `color` (`#rrggbb`), `act` (`{"tap"|"hold"|"dbl": {"t": "popup"|"toggle"|"more"|"none"} | {"t": "page", "p": "<room id>"} | {"t": "run", "a": <remote action>}}`), `ask` (1), `txt` (at most 80 characters), `txtif` (`[{"c": <condition>, "t": "..."}]`), `when` (`[<condition>]`). For the whole dashboard: `ui.types` (`{"light": {"tap": ..., "ask": 1}}`), `ui.look` (`{"style": "mono", "radius": 0-200, "size": 80-140, "density": 0-200 (percent: corners, row size, spacing; leave out for the default), "kc": {"light": "#rrggbb"}}`), and in the shared settings `myAlerts` (`[{"c": <condition>, "t": "..."}]`).
+
+## A monitoring page
+
+Entity ids are made up. Machines publish their state as `sensor.lab_<name>` with their metrics as attributes, and `sensor.lab_<name>_cpu` beside them. One repeated popup gives
+every machine a tile; its contents are built once.
+
+```text
+{ "id": "machines", "k": "devs", "t": "Machines", "i": "apps", "devs": [
+  { "kind": "widget", "id": "", "w": "popup", "wid": "wlab", "name": "Machines", "icon": "apps",
+    "wx": { "rep": { "pre": "sensor.lab_", "has": "kind", "s1": { "at": "cpu_percent", "f": "pct" }, "bad": ["unreachable"], "st": 180, "att": 1 } } } ] },
+{ "id": "labpop", "k": "devs", "of": "wlab", "devs": [
+  { "kind": "widget", "id": "", "w": "ring", "wid": "wrcpu", "name": "CPU", "icon": "plug", "wx": { "id": "@_cpu", "max": 100, "w": 70, "p": 90 }, "sz": "xs" },
+  { "kind": "widget", "id": "", "w": "value", "wid": "wvup", "name": "Uptime", "icon": "clock", "wx": { "id": "@", "at": "uptime_seconds", "f": "dur" } },
+  { "kind": "widget", "id": "", "w": "chart", "wid": "wch", "name": "History", "icon": "thermo", "wx": { "ds": [{ "id": "@_cpu", "name": "CPU" }], "r": "24h", "p": 90 } },
+  { "kind": "widget", "id": "", "w": "list", "wid": "wlc", "name": "Containers", "icon": "apps",
+    "wx": { "id": "@", "at": "containers", "nm": "name", "vl": "state", "pf": "state", "po": "not", "pv": "running", "he": 1, "att": 1 } } ] }
+```

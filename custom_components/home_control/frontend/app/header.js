@@ -331,28 +331,12 @@ function hdrStatusBlock(box, redraw) {
     l = (UI.stat[pg] = UI.stat[pg] || []);
   box.appendChild(sep(_T("status_tiles_in_the_header"), "thermo"));
   box.appendChild(hintRow(_T("status_tiles_in_the_header_hint")));
-  box.appendChild(
-    dropRow(
-      _T("page"),
-      pages,
-      function () {
-        return pg;
-      },
-      function (v) {
-        HSTPAGE = v;
-        redraw();
-      },
-      "home",
-      function (v) {
-        return v === "home" ? UI.meta.homeTab || _T("home") : (roomById(v) || { name: v }).name;
-      }
-    )
-  );
   var rows = [];
   l.forEach(function (t, i) {
+    /* a tile is named by its label and its reading now, not by an entity id (decision D-58) */
     var p = pill(t.k === "alerts" ? "alert" : "thermo", t.l, {
       sub: function () {
-        return t.k === "alerts" ? _T("only_while_something_needs_attention") : t.id;
+        return t.k === "alerts" ? _T("only_while_something_needs_attention") : entName(t.id) + " · " + entVal(t.id);
       },
       tap: function () {
         showPopup("manage-stat-tile:" + pg + ":" + i, true);
@@ -384,6 +368,24 @@ function hdrStatusBlock(box, redraw) {
         },
       })
     );
+  /* the tiles of another page, without going to it: last, since a page's own come first */
+  box.appendChild(
+    dropRow(
+      _T("hdr_other_page"),
+      pages,
+      function () {
+        return pg;
+      },
+      function (v) {
+        HSTPAGE = v;
+        redraw();
+      },
+      "home",
+      function (v) {
+        return v === "home" ? UI.meta.homeTab || _T("home") : (roomById(v) || { name: v }).name;
+      }
+    )
+  );
 }
 
 function hdrPage(box, m) {
