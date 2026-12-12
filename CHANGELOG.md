@@ -21,7 +21,7 @@ Phones, wall tablets and editing (decision D-63). Frontend only.
 
 - On a phone every page fits in the bottom bar (up to eight), no text is smaller than 12 pixels, small widgets are two to a row, and a narrow chart picks its range from one button.
 - *Add device* starts in the room's own area, and shows an entity id only where two names are the same.
-- The TV touchpad says what it does; the remote's icon buttons have names for screen readers and under the pointer.
+- The remote's icon buttons have names for screen readers and under the pointer.
 - The clock no longer breaks onto two lines on a tablet.
 - "Customise" is spelt the same everywhere.
 

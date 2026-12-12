@@ -1259,4 +1259,3 @@ body.hcomp .hdr .hstin{padding-top:8px}
 @media(max-width:480px){.dock:not(:has(>.di:nth-child(10))){left:8px;right:8px;transform:none;max-width:none;gap:0;padding:5px}
 .dock:not(:has(>.di:nth-child(10)))>.di{padding:8px 0;min-width:0;flex:1 1 0;font-size:12px}
 .dock:not(:has(>.di:nth-child(10)))>.di span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:-.02em}}
-.touch .tph{font-size:var(--fs-s);color:var(--ink2);opacity:.6;pointer-events:none;text-align:center}

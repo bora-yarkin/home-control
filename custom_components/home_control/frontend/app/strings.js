@@ -2656,7 +2656,6 @@ var EN = {
   "dev_opens_own": "Its own popup",
   "dev_keep_on": "Scenes leave it as it is",
   "dev_keep_on_sub": "A scene that turns everything else off does not turn this off",
-  "touch_hint": "Swipe to move · Tap to select · Hold for more",
   "mon_since": "since {x}",
   "held_until_connected": "Connecting… it will be sent as soon as Home Assistant is back"
 };

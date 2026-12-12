@@ -2616,7 +2616,6 @@ LANGS["tr"] = {
   "dev_opens_own": "Kendi penceresi",
   "dev_keep_on": "Sahneler dokunmaz",
   "dev_keep_on_sub": "Geri kalan her şeyi kapatan bir sahne bunu kapatmaz",
-  "touch_hint": "Kaydırarak gezin · Seçmek için dokunun · Daha fazlası için basılı tutun",
   "mon_since": "{x} itibarıyla",
   "held_until_connected": "Bağlanıyor… Home Assistant geri gelince gönderilecek"
 };
