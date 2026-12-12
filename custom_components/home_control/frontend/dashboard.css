@@ -1183,7 +1183,7 @@ body.rwall .hsky{display:none}
 .monr{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:12px 14px;text-align:left;cursor:pointer;min-width:0}
 .monr .mrt{display:flex;align-items:center;gap:10px;width:100%;min-width:0}
 .monr .mrt .ic{width:32px;height:32px;flex:none}
-.monr .mrn{flex:1;min-width:0;font-weight:600;font-size:var(--fs-m);line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.monr .mrn{flex:1;min-width:0;font-weight:600;font-size:var(--fs-m);line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:normal;overflow-wrap:normal}
 .monr>b{font-size:var(--fs-l);font-weight:500}
 .monr .monst{color:var(--ink2);font-variant-numeric:tabular-nums}
 .monr.mon-s .monst,.gb.mon-s .monst{color:color-mix(in srgb,#f0a020 75%,var(--ink))}
