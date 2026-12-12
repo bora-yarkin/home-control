@@ -2629,7 +2629,9 @@ var EN = {
   "mon_all_fine": "Everything is fine",
   "mon_one_look": "1 thing needs a look",
   "mon_n_look": "{n} things need a look",
-  "mon_updated": "Updated {x}"
+  "mon_updated": "Updated {x}",
+  "mon_live_from": "Live values from",
+  "mon_live_from_hint": "For a sensor the recorder keeps only now and then: the chart adds the values of this entity as they arrive."
 };
 
 /* The packs of other languages put themselves here (app/lang/<code>.js). */

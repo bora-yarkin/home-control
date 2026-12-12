@@ -513,7 +513,45 @@ var CHC = {},
   CHH = { "6h": 6, "24h": 24, "7d": 168, "30d": 720 },
   /* how long loaded history is used again; a chart on the page draws itself again every CH_EVERY, so it follows the data (decision D-59) */
   CH_FRESH = 50000,
-  CH_EVERY = 60000;
+  CH_EVERY = 60000,
+  /* a series with live values (lv) is drawn again every CH_LIVE with the points seen since the page opened */
+  CH_LIVE = 5000,
+  LIVEBUF = {},
+  LIVEBUF_MAX = 4000;
+
+/* The live points of a source ({id, at}) seen while the page is open: one per change of the entity, at its update time. Kept for the page, not saved. */
+function liveSample(src) {
+  var key = src.id + "|" + (src.at || ""),
+    s = S(src.id);
+  if (!s) return;
+  var t = Date.parse(s.last_updated),
+    v = Number(src.at ? rdPath(s.attributes || {}, src.at) : s.state),
+    buf = (LIVEBUF[key] = LIVEBUF[key] || []);
+  if (!isFinite(t) || !isFinite(v) || (buf.length && buf[buf.length - 1][0] >= t)) return;
+  buf.push([t, v]);
+  if (buf.length > LIVEBUF_MAX) buf.splice(0, buf.length - LIVEBUF_MAX);
+}
+
+/* History with the live points after it: the recorder keeps ten-minute values, the page adds what it has seen since. */
+function withLive(data, ds) {
+  if (!data) return data;
+  var out = {};
+  Object.keys(data).forEach(function (k) {
+    out[k] = data[k];
+  });
+  ds.forEach(function (d) {
+    if (!d.lv) return;
+    var k = seriesKey(d),
+      hist = data[k] || [],
+      last = hist.length ? hist[hist.length - 1][0] : 0;
+    out[k] = hist.concat(
+      (LIVEBUF[d.lv.id + "|" + (d.lv.at || "")] || []).filter(function (p) {
+        return p[0] > last;
+      })
+    );
+  });
+  return out;
+}
 
 function chartLoad(ids, rng, cb) {
   var key = ids.join(",") + rng,
@@ -831,7 +869,9 @@ function chartDraw(box, ds, data, rng, sid, lims) {
 }
 
 function chartCard(sid, ds, r0, lims, title) {
-  var card = mk("div", "chartc pane"),
+  var lastData = null,
+    lastRng = null,
+    card = mk("div", "chartc pane"),
     rg = mk("div", "rg"),
     plot = mk("div", "pl"),
     lg = mk("div", "lg"),
@@ -879,16 +919,35 @@ function chartCard(sid, ds, r0, lims, title) {
         plot.appendChild(hintRow(_T("couldn_t_load_the_history_2")));
         return;
       }
-      chartDraw(plot, ds, data, r, sid, lims);
+      lastData = data;
+      lastRng = r;
+      chartDraw(plot, ds, withLive(data, ds), r, sid, lims);
       if (CHH[r] > SERIES_ATTR_H && ds.some(function (d) { return d.at; })) plot.appendChild(hintRow(_T("mon_attr_history_day")));
     });
   }
   load();
-  /* while the chart is on the page it is drawn again with the newest points, without the loading line */
-  var every = setInterval(function () {
-    if (!card.isConnected) clearInterval(every);
-    else if (document.visibilityState !== "hidden") load(true);
-  }, CH_EVERY);
+  /* while the chart is on the page it is drawn again with the newest points, without the loading line: its history every CH_EVERY, its live
+     values (lv) every CH_LIVE */
+  var lives = ds.filter(function (d) {
+      return d.lv;
+    }),
+    every = setInterval(function () {
+      if (!card.isConnected) clearInterval(every);
+      else if (document.visibilityState !== "hidden") load(true);
+    }, CH_EVERY);
+  if (lives.length) {
+    var sample = function () {
+      lives.forEach(function (d) {
+        liveSample(d.lv);
+      });
+    };
+    sample();
+    reg(sample);
+    var quick = setInterval(function () {
+      if (!card.isConnected) clearInterval(quick);
+      else if (document.visibilityState !== "hidden" && lastData && rng() === lastRng) chartDraw(plot, ds, withLive(lastData, ds), lastRng, sid, lims);
+    }, CH_LIVE);
+  }
   /* its name beside the range buttons, so two charts of one section can be told apart */
   if (title) {
     var tt = mk("b", "ctt");

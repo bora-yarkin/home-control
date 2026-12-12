@@ -2589,5 +2589,7 @@ LANGS["tr"] = {
   "mon_all_fine": "Her şey yolunda",
   "mon_one_look": "1 şeye bakmak gerekiyor",
   "mon_n_look": "{n} şeye bakmak gerekiyor",
-  "mon_updated": "Güncellendi: {x}"
+  "mon_updated": "Güncellendi: {x}",
+  "mon_live_from": "Canlı değerlerin kaynağı",
+  "mon_live_from_hint": "Kaydedicinin yalnızca ara sıra sakladığı bir sensör için: grafik bu varlığın değerlerini geldikçe ekler."
 };

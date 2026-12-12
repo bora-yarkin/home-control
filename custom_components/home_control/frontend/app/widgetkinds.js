@@ -332,6 +332,11 @@ registerWidget("chart", {
           ["at", "u", "f", "dp"].forEach(function (k) {
             if (r[k] !== undefined) o[k] = r[k];
           });
+          /* live values from another source, drawn after the recorded history (decision D-60) */
+          if (s.lv && typeof s.lv === "object" && rdRefOk(s.lv.id)) {
+            o.lv = { id: s.lv.id };
+            if (typeof s.lv.at === "string" && RDPATH.test(s.lv.at)) o.lv.at = s.lv.at;
+          }
         }
         ds.push(o);
       }
@@ -355,7 +360,9 @@ registerWidget("chart", {
     }
     var ds = x.ds
       .map(function (s) {
-        return Object.assign({}, s, { id: typeof rdId === "function" ? rdId(s.id) : s.id });
+        var o = Object.assign({}, s, { id: typeof rdId === "function" ? rdId(s.id) : s.id });
+        if (s.lv) o.lv = { id: rdId(s.lv.id), at: s.lv.at };
+        return o;
       })
       .filter(function (s) {
         return s.id && S(s.id);
@@ -491,6 +498,17 @@ function chartSeriesPage(b, key) {
       rdFormatRows(box, s, save);
       if (s.at) box.appendChild(hintRow(_T("mon_attr_history_day")));
     }
+    /* live values from another entity or attribute, for a sensor the recorder keeps only now and then (decision D-60) */
+    box.appendChild(sep(_T("mon_live_from"), "play"));
+    box.appendChild(hintRow(_T("mon_live_from_hint")));
+    var lv = (s.lv = s.lv || {});
+    rdEntityRow(box, lv, function () {
+      if (!lv.id) delete s.lv;
+      save();
+    }, { rep: rep, label: _T("mon_live_from"), icon: "play" });
+    var lsample = lv.id ? rdSample(lv.id, rep) : "";
+    if (lsample) rdAttrRow(box, lv, save, lsample, "value");
+    if (!lv.id) delete s.lv;
     box.appendChild(
       pill("trash", _T("remove_word"), {
         tap: function () {

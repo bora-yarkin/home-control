@@ -372,3 +372,26 @@ test("repeated tiles fill their row in balanced columns: no row of two under a r
   assert.equal(w.repCols(10, 340), 1, "a phone: one across, full width");
   assert.equal(w.repCols(1, 1800), 1);
 });
+
+test("a chart adds the live values it sees after its recorded history, and keeps one point per update", () => {
+  const w = world();
+  const sec = read("sections.js");
+  vm.runInContext("var CHH = {};" + sec.slice(sec.indexOf("/* The key a series' points are kept under"), sec.indexOf("/* The history of series that may read attributes")), w);
+  const start = sec.indexOf("/* The live points of a source");
+  vm.runInContext("var LIVEBUF = {}, LIVEBUF_MAX = 3;" + sec.slice(start, sec.indexOf("function chartLoad")), w);
+  const src = { id: "sensor.lab_alpha", at: "uptime_seconds" };
+  w.liveSample(src);
+  w.liveSample(src);
+  assert.equal(w.LIVEBUF["sensor.lab_alpha|uptime_seconds"].length, 1, "the same update is one point");
+  for (let i = 1; i <= 5; i++) {
+    w.__states["sensor.lab_alpha"] = { ...w.__states["sensor.lab_alpha"], last_updated: new Date(NOW + i * 5000).toISOString(), attributes: { ...w.__states["sensor.lab_alpha"].attributes, uptime_seconds: i } };
+    w.liveSample(src);
+  }
+  assert.equal(w.LIVEBUF["sensor.lab_alpha|uptime_seconds"].length, 3, "the buffer is capped");
+  const ds = [{ id: "sensor.lab_alpha_cpu", lv: src }, { id: "sensor.lab_beta_cpu" }];
+  const hist = { "sensor.lab_alpha_cpu": [[NOW + 10000, 50]], "sensor.lab_beta_cpu": [[NOW, 1]] };
+  const merged = plain(w.withLive(hist, ds));
+  assert.deepEqual(merged["sensor.lab_alpha_cpu"].map((p) => p[1]), [50, 3, 4, 5], "only live points after the last recorded one");
+  assert.deepEqual(merged["sensor.lab_beta_cpu"], [[NOW, 1]], "a series without live values is unchanged");
+  assert.equal(plain(hist)["sensor.lab_alpha_cpu"].length, 1, "the loaded history is not changed");
+});
