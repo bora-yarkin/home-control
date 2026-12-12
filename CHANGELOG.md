@@ -4,7 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
-Phones, wall tablets and editing (decision D-63). Frontend only.
+## [0.51.0] - 2026-12-12
+
+Phones, wall tablets and editing (decision D-63).
 
 ### Added
 
