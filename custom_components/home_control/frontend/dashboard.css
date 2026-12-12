@@ -1182,6 +1182,7 @@ body.rwall .hsky{display:none}
 .monrep{margin-bottom:var(--sp)}
 .monrep .glance{grid-template-columns:repeat(auto-fill,minmax(146px,1fr));margin-bottom:0}
 .monr{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:12px 14px;text-align:left;cursor:pointer;min-width:0}
+.monr{padding:14px 16px}
 .monr .mrt{display:flex;align-items:center;gap:10px;width:100%;min-width:0}
 .monr .mrt .ic{width:32px;height:32px;flex:none}
 .monr .mrn{flex:1;min-width:0;font-weight:600;font-size:var(--fs-m);line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:normal;overflow-wrap:normal}
@@ -1212,6 +1213,8 @@ body.rwall .hsky{display:none}
 .monstat .mst{min-width:0}
 .monstat b{display:block;font-size:var(--fs-l);font-weight:600;margin:6px 0 4px}
 .monstat .msl{color:var(--ink2);font-size:var(--fs-m);line-height:1.5}
+.monstat .msu{display:block;margin-top:6px;font-style:normal;font-size:var(--fs-xs);color:var(--ink2)}
+.monstat .msu:empty{display:none}
 .monstat.mon-w{border-color:rgba(255,193,90,.55)}
 .monstat.mon-w .ic svg{stroke:#ffc15a}
 @media (prefers-reduced-motion:reduce){.monbar>i{transition:none}}

@@ -11,6 +11,8 @@ var RDFMT = ["", "bytes", "bps", "dur", "ago", "pct"],
   RDSTALE = [0, 120, 180, 300, 600, 1800, 3600, 21600, 86400],
   RDMAX_TEXT = 120,
   LIST_MAX = 50,
+  /* the narrowest a repeated tile is drawn */
+  REP_TILE_W = 230,
   /* the entity of the repeated tile whose popup is being drawn (or checked for Attention) */
   REP = null;
 
@@ -1354,6 +1356,13 @@ function repStatus(rep, id) {
   return s;
 }
 
+/* How many columns n tiles take in a row this wide: as many as fit, spread evenly over the rows. */
+function repCols(n, width) {
+  var max = Math.max(1, Math.floor((width + 10) / (REP_TILE_W + 10))),
+    rows = Math.ceil(n / max);
+  return Math.ceil(n / rows);
+}
+
 /* The tiles of a repeating Popup widget: one per entity, each opening the popup filled in with it. */
 function repTiles(d, scope) {
   var rep = d.wx.rep,
@@ -1361,6 +1370,14 @@ function repTiles(d, scope) {
     grid = mk("div", "glance"),
     key = null;
   box.appendChild(grid);
+  /* balanced columns that fill the row: as many as fit at REP_TILE_W pixels, then spread evenly over the rows (10 tiles are two rows of 5, not 8 and 2) */
+  function fit() {
+    var n = grid.children.length,
+      width = grid.clientWidth;
+    if (!n || !width) return;
+    grid.style.gridTemplateColumns = "repeat(" + repCols(n, width) + ", minmax(0, 1fr))";
+  }
+  if (typeof ResizeObserver === "function") new ResizeObserver(fit).observe(grid);
   function build() {
     var ids = repMatches(rep),
       sig = ids.join(",");
@@ -1426,6 +1443,7 @@ function repTiles(d, scope) {
       reg(up);
       grid.appendChild(t);
     });
+    fit();
   }
   reg(build);
   build();
@@ -1811,7 +1829,7 @@ registerWidget("status", {
   },
   draw: function (d, x) {
     var page = secKey(),
-      c = mk("div", "monstat pane", "<div class='mst'><b></b><div class='msl'></div></div>"),
+      c = mk("div", "monstat pane", "<div class='mst'><b></b><div class='msl'></div><i class='msu'></i></div>"),
       okIc = mk("span", "ic", svg("check")),
       badIc = mk("span", "ic", svg("alert")),
       key = null;
@@ -1833,8 +1851,17 @@ registerWidget("status", {
       });
       if (lines.length > 4) box.appendChild(mk("div", "more")).textContent = _T("mon_n_more", { n: lines.length - 4 });
     }
+    /* how fresh the data is, when the widget reads an entity: the page is live, and this says so */
+    function fresh() {
+      var id = x.id ? rdId(x.id) : "",
+        age = id && S(id) ? rdAge({}, id) : null;
+      c.querySelector(".msu").textContent = age === null ? "" : _T("mon_updated", { x: age < 45 ? _T("just_now") : fmtAgo(haNow() - age * 1000) });
+    }
     up();
+    fresh();
     reg(up);
+    reg(fresh);
+    wxEvery(c, 10000, fresh);
     return c;
   },
   settings: function (box, d, save) {

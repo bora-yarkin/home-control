@@ -2628,7 +2628,8 @@ var EN = {
   "mon_status_more": "Also show sentences from",
   "mon_all_fine": "Everything is fine",
   "mon_one_look": "1 thing needs a look",
-  "mon_n_look": "{n} things need a look"
+  "mon_n_look": "{n} things need a look",
+  "mon_updated": "Updated {x}"
 };
 
 /* The packs of other languages put themselves here (app/lang/<code>.js). */

@@ -510,12 +510,15 @@ function cameraLive(d) {
 var CHC = {},
   CHR = {},
   CHCOL = ["var(--ch1)", "var(--ch2)", "var(--ch3)", "var(--ch4)", "var(--ch5)", "var(--ch6)", "var(--ch7)", "var(--ch8)"],
-  CHH = { "6h": 6, "24h": 24, "7d": 168, "30d": 720 };
+  CHH = { "6h": 6, "24h": 24, "7d": 168, "30d": 720 },
+  /* how long loaded history is used again; a chart on the page draws itself again every CH_EVERY, so it follows the data (decision D-59) */
+  CH_FRESH = 50000,
+  CH_EVERY = 60000;
 
 function chartLoad(ids, rng, cb) {
   var key = ids.join(",") + rng,
     c = CHC[key];
-  if (c && Date.now() - c.t < 120000) {
+  if (c && Date.now() - c.t < CH_FRESH) {
     cb(c.d);
     return;
   }
@@ -634,7 +637,7 @@ function seriesLoad(series, rng, cb) {
         out[seriesKey(x)] = pts;
       });
     };
-    if (c && Date.now() - c.t < 120000) {
+    if (c && Date.now() - c.t < CH_FRESH) {
       pick(c.d);
       done();
       return;
@@ -863,9 +866,11 @@ function chartCard(sid, ds, r0, lims, title) {
   }
   live();
   reg(live);
-  function load() {
-    plot.innerHTML = "";
-    plot.appendChild(hintRow(_T("loading")));
+  function load(quiet) {
+    if (!quiet) {
+      plot.innerHTML = "";
+      plot.appendChild(hintRow(_T("loading")));
+    }
     var r = rng();
     seriesLoad(ds, r, function (data) {
       if (r !== rng()) return;
@@ -879,6 +884,11 @@ function chartCard(sid, ds, r0, lims, title) {
     });
   }
   load();
+  /* while the chart is on the page it is drawn again with the newest points, without the loading line */
+  var every = setInterval(function () {
+    if (!card.isConnected) clearInterval(every);
+    else if (document.visibilityState !== "hidden") load(true);
+  }, CH_EVERY);
   /* its name beside the range buttons, so two charts of one section can be told apart */
   if (title) {
     var tt = mk("b", "ctt");

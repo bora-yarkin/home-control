@@ -2588,5 +2588,6 @@ LANGS["tr"] = {
   "mon_status_more": "Şuradaki cümleleri de göster",
   "mon_all_fine": "Her şey yolunda",
   "mon_one_look": "1 şeye bakmak gerekiyor",
-  "mon_n_look": "{n} şeye bakmak gerekiyor"
+  "mon_n_look": "{n} şeye bakmak gerekiyor",
+  "mon_updated": "Güncellendi: {x}"
 };

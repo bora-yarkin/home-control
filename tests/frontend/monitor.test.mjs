@@ -363,3 +363,12 @@ test("a note's value can be written as a time ago, a size or a duration", () => 
   assert.equal(w.noteSubst("{sensor.lab_alpha:disks.0.size_bytes!bytes}"), "2 GB");
   assert.equal(w.noteSubst("{sensor.lab_alpha:updated!ago}"), "just_now");
 });
+
+test("repeated tiles fill their row in balanced columns: no row of two under a row of eight", () => {
+  const w = world();
+  assert.equal(w.repCols(10, 1800), 5, "ten machines on a wide screen: two rows of five");
+  assert.equal(w.repCols(3, 1800), 3, "three disks fill the width");
+  assert.equal(w.repCols(10, 760), 3, "a tablet: three across");
+  assert.equal(w.repCols(10, 340), 1, "a phone: one across, full width");
+  assert.equal(w.repCols(1, 1800), 1);
+});
