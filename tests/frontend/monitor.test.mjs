@@ -440,3 +440,28 @@ test("each problem of a page says since when it has been shown, kept across relo
   assert.deepEqual(Object.keys(c), ["Backups: Overdue"], "gone problems are forgotten");
   assert.equal(w.statusSince("home", [], 9000) && JSON.parse(store.mon_seen).lab["Backups: Overdue"], 1000, "pages are kept apart");
 });
+
+test("a chart's line never goes back in time or past the values around it, however the points come (decision D-63)", () => {
+  const w = vm.createContext({ Math });
+  const sec = read("sections.js");
+  vm.runInContext(sec.slice(sec.indexOf("function chartCurve("), sec.indexOf("/* The chart's picture.")), w);
+  /* ten-minute history, then live points seconds apart with a jump, given out of order */
+  const pts = [[0, 100], [40, 90], [80, 95], [120, 20], [120.5, 90], [121, 30], [119, 60], [200, 40], [320, 40]];
+  const d = w.chartCurve(pts);
+  const nums = d.replace(/[MC]/g, " ").trim().split(/\s+/).map(Number);
+  const xs = nums.filter((_, i) => i % 2 === 0),
+    ys = nums.filter((_, i) => i % 2 === 1);
+  for (let i = 1; i < xs.length; i++) assert.ok(xs[i] >= xs[i - 1] - 1e-9, "x never decreases: " + xs.slice(i - 1, i + 1));
+  assert.ok(Math.min(...ys) >= 20 - 1e-9 && Math.max(...ys) <= 100 + 1e-9, "no control point outside the values, so no overshoot");
+  assert.match(d, /^M0\.0 100\.0/);
+});
+
+test("no two files of the app define a function of the same name (one would silently replace the other)", () => {
+  const files = JSON.parse(readFileSync(new URL("../../custom_components/home_control/frontend/version.json", import.meta.url), "utf8")).files;
+  const seen = {};
+  for (const f of files)
+    for (const m of readFileSync(new URL("../../custom_components/home_control/frontend/" + f, import.meta.url), "utf8").matchAll(/^function ([A-Za-z0-9_$]+)\s*\(/gm))
+      (seen[m[1]] ||= []).push(f);
+  const twice = Object.entries(seen).filter(([, v]) => v.length > 1);
+  assert.deepEqual(twice, []);
+});

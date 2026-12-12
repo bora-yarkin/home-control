@@ -27,6 +27,8 @@ Phones, wall tablets and editing (decision D-63). Frontend only.
 
 ### Fixed
 
+- **Chart lines bent backwards in time** where the stored history met the live points. Charts now draw a monotone curve, which never goes back in time or past a value.
+- The light panel's gradient lines were drawn with the chart's curve since 0.50.0 (two functions had the same name); they have their own again, and a test now refuses two functions of one name.
 - A light that only turns on and off (a smart plug Home Assistant shows as a light) had a brightness slider and read 0% while on. It has no slider, reads On or Off, and a tap switches it; holding still opens its popup.
 
 ## [0.50.0] - 2026-12-12
