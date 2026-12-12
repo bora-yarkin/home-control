@@ -54,7 +54,9 @@ test("a widget keeps the entity it is about only when it is the right kind of en
 test("the ring's maximum and the sparkline's range are bounded", () => {
   const w = world();
   assert.deepEqual(clean(w, "ring", { id: "sensor.p", max: 3000 }), { id: "sensor.p", max: 3000 });
-  for (const bad of [0, -5, "x", 1e9, Infinity, null]) assert.equal("max" in clean(w, "ring", { id: "sensor.p", max: bad }), false, String(bad));
+  /* a ring can be measured in bytes (decision D-54), so its maximum goes up to 1e15 */
+  assert.equal(clean(w, "ring", { id: "sensor.p", max: 2e12 }).max, 2e12);
+  for (const bad of [0, -5, "x", 1e16, Infinity, null]) assert.equal("max" in clean(w, "ring", { id: "sensor.p", max: bad }), false, String(bad));
   assert.equal(clean(w, "sparkline", { id: "sensor.t", r: "7d" }).r, "7d");
   assert.equal("r" in clean(w, "sparkline", { id: "sensor.t", r: "30d" }), false, "a month of raw points is too much for a small curve");
 });
@@ -114,8 +116,10 @@ test("the new widgets are in the Add lists by being in the registry, and their f
 test("a widget does not show an entity that the dashboard's access settings hide from the person, and a tap goes through call(), which keeps the other settings", () => {
   const src = read("homewidgets.js");
   assert.match(src, /function wxVisible\(id\) \{\s*return ISADMIN \|\| modeOf\(id\)\.mode !== "hide";/);
-  for (const w of ["nowplaying", "snapshot", "vacuum", "ring", "sparkline", "agenda", "todo"]) assert.ok(new RegExp('registerWidget\\("' + w + '"[\\s\\S]*?wxVisible\\(x\\.id\\)').test(src), w + " checks it");
-  assert.match(src, /x\.ids\.filter\(wxVisible\)/, "a folder leaves out what is hidden");
+  for (const w of ["nowplaying", "snapshot", "vacuum", "agenda", "todo"]) assert.ok(new RegExp('registerWidget\\("' + w + '"[\\s\\S]*?wxVisible\\(x\\.id\\)').test(src), w + " checks it");
+  /* a ring and a sparkline may name the tile's entity of a repeated popup (@), so they check the entity it stands for */
+  for (const w of ["ring", "sparkline"]) assert.ok(new RegExp('registerWidget\\("' + w + '", \\{[\\s\\S]{0,600}?var id = rdId\\(x\\.id\\);\\s*if \\(!x\\.id \\|\\| \\(id && !wxVisible\\(id\\)\\)\\)').test(src), w + " checks it");
+  assert.match(src, /folderIds\(x\)\.filter\(wxVisible\)/, "a folder leaves out what is hidden");
   assert.doesNotMatch(src, /callRaw\(/, "no widget calls a service around the access gate");
 });
 

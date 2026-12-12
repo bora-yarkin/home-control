@@ -4,17 +4,20 @@ Tap the gear in the header. There's a search box.
 
 | Group | Entry | What it's for |
 |---|---|---|
-| Display | Appearance | Theme, accent colour, larger display, start page, weather sky, time format. Per person |
+| Look | Appearance | Theme, accent colour, larger display, start page, weather sky, time format. Only for you |
 | | Wall mode | For a wall tablet: a clock or photos when idle, dimmed at night |
-| Dashboard | Editor | Edit the current page |
+| | Colours and shape | Icon colours, corners, size and spacing. For everyone |
+| Pages and editing | Editor | Edit the current page |
 | | Guided setup | [Build pages step by step](getting-started.md#the-first-run-guided-setup) |
+| | Defaults by type | What a tap does for each type of device |
 | | Devices | New devices, unused devices, Advanced settings buttons |
-| | Light groups | Home Assistant light groups |
+| Lights and scenes | Light groups | Home Assistant light groups |
 | | Areas | Light positions for live scenes |
-| | Siri and HomeKit | Publish live scenes as `scene` entities and choose what HomeKit gets |
 | | Effects | Effect catalogues and imports |
-| People | Users and access | Full access, view only, ask first or hidden, per room or device |
+| | Siri and HomeKit | Publish live scenes as `scene` entities and choose what HomeKit gets |
+| Alerts and notifications | My alerts | Your own lines in Attention |
 | | Notifications | Low battery, offline, vacuum trouble and your own alerts, made as automations (`dashboard_n_…`) |
+| People and access | Users and access | Full access, view only, ask first or hidden, per room or device |
 | Data | Activity | What your devices have been doing |
 | | Backup and about | [Backup](backup.md), change log, versions, diagnostics |
 
@@ -32,7 +35,7 @@ Settings → Colours and shape changes icon colours by type (or turns them off),
 
 ## My alerts
 
-Add your own lines to Attention, shown while a condition is true. The level at which a worn part counts as low is under Notifications.
+Add your own lines to Attention, shown while a condition is true. Nothing is added until you tap the checkmark, and the text can hold current values (*Insert a value*). Widgets can send their own problems to Attention too (see [widgets](widgets.md#readings-values-formats-and-limits)); the Attention widget's settings switch all of those off at once. The level at which a worn part counts as low is under Notifications.
 
 ## Users
 

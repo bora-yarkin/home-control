@@ -1001,6 +1001,8 @@ POPUP_DEFS["gmedia"] = POPUP_DEFS["media"];
   ["preset", "preset_title", "plus", function () { return presetPage; }],
   ["cust", "customize", "palette", function () { return custPage; }],
   ["cust-cond", "condition", "check", function () { return custCondPage; }],
+  ["chart-series", "mon_series", "thermo", function () { return chartSeriesPage; }],
+  ["cond-new", "cond_new", "check", function () { return condNewPage; }],
   ["look", "look_title", "palette", function () { return lookPage; }],
   ["types", "types_title", "tune", function () { return typesPage; }],
   ["type", "types_title", "tune", function () { return typePage; }],
@@ -1024,12 +1026,14 @@ POPUP_DEFS["wpop"] = function (id) {
     s = popupSection(p[0], p[1]),
     w = secOrder(scopeKey(p[0])).reduce(function (found, x) {
       return found || (x.devs || []).filter(function (d) { return d.wid === p[1] && d.w === "popup"; })[0];
-    }, null);
+    }, null),
+    /* a repeated popup's tile names its entity: "page:widget:entity"; only an entity the repeat finds and the person may see opens it */
+    rep = w && w.wx && w.wx.rep && p[2] && ENTRE.test(p[2]) && wxVisible(p[2]) && repMatches(w.wx.rep).indexOf(p[2]) >= 0 ? p[2] : null;
   return {
-    title: w ? w.name : s ? secName(s) : _T("popup_widget"),
+    title: rep ? repName(w.wx.rep, rep) : w ? w.name : s ? secName(s) : _T("popup_widget"),
     icon: (w && w.icon) || "apps",
     build: function (b) {
-      popupBody(b, p[0], p[1], w && w.name);
+      popupBody(b, p[0], p[1], w && w.name, rep);
     },
   };
 };

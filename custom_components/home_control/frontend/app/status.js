@@ -244,8 +244,11 @@ function alertList() {
       },
     ]);
   myAlerts().forEach(function (x) {
-    if (ruleEvalCond(x.c)) out.push([x.t, condText(x.c), null]);
+    /* an alert's text may name values ({sensor.x}, {sensor.x:attribute}), filled in as they are now */
+    if (ruleEvalCond(x.c)) out.push([typeof fillText === "function" ? fillText(x.t, "", "") : x.t, condText(x.c), null]);
   });
+  /* problems of the readings, lists and repeated tiles that send theirs here (decision D-54) */
+  if (alertOn("monitor") && typeof monAlerts === "function") out = out.concat(monAlerts());
   return out;
 }
 
@@ -316,7 +319,7 @@ function partsLow() {
   return (STORE.cfg && STORE.cfg.partsLow) || 15;
 }
 
-var ALERT_KEYS = ["battery", "vacuum", "camera", "lock", "climate", "lights"];
+var ALERT_KEYS = ["battery", "vacuum", "camera", "lock", "climate", "lights", "monitor"];
 
 function alertOn(k) {
   return ((STORE.cfg && STORE.cfg.alertOff) || []).indexOf(k) < 0;

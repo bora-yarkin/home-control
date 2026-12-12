@@ -3,7 +3,7 @@
     "en": "English",
     "tr": "Türkçe"
   },
-  "version": 581,
+  "version": 582,
   "files": [
     "integrations.js",
     "app/core.js",
@@ -38,6 +38,7 @@
     "app/colorpick.js",
     "app/presets.js",
     "app/homewidgets.js",
+    "app/monitor.js",
     "app/remotemaster.js",
     "app/rules.js",
     "app/editor.js",

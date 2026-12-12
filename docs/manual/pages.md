@@ -18,9 +18,9 @@ A page can have one to four columns. Screens narrower than 760 px always show on
 
 ## Showing a section only sometimes
 
-You can give a section conditions: a device's state, a sensor above or below a number, days of the week, a time window, daylight or dark, sunrise time, whether anyone is home, or which user is looking. All of them have to be true. While you're editing, the section always shows.
+You can give a section conditions: a device's state (is, or is not), a sensor above or below a number, days of the week, a time window, daylight or dark, sunrise time, whether anyone is home, or which user is looking. All of them have to be true. While you're editing, the section always shows. Devices and widgets have the same list under Customize.
 
-A condition can read any entity, either its state or one of its attributes.
+*Add a condition* opens a new condition: choose what has to be true and tap the checkmark. Nothing is added until you do. A condition can read any entity, either its state or one of its attributes, and for a state it offers what the entity has been in the last day.
 
 ## The header
 

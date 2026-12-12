@@ -974,19 +974,29 @@ function devLookOptions(c) {
     own.appendChild(flagPill("thermo", _T("thermostat_dial"), d, "dial", function () { return _T("a_round_dial_instead_of_the_slider_i"); }));
   if (d.kind === "media" && d.id) devMediaOptions(c);
   if (d.kind === "media" && d.id && mediaRemoteKind(d.id)) c.box.appendChild(rbxPill(d.id));
-  if (d.kind !== "widget")
-    c.box.appendChild(
-      pill("palette", _T("customize"), {
-        sub: function () {
-          return _T("customize_sub");
-        },
-        tap: function () {
-          showPopup("cust:" + c.key, true);
-        },
-      })
-    );
+  c.box.appendChild(
+    pill("palette", _T("customize"), {
+      sub: function () {
+        return _T("customize_sub");
+      },
+      tap: function () {
+        showPopup("cust:" + c.key, true);
+      },
+    })
+  );
   c.box = real;
   sizeSettings(own, d, c.redraw);
+  /* A sensor drawn as a tile is a reading: an attribute, a format, limits (decision D-54). */
+  if (d.kind === "sensor" && d.id && sizeOf(d) !== "row" && typeof rdSettings === "function") {
+    own.appendChild(sep(_T("mon_reading"), "info"));
+    var rd = (d.rd = d.rd || {});
+    rdSettings(own, rd, function () {
+      if (!Object.keys(rd).length) delete d.rd;
+      uiChanged();
+      c.redraw();
+    }, { entity: false, id: d.id, key: c.key });
+    if (!Object.keys(rd).length) delete d.rd;
+  }
   if (!own.children.length) return;
   real.appendChild(sep(_T("dp_how_it_looks"), "palette"));
   while (own.firstChild) real.appendChild(own.firstChild);

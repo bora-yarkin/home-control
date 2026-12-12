@@ -1205,21 +1205,27 @@ function remoteBtnPage(b, key) {
     );
     stgActions(box, sw);
     if (a.t === "key") {
-      var kx = [
-        pill("clock", _T("rm_hold_the_key"), {
-          on: function () {
-            return !!a.hs;
+      box.appendChild(
+        /* how long the key is held: off, or half a second to five (decision D-57) */
+        dropRow(
+          _T("rm_hold_the_key"),
+          [0, 0.5, 1, 1.5, 2, 3, 4, 5],
+          function () {
+            return a.hs || 0;
           },
-          sub: function () {
-            return a.hs ? a.hs + " s" : _T("off");
-          },
-          tap: function () {
-            if (a.hs) delete a.hs;
-            else a.hs = 1;
+          function (v) {
+            if (v) a.hs = v;
+            else delete a.hs;
             save();
             draw();
           },
-        }),
+          "clock",
+          function (v) {
+            return v ? _T("mon_dur_s", { s: v }) : _T("off");
+          }
+        )
+      );
+      var kx = [
         pill("power", _T("rm_wake_a_player"), {
           on: function () {
             return !!a.w;

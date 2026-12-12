@@ -4,6 +4,32 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+Not released: deployed to the owner's box for trying (decisions D-54 to D-58, roadmap P19). Frontend only: Home Assistant needs no restart.
+
+### Added
+
+- **Monitoring with the dashboard's own widgets.** Nothing is specific to a kind of server or a brand: the widgets read whatever entities publish.
+  - Every reading (Value tile, Power ring, Sensor sparkline, a sensor tile, each Chart series) can read an attribute, also inside a list or an object (`disks.0.used_percent`), with a format (bytes, bytes per second, a duration, "5 min ago", a percentage), a unit and decimals.
+  - Optional limits: a warning (amber) and a problem (red) limit, above or below, states that count as a problem, and *Stale after*, measured by Home Assistant's own clock so a phone with a wrong clock does not show false stale data.
+  - **Value tile**: any state or attribute as a tile.
+  - **List**: rows from a list or object an entity publishes (containers, jobs, a problem list), with the fields chosen for name, value and the line under it, a row limit, *Hide when empty* and a rule that marks problem rows.
+  - **A Popup can repeat**: one tile per entity whose id starts the same way, each opening the same popup filled in with its entity; widgets inside read *This tile's entity* or *A related entity* (`@`, `@_cpu`). A Folder can be filled the same way.
+  - **Chart**: up to eight series, attributes among them, and dashed lines at the warning and problem limits.
+  - **Attention**: a reading, list or repeat can send its problems to Attention; off until switched on for that widget, and one switch in the Attention widget turns them all off.
+- *Insert a value* in notes, state texts and alert texts puts in the current state or attribute of an entity; notes and state texts read attributes inside lists and objects.
+- Widgets have the Customize page (show only when, icon colour, taps).
+- A camera intercom's door sound address and a remote key's hold time (half a second to five) can be set on screen.
+- The vacuum appliance's actions can be chosen from the list of Home Assistant's actions.
+
+### Changed
+
+- **Nothing is saved before you choose it.** *Add a condition*, *Add text when* and *Add an alert* open a new condition with a checkmark instead of saving a default one at once.
+- **One condition list for sections and devices.** A section's "Always / Only when" rule is now the first condition of its list (with *is not*); saved dashboards are converted when they load and show the same. Up to eight conditions.
+- A state to match offers the states the entity had in the last day.
+- **Settings are regrouped**: Look, Pages and editing, Lights and scenes, Alerts and notifications, People and access, Data. Appearance says it is only for you, Colours and shape that it is for everyone.
+- The header's status tiles show their reading instead of an entity id, and the tiles of another page are edited from the bottom of the list; the explanation is one line.
+- An action's data as JSON is folded under *Advanced*, below the action's own fields.
+
 ## [0.49.1] - 2026-12-11
 
 ### Fixed

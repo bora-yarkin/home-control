@@ -43,8 +43,15 @@ function stateWordT(v, verb) {
 }
 
 function statePick(box, obj, key, redraw) {
-  var opts = stateOptions(obj.id);
+  var opts = stateOptions(obj.id).concat(KNOWN[obj.id + "|"] || []).filter(function (v, i, a) {
+    return a.indexOf(v) === i;
+  });
   if (obj[key] && opts.indexOf(obj[key]) < 0) opts = opts.concat([obj[key]]);
+  /* the states the entity has had in the last day are offered too (decision D-55), once Home Assistant has said them */
+  if (!KNOWN[obj.id + "|"] && typeof valueChoices === "function")
+    valueChoices(obj.id, "", function () {
+      if (box.isConnected) redraw();
+    });
   box.appendChild(
     dropRow(
       _T("state"),
@@ -217,8 +224,10 @@ function cleanCond(c) {
       ? { c: "sunrise", op: c.op, at: c.at }
       : null;
   if (c.c === "state") {
-    var is = typeof c.is === "string" ? c.is.trim() : "";
-    return RE_STATE.test(c.id) && RE_SVAL.test(is) ? withAttr({ c: "state", id: c.id, is: is }, c) : null;
+    var is = typeof c.is === "string" ? c.is.trim() : "",
+      st = RE_STATE.test(c.id) && RE_SVAL.test(is) ? withAttr({ c: "state", id: c.id, is: is }, c) : null;
+    if (st && c.not) st.not = 1;
+    return st;
   }
   if (c.c === "sensor") {
     var v = numIn(c.val, -1e6, 1e6);
@@ -276,7 +285,8 @@ function condText(c) {
   if (c.c === "sunrise")
     return (c.op === "after" ? _T("sunrise_is_after") : _T("sunrise_is_before")) + " " + c.at;
   var who = c.id ? entName(c.id) + (c.attr ? " · " + c.attr : "") : "";
-  if (c.c === "state") return who + " " + (c.attr ? _T("is") + " " + c.is : stateWordT(c.is, false));
+  if (c.c === "state")
+    return c.not ? _T("cond_is_not", { x: who, y: ruleStateText(c.is) }) : who + " " + (c.attr ? _T("is") + " " + c.is : stateWordT(c.is, false));
   if (c.c === "sensor")
     return c.op === "between"
       ? _T("is_between", { x: who, from: c.val, to: c.val2 })
@@ -687,6 +697,20 @@ function condBody(b, c, onChange, footer) {
       );
       if (c.id) {
         attrPick(box, c, redraw);
+        box.appendChild(
+          seg(
+            [
+              ["is", _T("is")],
+              ["not", _T("is_not")],
+            ],
+            c.not ? "not" : "is",
+            function (v) {
+              if (v === "not") c.not = 1;
+              else delete c.not;
+              redraw();
+            }
+          )
+        );
         if (!c.attr) statePick(box, c, "is", redraw);
         else
           box.appendChild(
@@ -768,4 +792,60 @@ function condBody(b, c, onChange, footer) {
     if (footer) footer(box);
   }
   redraw();
+}
+
+/* ---- a new condition is a draft (decision D-55) ----
+   Adding a condition, a text with a condition or an alert opens this page; nothing is kept until its checkmark. `o`: {text (true: a text goes with it), label (the text's
+   name), onSave(condition, text)}. */
+var CONDDRAFT = null;
+
+function condDraft(o) {
+  CONDDRAFT = { c: { c: "" }, t: "", o: o };
+  showPopup("cond-new", true);
+}
+
+function condNewPage(b) {
+  var D = CONDDRAFT;
+  if (!D) return;
+  if (D.o.text) {
+    var row = textRow("edit", D.o.label, D.t, function (v) {
+      D.t = v.slice(0, 80);
+    }, 80);
+    b.appendChild(row);
+    if (D.o.tokens)
+      b.appendChild(
+        insertValueRow(
+          function () {
+            return D.t;
+          },
+          function (v) {
+            D.t = v.slice(0, 80);
+            row.querySelector("input").value = D.t;
+          }
+        )
+      );
+  }
+  b.appendChild(hintRow(_T("cond_choose_hint")));
+  condBody(b, D.c, null, null);
+  guardUnsaved({
+    dirty: function () {
+      return !!D.c.c || !!D.t.trim();
+    },
+    save: function (leave) {
+      var c = cleanCond(D.c);
+      if (!c) {
+        toast(_T("cond_not_finished"));
+        return false;
+      }
+      if (D.o.text && !D.t.trim()) {
+        toast(_T("cond_needs_text"));
+        return false;
+      }
+      CONDDRAFT = null;
+      D.o.onSave(c, D.t.trim());
+      POPGUARD = null;
+      leave();
+      return true;
+    },
+  });
 }

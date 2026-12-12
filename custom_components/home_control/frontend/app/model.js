@@ -512,7 +512,7 @@ function cleanCustom(d, c) {
     })
     .filter(Boolean);
   if (iff.length) c.txtif = iff;
-  var when = Array.isArray(d.when) ? d.when.slice(0, 4).map(cleanCond).filter(Boolean) : [];
+  var when = Array.isArray(d.when) ? d.when.slice(0, 8).map(cleanCond).filter(Boolean) : [];
   if (when.length) c.when = when;
   var names = cleanOptionNames(d.names);
   if (Object.keys(names).length) c.names = names;
@@ -674,6 +674,11 @@ function cleanDev(d) {
     c.rm = cleanRemote(d.rm);
   }
   cleanCustom(d, c);
+  /* a sensor drawn as a tile may read an attribute, with a format and limits (app/monitor.js, decision D-54) */
+  if (d.kind === "sensor" && d.rd && typeof d.rd === "object" && typeof rdClean === "function") {
+    var rd = rdClean(d.rd, {});
+    if (Object.keys(rd).length) c.rd = rd;
+  }
   if (d.keep) c.keep = 1;
   if (d.hide) c.hide = 1;
   if (d.dial && d.kind === "climate") c.dial = 1;
@@ -1278,21 +1283,15 @@ function cleanLayout(a) {
     else if (old && old[0]) o.t = old[0];
     if (iconOk(s.i)) o.i = s.i;
     else if (old && old[1]) o.i = old[1];
-    var wh = s.when;
-    if (
-      wh &&
-      typeof wh === "object" &&
-      typeof wh.id === "string" &&
-      ENTRE.test(wh.id) &&
-      typeof wh.is === "string" &&
-      wh.is.length > 0 &&
-      wh.is.length <= 40
-    )
-      o.when = { id: wh.id, is: wh.is, not: !!wh.not };
+    /* A section's device rule ("only when a device is") is the first condition of its list since decision D-56: a saved one is converted here, and shows the same. */
+    var wh = s.when,
+      an = (Array.isArray(s.and) ? s.and : []).slice(0, 8);
+    if (wh && typeof wh === "object" && typeof wh.id === "string" && ENTRE.test(wh.id) && typeof wh.is === "string" && wh.is.length > 0 && wh.is.length <= 40)
+      an = [{ c: "state", id: wh.id, is: wh.is, not: !!wh.not }].concat(an).slice(0, 8);
+    an = an.map(cleanCond).filter(Boolean);
+    if (an.length) o.and = an;
     if (layCols(s.lay)) o.lay = s.lay;
     if (s.span === 1 || s.span === 2 || s.span === 3 || s.span === 4) o.span = s.span;
-    var an = (Array.isArray(s.and) ? s.and : []).slice(0, 4).map(cleanCond).filter(Boolean);
-    if (an.length) o.and = an;
     /* the contents of a Popup widget (app/popupwidget.js) */
     if (k === "devs" && typeof s.of === "string" && WIDRE.test(s.of)) o.of = s.of;
     /* blocks added to a device's popup (app/popupwidget.js): the popup they belong to */

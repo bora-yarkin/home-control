@@ -358,6 +358,23 @@ function readTile(d) {
   var t = mk("div", "gb pane wgt w-" + sizeOf(d), "<b></b><span></span>"),
     b = t.firstChild;
   t.lastChild.textContent = d.name || d.id;
+  /* a tile with reading settings (decision D-54): an attribute, a format, limits and staleness */
+  if (d.rd && typeof rdStatus === "function") {
+    var sub = mk("i", "monst");
+    t.appendChild(sub);
+    var upr = function () {
+      var s = rdStatus(d.rd, d.id);
+      b.textContent = rdText(d.rd, d.id, s);
+      sub.textContent = rdStaleText(s);
+      t.classList.remove("mon-p", "mon-w", "mon-s", "off");
+      var c = rdClass(s);
+      if (c) t.classList.add(c);
+    };
+    upr();
+    reg(upr);
+    if (d.rd.st) wxEvery(t, 30000, upr);
+    return t;
+  }
   function up() {
     b.textContent = readText(d.id);
   }
@@ -492,7 +509,7 @@ function cameraLive(d) {
 /* Chart: history of up to four sensors, drawn from Home Assistant's recorder. */
 var CHC = {},
   CHR = {},
-  CHCOL = ["var(--ch1)", "var(--ch2)", "var(--ch3)", "var(--ch4)"],
+  CHCOL = ["var(--ch1)", "var(--ch2)", "var(--ch3)", "var(--ch4)", "var(--ch5)", "var(--ch6)", "var(--ch7)", "var(--ch8)"],
   CHH = { "6h": 6, "24h": 24, "7d": 168, "30d": 720 };
 
 function chartLoad(ids, rng, cb) {
@@ -567,11 +584,87 @@ function chartLoad(ids, rng, cb) {
     });
 }
 
+/* The key a series' points are kept under: the entity, or the entity and the attribute it reads. */
+function seriesKey(x) {
+  return x.at ? x.id + "|" + x.at : x.id;
+}
+
+/* The history of series that may read attributes (decision D-54). States come from chartLoad; an attribute needs the states with their attributes, which are large,
+   so it is read for at most a day (SERIES_ATTR_H) and left out of longer ranges. `cb(data)` gets the points by seriesKey, or null when nothing could be loaded. */
+var SERIES_ATTR_H = 24;
+
+function seriesLoad(series, rng, cb) {
+  var plain = [],
+    attr = [];
+  series.forEach(function (x) {
+    if (!x.id) return;
+    if (x.at) {
+      if (CHH[rng] <= SERIES_ATTR_H && attr.indexOf(x.id) < 0) attr.push(x.id);
+    } else if (plain.indexOf(x.id) < 0) plain.push(x.id);
+  });
+  var out = {},
+    left = (plain.length ? 1 : 0) + (attr.length ? 1 : 0),
+    failed = false;
+  function done() {
+    if (--left > 0) return;
+    cb(failed && !Object.keys(out).length ? null : out);
+  }
+  if (!left) return cb(out);
+  if (plain.length)
+    chartLoad(plain, rng, function (d) {
+      if (!d) failed = true;
+      else
+        plain.forEach(function (id) {
+          out[id] = d[id] || [];
+        });
+      done();
+    });
+  if (attr.length) {
+    var key = "a:" + attr.join(",") + rng,
+      c = CHC[key];
+    var pick = function (raw) {
+      series.forEach(function (x) {
+        if (!x.at || attr.indexOf(x.id) < 0) return;
+        var pts = [];
+        ((raw && raw[x.id]) || []).forEach(function (p) {
+          var t = (p.lu || p.lc || 0) * 1000 || Date.parse(p.last_updated || ""),
+            v = Number(rdPath(p.a || p.attributes || {}, x.at));
+          if (t && isFinite(v)) pts.push([t, v]);
+        });
+        out[seriesKey(x)] = pts;
+      });
+    };
+    if (c && Date.now() - c.t < 120000) {
+      pick(c.d);
+      done();
+      return;
+    }
+    var end = new Date();
+    HA.history({
+      start_time: new Date(end.getTime() - CHH[rng] * 3600000).toISOString(),
+      end_time: end.toISOString(),
+      entity_ids: attr,
+      minimal_response: false,
+      no_attributes: false,
+      significant_changes_only: false,
+    })
+      .then(function (r) {
+        CHC[key] = { t: Date.now(), d: r };
+        pick(r);
+        done();
+      })
+      .catch(function () {
+        failed = true;
+        done();
+      });
+  }
+}
+
 function fmtNum(v) {
   return Math.abs(v) >= 100 ? String(Math.round(v)) : String(Math.round(v * 10) / 10);
 }
 
-function chartDraw(box, ds, data, rng, sid) {
+function chartDraw(box, ds, data, rng, sid, lims) {
   var W = 320,
     Hh = 132,
     PT = 14,
@@ -584,9 +677,9 @@ function chartDraw(box, ds, data, rng, sid) {
     gmax = -Infinity,
     ser = [];
   ds.forEach(function (d) {
-    var pts = data[d.id] || [];
+    var pts = data[seriesKey(d)] || [];
     if (pts.length) any = true;
-    units[A(d.id).unit_of_measurement || ""] = 1;
+    units[d.u || (d.at ? "" : A(d.id).unit_of_measurement) || ""] = 1;
     var lo = Infinity,
       hi = -Infinity;
     pts.forEach(function (p) {
@@ -604,7 +697,17 @@ function chartDraw(box, ds, data, rng, sid) {
   }
   var shared = Object.keys(units).length === 1,
     u0 = Object.keys(units)[0] || "",
-    out =
+    /* the limits are drawn as lines when every series is in one unit; the scale takes them in */
+    lines = shared
+      ? (lims || []).filter(function (l) {
+          return typeof l.v === "number" && isFinite(l.v);
+        })
+      : [];
+  lines.forEach(function (l) {
+    if (l.v < gmin) gmin = l.v;
+    if (l.v > gmax) gmax = l.v;
+  });
+  var out =
       '<svg viewBox="0 0 ' +
       W +
       " " +
@@ -622,6 +725,16 @@ function chartDraw(box, ds, data, rng, sid) {
       y +
       '" stroke="currentColor" stroke-opacity=".14" stroke-width="1" vector-effect="non-scaling-stroke"/>';
   });
+  if (lines.length) {
+    var llo = gmin,
+      lhi = gmax - gmin < 1e-9 ? gmax + 1 : gmax;
+    if (gmax - gmin < 1e-9) llo -= 1;
+    lines.forEach(function (l) {
+      var y = (Hh - PB - ((l.v - llo) / (lhi - llo)) * (Hh - PT - PB)).toFixed(1);
+      out +=
+        '<line class="lim ' + l.k + '" x1="0" x2="' + W + '" y1="' + y + '" y2="' + y + '" stroke-width="1.4" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/>';
+    });
+  }
   ser.forEach(function (s2, i) {
     if (!s2.pts.length) return;
     var lo = shared ? gmin : s2.lo,
@@ -695,7 +808,7 @@ function chartDraw(box, ds, data, rng, sid) {
   box.appendChild(tl);
 }
 
-function chartCard(sid, ds, r0) {
+function chartCard(sid, ds, r0, lims) {
   var card = mk("div", "chartc pane"),
     rg = mk("div", "rg"),
     plot = mk("div", "pl"),
@@ -726,7 +839,7 @@ function chartCard(sid, ds, r0) {
   });
   function live() {
     ds.forEach(function (d, i) {
-      legs[i].lastChild.textContent = readText(d.id);
+      legs[i].lastChild.textContent = d.at || d.u || d.f ? rdText(d, d.id) : readText(d.id);
     });
   }
   live();
@@ -735,21 +848,16 @@ function chartCard(sid, ds, r0) {
     plot.innerHTML = "";
     plot.appendChild(hintRow(_T("loading")));
     var r = rng();
-    chartLoad(
-      ds.map(function (d) {
-        return d.id;
-      }),
-      r,
-      function (data) {
-        if (r !== rng()) return;
-        if (!data) {
-          plot.innerHTML = "";
-          plot.appendChild(hintRow(_T("couldn_t_load_the_history_2")));
-          return;
-        }
-        chartDraw(plot, ds, data, r, sid);
+    seriesLoad(ds, r, function (data) {
+      if (r !== rng()) return;
+      if (!data) {
+        plot.innerHTML = "";
+        plot.appendChild(hintRow(_T("couldn_t_load_the_history_2")));
+        return;
       }
-    );
+      chartDraw(plot, ds, data, r, sid, lims);
+      if (CHH[r] > SERIES_ATTR_H && ds.some(function (d) { return d.at; })) plot.appendChild(hintRow(_T("mon_attr_history_day")));
+    });
   }
   load();
   card.appendChild(rg);
