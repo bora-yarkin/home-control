@@ -868,18 +868,22 @@ function chartDraw(box, ds, data, rng, sid, lims) {
   box.appendChild(tl);
 }
 
-/* The series a chart draws: all of them, or with `top` only the ones with the highest latest value (decision D-61), so eight machines are three
-   readable lines and "5 more". */
+/* The series a chart draws: all of them, or with `top` only the busiest ones, by their mean over the range (decision D-61), so eight machines are
+   three readable lines and "5 more", and the choice does not change with every new point. */
 function chartTop(ds, data, top) {
   if (!top || ds.length <= top) return ds;
-  var latest = function (d) {
+  var mean = function (d) {
     var pts = (data && data[seriesKey(d)]) || [];
-    return pts.length ? pts[pts.length - 1][1] : -Infinity;
+    return pts.length
+      ? pts.reduce(function (a, p) {
+          return a + p[1];
+        }, 0) / pts.length
+      : -Infinity;
   };
   return ds
     .slice()
     .sort(function (a, b) {
-      return latest(b) - latest(a);
+      return mean(b) - mean(a);
     })
     .slice(0, top);
 }

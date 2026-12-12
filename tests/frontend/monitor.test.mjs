@@ -402,8 +402,8 @@ test("a chart can draw only its busiest lines, keeping each line's colour", () =
   vm.runInContext(sec.slice(sec.indexOf("/* The key a series' points are kept under"), sec.indexOf("/* The history of series that may read attributes")), w);
   vm.runInContext(sec.slice(sec.indexOf("/* The series a chart draws"), sec.indexOf("function chartCard")), w);
   const ds = ["a", "b", "c", "d"].map((x) => ({ id: "sensor." + x }));
-  const data = { "sensor.a": [[1, 5]], "sensor.b": [[1, 50]], "sensor.c": [[1, 20]], "sensor.d": [] };
-  assert.deepEqual(w.chartTop(ds, data, 2).map((d) => d.id), ["sensor.b", "sensor.c"], "the two highest now");
+  const data = { "sensor.a": [[1, 5], [2, 60]], "sensor.b": [[1, 50], [2, 40]], "sensor.c": [[1, 20], [2, 30]], "sensor.d": [] };
+  assert.deepEqual(w.chartTop(ds, data, 2).map((d) => d.id), ["sensor.b", "sensor.a"], "the two busiest over the range, not the highest last point");
   assert.equal(w.chartTop(ds, data, 0).length, 4, "no limit: all of them");
   assert.equal(w.chartTop(ds, data, 9).length, 4);
 });
