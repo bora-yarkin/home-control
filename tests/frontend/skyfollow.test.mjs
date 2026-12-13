@@ -100,6 +100,12 @@ test("in the weather popup the snow on the cards scrolls with them before the sk
       const d = cv.getContext("2d").getImageData(Math.round(lowLeft * dpr), Math.max(0, Math.round((lowTop - 8) * dpr)), Math.round(low.offsetWidth * dpr), Math.round(10 * dpr)).data;
       let lowLit = 0;
       for (let i = 3; i < d.length; i += 4) if (d[i] > 60) lowLit++;
+      /* what the snow layer held, for the message of a failure */
+      const shapes = SKYI.pop.s.shapes || [], cap = SKYI.pop.sf.caps.find((c) => c.o && c.o.el === low), all = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data;
+      let lit = 0;
+      for (let i = 3; i < all.length; i += 4) if (all[i] > 60) lit++;
+      const seen = { caps: SKYI.pop.sf.caps.length, shapes: shapes.length, cap: cap ? { drawn: shapes.indexOf(cap.o) >= 0, deep: Math.max(...cap.h), lim: Math.max(...cap.lim), cy: Math.round(cap.o.cy), w: Math.round(cap.o.w) } : null,
+        lowTop: Math.round(lowTop), lowLeft: Math.round(lowLeft), canvas: [cv.width, cv.height], dpr, skyH: SKYI.pop.s.h, lit, q: SKYI.pop.s.q };
       const below = low.getBoundingClientRect().top > sh.getBoundingClientRect().bottom;
       /* no more drawing: scroll, and see what moved */
       SKYI.pop.s.still = true;
@@ -107,11 +113,11 @@ test("in the weather popup the snow on the cards scrolls with them before the sk
       const cv0 = cv.getBoundingClientRect().top, d0 = days.getBoundingClientRect().top;
       sh.scrollTop = 200;
       await frame(); await frame();
-      return { lowLit, below, cvH: cv.clientHeight, content: sh.scrollHeight, cardMoved: d0 - days.getBoundingClientRect().top, snowMoved: cv0 - cv.getBoundingClientRect().top };
+      return { lowLit, seen, below, cvH: cv.clientHeight, content: sh.scrollHeight, cardMoved: d0 - days.getBoundingClientRect().top, snowMoved: cv0 - cv.getBoundingClientRect().top };
     })()`);
     assert.equal(r.error, undefined, r.error);
     assert.ok(r.below, "the lowest card starts below the fold");
-    assert.ok(r.lowLit > 50, `its snow is drawn (${r.lowLit} px)`);
+    assert.ok(r.lowLit > 50, `its snow is drawn (${r.lowLit} px; ${JSON.stringify(r.seen)})`);
     assert.ok(r.cvH >= r.content - 1, `the snow's canvas is as tall as the content (${r.cvH} of ${r.content})`);
     assert.ok(r.cardMoved > 100, "the popup scrolled");
     assert.equal(r.snowMoved, r.cardMoved, "the snow moved exactly as far as the cards, without being drawn again");
