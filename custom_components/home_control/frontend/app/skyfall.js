@@ -1,7 +1,13 @@
 /* What falls and blows across the sky (decision D-66): rain, snow, sleet, hail, blowing dust and dry leaves, moved by the wind and by gusts that sweep across downwind. How much falls follows the reading (mm an hour); the depth of each particle (z, 0 far to 1 near) sets its size, speed and brightness.
    Rain is streaks that slant with the wind. Snow is flakes: far ones fine specks, nearer ones soft uneven clumps that tumble and flutter, the nearest large and out of focus, drawn in front of the controls. Leaves tumble in front of the controls on a windy dry day. What reaches a control is handed to skysurface.js. */
 
-var SKYF = { drops: [], flakes: [], specks: [], hail: [], dust: [], splashes: [], fg: [], leaves: [], gusts: [], gustAt: 1, leafAt: 0, sprites: null };
+/* The particles of one sky (sky.js keeps one of these for each sky it shows). */
+function skyFallState() {
+  return { drops: [], flakes: [], specks: [], hail: [], dust: [], splashes: [], fg: [], leaves: [], gusts: [], gustAt: 1, leafAt: 0 };
+}
+
+var SKYF = skyFallState(),
+  SKYSPR = null;
 
 /* ---- wind ---- */
 
@@ -159,7 +165,7 @@ function skyLeaf(seed, back) {
 }
 
 function skySprites() {
-  if (SKYF.sprites) return SKYF.sprites;
+  if (SKYSPR) return SKYSPR;
   var s = { flake: [], wet: [], blot: [], leaf: [], leafBack: [] };
   for (var i = 0; i < 10; i++) s.flake.push(skyFlake(i, false));
   for (var k = 0; k < 4; k++) s.wet.push(skyFlake(k + 20, true));
@@ -168,7 +174,7 @@ function skySprites() {
     s.leaf.push(skyLeaf(l, false));
     s.leafBack.push(skyLeaf(l, true));
   }
-  return (SKYF.sprites = s);
+  return (SKYSPR = s);
 }
 
 /* ---- rain ---- */

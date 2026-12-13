@@ -103,24 +103,80 @@ function wxDayName(t, now) {
   return d.toLocaleDateString(LOC(), { weekday: "short" });
 }
 
+/* The next hours of an hourly forecast, from the hour now: at most 24. */
+function wxHours(list, now) {
+  var from = (now === undefined ? Date.now() : now) - 3600000;
+  return (Array.isArray(list) ? list : [])
+    .filter(function (f) {
+      var t = f && Date.parse(f.datetime);
+      return isFinite(t) && t > from && wxNum(f.temperature) !== null;
+    })
+    .slice(0, 24);
+}
+
+/* The sky of the popup: the header's sky, behind the whole popup (its own sky in sky.js, "pop"), pinned to the top of the popup while its content scrolls, as tall as the popup is. */
+function wxPopupSky(sh) {
+  var pin = mk("div", "wxpin"),
+    layer = mk("div", "hsky wxsky");
+  pin.appendChild(layer);
+  sh.insertBefore(pin, sh.firstChild);
+  sh.classList.add("wxsheet");
+  function size() {
+    layer.style.height = sh.clientHeight + "px";
+  }
+  size();
+  var ro = typeof ResizeObserver === "function" ? new ResizeObserver(size) : null;
+  if (ro) ro.observe(sh);
+  return {
+    layer: layer,
+    show: function (m, elev) {
+      if (!m || PREFS.sky === false) {
+        layer.classList.remove("on");
+        skyStop("pop");
+        return;
+      }
+      layer.classList.add("on");
+      skyShow(layer, { m: m, elev: elev }, { key: "pop", el: sh, sel: "", behind: true });
+    },
+    stop: function () {
+      if (ro) ro.disconnect();
+      skyStop("pop");
+    },
+  };
+}
+
+function wxSunElev(cond) {
+  var sun = S("sun.sun") ? A("sun.sun") : null,
+    now = new Date(),
+    hour = now.getHours() + now.getMinutes() / 60,
+    elev = sun && typeof sun.elevation === "number" ? sun.elevation : 55 * Math.sin((Math.PI * (hour - 6)) / 12);
+  return cond === "clear-night" ? Math.min(elev, -10) : elev;
+}
+
 function wxPopup(b, id) {
-  var nowBox = mk("div", "wxnow pane"),
-    grid = mk("div", "grid3 wxgrid"),
+  var nowBox = mk("div", "wxnow"),
+    hoursSep = sep(_T("wx_hours"), "clock"),
+    hours = mk("div", "wxhours pane"),
     days = mk("div", "wxdays pane"),
+    grid = mk("div", "grid3 wxgrid"),
     src = mk("div", "wxsrc"),
     key = null,
-    daily = null;
+    daily = null,
+    hourly = null,
+    sky = b.parentNode ? wxPopupSky(b.parentNode) : null;
   b.appendChild(nowBox);
-  b.appendChild(sep(_T("wx_details"), "info"));
-  b.appendChild(grid);
+  b.appendChild(hoursSep);
+  b.appendChild(hours);
   b.appendChild(sep(_T("wx_days"), "clock"));
   b.appendChild(days);
+  b.appendChild(sep(_T("wx_details"), "info"));
+  b.appendChild(grid);
   b.appendChild(src);
 
   function paintNow() {
     var st = S(id);
     if (!st) return;
-    var sig = JSON.stringify([st.state, st.attributes, daily && daily[0]]);
+    var sig = JSON.stringify([st.state, st.attributes, daily && daily[0], hourly && hourly[0], S("sun.sun") && V_("sun.sun")]);
     if (sig === key) return;
     key = sig;
     var a = st.attributes || {},
@@ -149,6 +205,33 @@ function wxPopup(b, id) {
     grid.style.display = grid.children.length ? "" : "none";
     grid.previousSibling.style.display = grid.children.length ? "" : "none";
     src.textContent = typeof a.attribution === "string" ? a.attribution.slice(0, 200) : "";
+    if (sky) sky.show(wxModel(id, hourly, Date.now()), wxSunElev(st.state));
+  }
+
+  /* the next 24 hours, a strip that scrolls sideways: the hour, its sky, the temperature, and the chance (or amount) of rain or snow when there is any */
+  function paintHours(list, err) {
+    hours.innerHTML = "";
+    if (err || !list) {
+      hours.appendChild(hintRow(_T(err ? "wx_failed" : "wx_loading")));
+      return;
+    }
+    var rows = wxHours(list),
+      pu = wxUnit(id, "precipitation_unit");
+    if (!rows.length) {
+      hours.appendChild(hintRow(_T("wx_no_hourly")));
+      return;
+    }
+    rows.forEach(function (f, i) {
+      var c = mk("div", "wxh", "<span class='wxht'></span><span class='wxhic'></span><b></b><span class='wxhp'></span>"),
+        pp = wxNum(f.precipitation_probability),
+        mm = wxNum(f.precipitation),
+        night = f.is_daytime === false || f.condition === "clear-night";
+      c.querySelector(".wxht").textContent = i === 0 ? _T("wx_now") : tfmt(new Date(f.datetime), { hour: "numeric" });
+      c.querySelector(".wxhic").appendChild(wxIcon(f.condition, night));
+      c.querySelector("b").textContent = wxDeg(wxNum(f.temperature));
+      c.querySelector(".wxhp").textContent = pp !== null && pp > 0 ? wxPct(pp) : mm !== null && mm > 0 ? wxFmt(mm) + (pu ? " " + pu : "") : "";
+      hours.appendChild(c);
+    });
   }
 
   function paintDays(list, err) {
@@ -182,19 +265,39 @@ function wxPopup(b, id) {
     });
   }
 
+  var stops = [];
+  if (wxOffers(id, "hourly")) {
+    paintHours(null);
+    stops.push(
+      wxForecast(id, "hourly", function (list, err) {
+        hourly = list;
+        paintHours(list, err);
+        key = null;
+        paintNow();
+      })
+    );
+  } else {
+    hoursSep.style.display = "none";
+    hours.style.display = "none";
+  }
+  if (wxOffers(id, "daily")) {
+    paintDays(null);
+    stops.push(
+      wxForecast(id, "daily", function (list, err) {
+        daily = list;
+        paintDays(list, err);
+        key = null;
+        paintNow();
+      })
+    );
+  } else days.appendChild(hintRow(_T("wx_no_daily")));
   paintNow();
   reg(paintNow);
-  if (!wxOffers(id, "daily")) {
-    days.appendChild(hintRow(_T("wx_no_daily")));
-    return;
-  }
-  paintDays(null);
-  var stop = wxForecast(id, "daily", function (list, err) {
-    daily = list;
-    paintDays(list, err);
-    key = null;
-    paintNow();
-  });
-  /* the subscription ends when the popup closes or another one opens in its place */
-  STOPS.sheet = stop;
+  /* the forecasts and the sky end when the popup closes or another one opens in its place */
+  STOPS.sheet = function () {
+    stops.forEach(function (f) {
+      f();
+    });
+    if (sky) sky.stop();
+  };
 }

@@ -178,7 +178,7 @@ test("snow on a control is only the flakes that landed on it: each stays where i
   assert.equal(Math.max(...cap.h), 0, "a control starts bare when it was not snowing");
   assert.equal(s.skyLandSnow(chip, 190, { s: 4 }), true);
   const col = Math.round(190 - cap.x0 - 0.5);
-  assert.ok(cap.h[col] > 1.5 && cap.h[col] <= 2, "a 4 px flake makes a lump about 2 px high where it landed");
+  assert.ok(cap.h[col] > 1.2 && cap.h[col] <= 1.45, "a 4 px flake makes a lump about 1.4 px high where it landed");
   assert.equal(cap.h[col - 6], 0, "a few pixels away, nothing");
   assert.equal(cap.h[col + 6], 0);
   for (let i = 0; i < 400; i++) s.skyLandSnow(chip, 160 + (i % 80), { s: 4 });
@@ -211,18 +211,42 @@ test("snow melts with warmth, sun and rain; above freezing it builds and melts a
   s.skyLandSnow(chip, 200, { s: 5 });
   assert.ok(total() > t0 - 50 && cap.h[Math.round(200 - cap.x0 - 0.5)] > 0, "while flakes landing above freezing still add to it");
   assert.ok(s.skyCapRates({ ...p, temp: 1, rain: 2 }, -10).melt > s.skyCapRates(warm, -10).melt, "rain melts it faster");
+  const full = s.skyCapMax(chip);
+  assert.ok(full / s.skyCapRates({ ...p, temp: 3 }, -10).melt > 15, "a full pile lasts more than a quarter of an hour at +3 °C, as snow does");
+  assert.ok(full / s.skyCapRates({ ...p, temp: 9, rain: 4 }, 20).melt > 4, "and minutes, not seconds, in a warm rain");
   assert.ok(s.skyCapRates({ ...p, temp: 1, sunVis: 1 }, 30).melt > s.skyCapRates({ ...p, temp: 1, sunVis: 1 }, -10).melt, "and so does the sun");
 });
 
-test("a pile steeper than fresh snow stands slumps onto its neighbours", () => {
-  const { s, chip, cap, p } = snowWorld();
+test("fresh snow settles: a single tall lump spreads into its neighbours, never deeper than a full pile can be", () => {
+  const { s, cap, p } = snowWorld();
   const mid = Math.round(cap.n / 2);
-  cap.h[mid] = 5;
+  cap.h[mid] = Math.min(5, cap.lim[mid]);
+  const peak = cap.h[mid];
   for (let f = 0; f < 60; f++) s.skyCapsStep(1 / 60, p, -10);
-  let steep = 0;
-  for (let i = 0; i < cap.n - 1; i++) steep = Math.max(steep, Math.abs(cap.h[i] - cap.h[i + 1]));
-  assert.ok(steep <= 0.75, "after a second no step is steeper than about 35° (" + steep.toFixed(2) + ")");
-  assert.ok(cap.h[mid + 2] > 0 && cap.h[mid - 2] > 0, "the snow went to both sides");
+  assert.ok(cap.h[mid] < peak * 0.6, "the lump has spread");
+  assert.ok(cap.h[mid + 3] > 0 && cap.h[mid - 3] > 0, "to both sides");
+  for (let i = 0; i < cap.n; i++) assert.ok(cap.h[i] <= cap.lim[i] + 1e-6);
+});
+
+test("the snow drawn is the shape a full pile takes, filled as far as the landed snow goes: a dome on a round button, a slab with rounded ends on a chip, never a spike of single lumps", () => {
+  const { s, chip, cap } = snowWorld();
+  for (let i = 0; i < 60; i++) s.skyLandSnow(chip, 160 + s.Math.random() * 80, { s: 2.5 + s.Math.random() * 2.5 });
+  const drawn = [...s.skyCapSmooth(cap)];
+  const mid = Math.round(cap.n / 2);
+  /* along the top (not the rounded ends, which are steep as the end of a slab of snow is) */
+  const along = (i) => cap.lim[i] > Math.max(...cap.lim) * 0.6 && cap.lim[i + 1] > Math.max(...cap.lim) * 0.6;
+  let jump = 0;
+  for (let i = 0; i < cap.n - 1; i++) if (along(i)) jump = Math.max(jump, Math.abs(drawn[i] - drawn[i + 1]));
+  assert.ok(jump < 0.5, "flakes landed at random are drawn as one smooth layer, no column standing out (" + jump.toFixed(2) + ")");
+  assert.ok(drawn[mid - 25] > drawn[mid] * 0.6, "spread along the top as the pile's shape is");
+  const button = { cx: 100, cy: 50, w: 42, h: 42, r: 21 };
+  const round = s.skyCapNew(button, { ...s.skyScene(model({}), 0), snow: 0 }, -10, Date.now());
+  const lim = [...round.lim];
+  const top = lim.indexOf(Math.max(...lim));
+  assert.ok(Math.abs(top - round.n / 2) < 6, "a round button's full pile is highest in its middle");
+  assert.ok(lim[Math.round(round.n / 2) + 8] < Math.max(...lim) * 0.8, "and rounds off: a dome");
+  const flat = cap.lim.slice(Math.round(cap.n * 0.3), Math.round(cap.n * 0.7));
+  assert.ok(Math.min(...flat) > Math.max(...cap.lim) * 0.75, "a chip's full pile is a slab, nearly as deep along its middle");
 });
 
 test("a page opened while it has been snowing finds snow already lying, at random places; one opened when it was not finds the controls bare", () => {
@@ -236,3 +260,27 @@ test("a page opened while it has been snowing finds snow already lying, at rando
   assert.notDeepEqual([...capA.h], [...capB.h], "differently on each, as landed snow does");
   assert.equal(Math.max(...a.s.skyCapNew(a.chip, { ...p, snow: 0 }, -10, now).h), 0);
 });
+
+test("snow and drops stay with their control when the header is redrawn, and go with it when it goes; they never move onto the control that slides into its place", () => {
+  const { s } = snowWorld();
+  const shape = (el, key, cx) => ({ el, key, cx, cy: 50, w: 42, h: 42, r: 21 });
+  const power = { id: "power" },
+    search = { id: "search" };
+  s.SKYSF.caps = [];
+  s.SKYSF.shapes = null;
+  s.SKYS.shapes = [shape(power, "n:Turn everything off", 100), shape(search, "n:Search", 150)];
+  const p = s.skyScene(model({ cond: "snowy", cloud: 0.9, snow: 1, temp: -3 }), -10);
+  s.skyCapsSync({ ...p, snow: 0 }, -10);
+  const [capPower, capSearch] = s.SKYSF.caps;
+  for (let i = 0; i < 30; i++) s.skyLandSnow(s.SKYS.shapes[0], 100, { s: 4 });
+  s.skyRunner(s.SKYS.shapes[0], 95, 40, 0.6);
+  assert.ok(Math.max(...capPower.h) > 1 && Math.max(...capSearch.h) === 0);
+  /* a page without the power button: the search button slides into its place, as a new element of a redrawn header */
+  s.SKYS.shapes = [shape({ id: "search, redrawn" }, "n:Search", 100)];
+  s.skyCapsSync({ ...p, snow: 0 }, -10);
+  assert.equal(s.SKYSF.caps.length, 1);
+  assert.equal(s.SKYSF.caps[0], capSearch, "the search button keeps its own (bare) top");
+  assert.equal(Math.max(...s.SKYSF.caps[0].h), 0, "the power button's snow did not move onto it");
+  assert.equal(s.SKYSF.runners.length, 0, "its drops went with it");
+});
+

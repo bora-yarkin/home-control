@@ -4,16 +4,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
-Handles of the page editor (decision D-64); the weather popup (D-65); a sky that emulates the real weather (D-66, D-67).
+Handles of the page editor (decision D-64); the weather popup (D-65, D-68); a sky that emulates the real weather (D-66, D-67, D-68).
 
 ### Added
 
-- **The weather popup**: tapping the header's weather item opens the weather now (temperature, sky, today's high and low, feels like), the details your weather service gives (humidity, dew point, pressure, wind with its direction and gusts, cloud cover, UV index, visibility, ozone) and the next 7 days with their rain or snow and their range of temperature. The header looks as before. Works with any weather integration.
+- **The weather popup**: tapping the header's weather item opens the weather as a weather app shows it: now (temperature, sky, today's high and low, feels like), the next 24 hours in a strip that scrolls sideways, the next 7 days with their rain or snow and their range of temperature, and the details your weather service gives (humidity, dew point, pressure, wind with its direction and gusts, cloud cover, UV index, visibility, ozone). The live weather sky runs behind the whole popup. The header looks as before. Works with any weather integration.
 - **Repeated tiles in your own order**: while editing a page, each tile of a repeated popup (a server, a drive) has a handle; drag it, or use the arrow keys on it. Tiles that appear later come after the ones you placed, by name.
 
 ### Changed
 
-- **The weather sky emulates the real weather.** It reads the weather service's numbers, not only its one-word condition: cloud cover (the sun shines through broken cloud and its rays break through the gaps; thick cloud hides it), the wind's strength and direction (clouds race and stretch, rain and snow slant and swirl in gusts, and a dry windy day has high wisps, blowing dust and dry leaves), this hour's rain or snow from the hourly forecast (how hard it falls), fog, mist and the temperature. Cloud and fog look clearly different. Snow is a dense fall of soft flakes; flakes that land on the header's buttons and chips stay there and pile up, slide off curved ends, and melt above freezing, also while it is still snowing. Raindrops run down the controls, hang from their lower edge and fall off as round drops. Hail bounces. The sky costs less than before: on a slow tablet heavy snow draws about twice as many frames a second, and it draws fewer particles when a frame takes too long.
+- **The weather sky emulates the real weather.** It reads the weather service's numbers, not only its one-word condition: cloud cover (the sun shines through broken cloud and its rays break through the gaps; thick cloud hides it), the wind's strength and direction (clouds race and stretch, rain and snow slant and swirl in gusts, and a dry windy day has high wisps, blowing dust and dry leaves), this hour's rain or snow from the hourly forecast (how hard it falls), fog, mist and the temperature. Cloud and fog look clearly different. Snow is a dense fall of soft flakes; flakes that land on the header's buttons and chips stay there and pile up into snow as it lies on a rail (a slab with rounded ends on a chip, a dome on a round button), slide off curved ends, and melt slowly above freezing, also while it is still snowing. Snow and drops belong to their control and go with it when a page has no such button. Raindrops run down the controls, hang from their lower edge and fall off as round drops. Hail bounces. The sky costs less than before: on a slow tablet heavy snow draws about twice as many frames a second, and it draws fewer particles when a frame takes too long.
 
 ### Fixed
 

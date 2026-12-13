@@ -32,7 +32,7 @@ You can give a section conditions: a device's state (is, or is not), a sensor ab
 
 Tap the header in the editor to choose the greeting, the line above the title and the clock. You can add up to four header items (weather, who's home, number of lights on, Attention, or any entity) and a weather sky behind it all, which each person can turn off.
 
-Tapping the weather item opens the weather: the temperature and the sky now, today's high and low, the details your weather service gives (humidity, dew point, pressure, wind and where it comes from, cloud cover, UV index, visibility), and the next 7 days with the rain or snow expected and each day's low and high.
+Tapping the weather item opens the weather: the temperature and the sky now, today's high and low, the next 24 hours (swipe sideways), the next 7 days with the rain or snow expected and each day's low and high, and the details your weather service gives (humidity, dew point, pressure, wind and where it comes from, cloud cover, UV index, visibility). The weather sky moves behind it.
 
 The weather sky follows what your weather service reports, not only its one-word condition: how much of the sky is cloud (so the sun can shine while it rains, or hide behind thick cloud), how strong the wind is and where it comes from (rain and snow slant with it, clouds race, and on a dry windy day dust and dry leaves blow past), how hard it rains or snows this hour, and fog. Rain runs down the header's buttons and drips off them; snow that lands on them stays and piles up, and melts when it is warmer than freezing.
 

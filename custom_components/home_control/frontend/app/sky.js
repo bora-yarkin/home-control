@@ -35,11 +35,30 @@ var SKYP = (function () {
   return p;
 })();
 
+/* The state of one sky. The engine can draw several (the header's, the weather popup's): each has its own state, its particles (skyfall.js), what lies on its controls (skysurface.js) and its clouds (skyclouds.js), and skyUse makes one of them the one SKYS, SKYF, SKYSF and SKYCS name while it is drawn. */
+function skyNewState() {
+  return { host: null, cv: null, top: null, last: 0, lastTop: 0, t: 0, tt: 0, dt: 0, scene: null, w: 0, h: 0, stage: 0, q: 1, cost: 0, stars: [], shoot: null, shootAt: 5, strikes: [], strikeAt: 2, sheet: null, flash: 0, shapes: [], shapesAt: 0, still: false };
+}
+
+/* The skies shown now, by name ("hdr" the header's, "pop" the weather popup's), and the one loop that draws them. */
+var SKYI = {},
+  SKYRAF = 0;
+
+function skyInstance(key) {
+  return SKYI[key] || (SKYI[key] = { key: key, s: skyNewState(), f: skyFallState(), sf: skySurfaceState(), cs: {} });
+}
+
+function skyUse(inst) {
+  SKYS = inst.s;
+  SKYF = inst.f;
+  SKYSF = inst.sf;
+  SKYCS = inst.cs;
+}
+
 var SKYS = {
   host: null,
   cv: null,
   top: null,
-  raf: 0,
   last: 0,
   lastTop: 0,
   t: 0,
@@ -442,15 +461,20 @@ function skyStrikes(g, w, h, ds, p) {
 function skyShapes() {
   var host = SKYS.host,
     out = [];
-  if (!host || !host.el) return out;
-  var hr = host.el.getBoundingClientRect();
+  if (!host || !host.el || !host.sel) return out;
+  var hr = host.el.getBoundingClientRect(),
+    count = {};
   [].forEach.call(host.el.querySelectorAll(host.sel), function (el) {
     var r = el.getBoundingClientRect(),
       cs = getComputedStyle(el);
     if (r.width < 8 || r.height < 8 || cs.display === "none" || cs.visibility === "hidden") return;
     var half = Math.min(r.width, r.height) / 2,
-      rad = cs.borderTopLeftRadius.indexOf("%") >= 0 ? half : Math.min(half, parseFloat(cs.borderTopLeftRadius) || 0);
-    out.push({ el: el, cx: r.left - hr.left + r.width / 2, cy: r.top - hr.top + r.height / 2, w: r.width, h: r.height, r: Math.max(1, rad) });
+      rad = cs.borderTopLeftRadius.indexOf("%") >= 0 ? half : Math.min(half, parseFloat(cs.borderTopLeftRadius) || 0),
+      /* what the control is, so a redrawn header finds the same control again (and not the one that slid into its place): its name, else its kind and which of that kind it is */
+      kind = String(el.className || "").split(" ")[0],
+      name = el.getAttribute("aria-label") || el.getAttribute("title");
+    count[kind] = (count[kind] || 0) + 1;
+    out.push({ el: el, key: name ? "n:" + name : kind + "#" + count[kind], cx: r.left - hr.left + r.width / 2, cy: r.top - hr.top + r.height / 2, w: r.width, h: r.height, r: Math.max(1, rad) });
   });
   return out;
 }
@@ -521,52 +545,72 @@ function skyDraw() {
 /* How much is drawn: when a frame of the sky takes long (a slow wall tablet), fewer particles; when it is quick again, more. */
 function skyCost(ms) {
   SKYS.cost = SKYS.cost ? SKYS.cost * 0.92 + ms * 0.08 : ms;
-  if (SKYS.cost > 9) SKYS.q = Math.max(0.35, SKYS.q - 0.01);
+  if (SKYS.cost > 9) SKYS.q = Math.max(0.15, SKYS.q - 0.01);
   else if (SKYS.cost < 5) SKYS.q = Math.min(1, SKYS.q + 0.005);
 }
 
+/* One frame of every sky shown: the sky behind about 30 times a second, what is on and in front of the controls at every frame. A sky whose canvas has left the page is forgotten; while the weather popup has its sky, the header's waits under it. */
 function skyFrame(now) {
-  var cv = SKYS.cv;
-  if (!cv || !cv.isConnected) {
-    SKYS.raf = 0;
-    return;
-  }
-  /* the sky behind is redrawn about 30 times a second; what is on and in front of the controls at every frame */
-  if (now - SKYS.last >= 32) {
-    SKYS.dt = SKYS.last ? Math.min((now - SKYS.last) / 1000, 0.1) : 0;
-    SKYS.last = now;
-    SKYS.t += SKYS.dt;
-    skyDraw();
-  }
-  var dt = SKYS.lastTop ? Math.min((now - SKYS.lastTop) / 1000, 0.05) : 0;
-  SKYS.lastTop = now;
-  SKYS.tt += dt;
-  skyDrawTop(dt);
-  SKYS.raf = requestAnimationFrame(skyFrame);
+  SKYRAF = 0;
+  Object.keys(SKYI).forEach(function (k) {
+    var s = SKYI[k].s;
+    if (!s.cv || !s.cv.isConnected) skyStop(k);
+  });
+  var pop = !!SKYI.pop,
+    any = false;
+  Object.keys(SKYI).forEach(function (k) {
+    var inst = SKYI[k],
+      s = inst.s;
+    if (s.still) return;
+    any = true;
+    if (pop && k !== "pop") return;
+    skyUse(inst);
+    if (now - s.last >= 32) {
+      s.dt = s.last ? Math.min((now - s.last) / 1000, 0.1) : 0;
+      s.last = now;
+      s.t += s.dt;
+      skyDraw();
+    }
+    var dt = s.lastTop ? Math.min((now - s.lastTop) / 1000, 0.05) : 0;
+    s.lastTop = now;
+    s.tt += dt;
+    skyDrawTop(dt);
+  });
+  if (any) SKYRAF = requestAnimationFrame(skyFrame);
 }
 
-function skyStop() {
-  if (SKYS.raf) cancelAnimationFrame(SKYS.raf);
-  SKYS.raf = 0;
-  SKYS.cv = null;
+/* Ends a sky (the header's when no name is given): its drops and front canvas go; the loop stops when no sky is left. */
+function skyStop(key) {
+  var inst = SKYI[key || "hdr"];
+  if (!inst) return;
+  skyUse(inst);
   skySurfaceReset();
   if (SKYS.top) SKYS.top.remove();
   SKYS.top = null;
+  SKYS.cv = null;
+  delete SKYI[inst.key];
+  if (!Object.keys(SKYI).length && SKYRAF) {
+    cancelAnimationFrame(SKYRAF);
+    SKYRAF = 0;
+  }
 }
 
-/* Shows the sky for a scene { m: the weather model (weather.js), elev: the sun's height } on the header's layer: it moves while the page is shown, and stands still with reduced motion. */
-function skyShow(layer, scene) {
+/* Shows a sky for a scene { m: the weather model (weather.js), elev: the sun's height } on a layer; it moves while it is shown and stands still with reduced motion.
+   o.key names the sky ("hdr" by default); o.el is its host element (the layer's parent by default) and o.sel the shapes in it that things land on (the header's buttons, chips and tiles by default, "" none); o.behind puts the front canvas inside the layer, behind the host's content, instead of above it. */
+function skyShow(layer, scene, o) {
+  o = o || {};
+  skyUse(skyInstance(o.key || "hdr"));
   var cv = layer.querySelector("canvas");
   if (!cv) {
     cv = document.createElement("canvas");
     layer.appendChild(cv);
   }
-  var hd = layer.parentNode;
-  SKYS.host = { el: hd, sel: ".rnd, .hchip, .gb" };
+  var hd = o.el || layer.parentNode;
+  SKYS.host = { el: hd, sel: o.sel === undefined ? ".rnd, .hchip, .gb" : o.sel };
   if (!SKYS.top || !SKYS.top.isConnected) {
     SKYS.top = document.createElement("canvas");
     SKYS.top.className = "hskytop";
-    hd.appendChild(SKYS.top);
+    (o.behind ? layer : hd).appendChild(SKYS.top);
   }
   var p = skyScene(scene.m, scene.elev);
   SKYS.scene = { p: p, elev: scene.elev, m: scene.m };
@@ -578,13 +622,7 @@ function skyShow(layer, scene) {
   var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   SKYS.still = !!still;
   if (still) {
-    if (SKYS.raf) cancelAnimationFrame(SKYS.raf);
-    SKYS.raf = 0;
     skyDraw();
     skyDrawTop(0);
-  } else if (!SKYS.raf) {
-    SKYS.last = 0;
-    SKYS.lastTop = 0;
-    SKYS.raf = requestAnimationFrame(skyFrame);
-  }
+  } else if (!SKYRAF) SKYRAF = requestAnimationFrame(skyFrame);
 }

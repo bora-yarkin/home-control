@@ -2,7 +2,12 @@
    Rain that lands sprays a little and runs down the control as a bead that leaves a wet track; at the control's lowest edge it gathers into a hanging drop that swells, stretches its neck and lets go as a round falling drop with a small one behind it.
    Snow piles up on a control's top, deeper where it is flat and thin where it curves away; it melts above 0 °C at a pace set by the temperature, the sun and the rain, so it can build and melt at once when it snows above freezing, and melting snow drips. Hail bounces off. */
 
-var SKYSF = { caps: [], runners: [], bursts: [], specks: [], hail: [], shapes: null };
+/* What lies on the controls of one sky (sky.js keeps one of these for each sky it shows). */
+function skySurfaceState() {
+  return { caps: [], runners: [], bursts: [], specks: [], landed: [], hail: [], shapes: null };
+}
+
+var SKYSF = skySurfaceState();
 
 /* ---- the shapes (rounded rectangles: a chip is a stadium, a round button a circle) ---- */
 
@@ -51,103 +56,150 @@ function skyHitShape(x0, y0, x1, y1) {
 }
 
 /* ---- snow on the controls ----
-   Snow on a control is only the flakes that landed on it: a flake at the controls' depth that reaches a control's top stays where it hit, as a lump of its own size, so the snow builds where and when flakes happen to land. On a curve a flake often slides off; a pile too steep slumps onto its neighbours; warmth, the sun and rain melt it. */
+   Snow on a control is only the flakes that landed on it (decision D-67): a flake at the controls' depth that reaches a control's top stays where it hit, as a lump of its own size, so the snow builds where and when flakes happen to land. On a curve a flake often slides off; a pile too steep slumps onto its neighbours; warmth, the sun and rain melt it, slowly, as snow does.
+   It is drawn as snow lying on a rail looks: a soft slab with a smooth, slightly domed top and rounded ends, bright on top, shading to blue-grey down its front, resting on a soft shadow, with a faint grain; a flake that has just landed shows for a moment on top before it settles in. */
 
-/* How fast snow melts, in px a minute: with the warmth above 0 °C, the sun on it and rain; and, for a page opened while it snows, about how fast it would have built. */
+/* How fast snow melts, in px a minute (with the warmth above 0 °C, the sun on it and rain: a full pile takes tens of minutes even on a mild day), and, for a page opened while it snows, about how fast it would have built. */
 function skyCapRates(p, elev) {
   var sunHeat = skySmooth(2, 25, elev) * p.sunVis * (p.temp > -4 ? 1 : 0.25);
   return {
     accum: p.snow > 0 ? (0.6 + 2.2 * Math.min(p.snow, 3)) * (p.rain > 0 ? 0.5 : 1) : 0,
-    melt: 1.1 * Math.max(0, p.temp) + 1.8 * sunHeat + 0.9 * Math.min(p.rain, 5) + (p.temp > 0 ? 0.2 : 0),
+    melt: 0.15 * Math.max(0, p.temp) + 0.35 * sunHeat + 0.12 * Math.min(p.rain, 5) + (p.temp > 0 ? 0.03 : 0),
   };
 }
 
-/* How deep snow can lie on a control: a few pixels, a little more on a bigger one. */
+/* How deep snow can lie on a control: as on a rail, up to about a third of its height; on a small round button, a low cap. */
 function skyCapMax(o) {
-  return Math.min(6, 2.5 + o.h * 0.1);
+  return Math.min(13, 3 + o.h * 0.33, 1 + o.w * 0.15);
 }
 
-/* Where snow can stay on a cap's columns (one a pixel): flat 1, falling to 0 where the edge curves down; and how deep it can lie there: a pile on a narrow top is a dome, no deeper than its distance from the nearer end allows (it slides off the ends). */
+/* Where snow can stay on a cap's columns (one a pixel): flat 1, falling to 0 where the edge curves down; and the most snow that can lie there, the shape a full pile takes: on a small round button a dome, on a long chip or tile a slab with a flat top and rounded ends (a superellipse between the two), a little uneven along it, differently on each control. */
 function skyCapShape(c) {
   var o = c.o,
-    max = skyCapMax(o);
+    max = skyCapMax(o),
+    a = -1,
+    b = -1,
+    i;
   c.x0 = o.cx - o.w / 2;
   c.dx = o.w / c.n;
   if (!c.lim || c.lim.length !== c.n) c.lim = new Float32Array(c.n);
-  for (var i = 0; i < c.n; i++) {
-    var x = c.x0 + (i + 0.5) * c.dx,
-      t = skyTopAt(o, x),
-      end = Math.min(x - c.x0, c.x0 + o.w - x);
-    c.stick[i] = t ? skySmooth(0.7, 0.1, t.slope) : 0;
-    /* even a full pile stays lumpy: its limit varies a little along it, differently on each control */
-    c.lim[i] = Math.min(max, 0.13 * end) * c.stick[i] * (0.8 + 0.4 * skyNoise(i * 0.35 + c.seed, 2.2));
+  for (i = 0; i < c.n; i++) {
+    var t = skyTopAt(o, c.x0 + (i + 0.5) * c.dx);
+    c.stick[i] = t ? skySmooth(0.75, 0.12, t.slope) : 0;
+    /* a full pile ends where the top is still nearly flat, so its rounded end rests on the control instead of standing over the curve */
+    if (c.stick[i] > 0.6) {
+      if (a < 0) a = i;
+      b = i;
+    }
+  }
+  var mid = (a + b) / 2,
+    half = Math.max(1, (b - a) / 2 + 0.5),
+    pw = 2 + 6 * skyClamp((half - max * 2) / 40, 0, 1);
+  for (i = 0; i < c.n; i++) {
+    var u = a < 0 ? 1 : Math.abs(i - mid) / half;
+    c.lim[i] = u >= 1 ? 0 : max * Math.pow(1 - Math.pow(u, pw), 1 / pw) * (0.9 + 0.2 * skyNoise(i * 0.1 + c.seed, 2.2));
   }
 }
 
 /* A flake's lump added where it landed: as wide as the flake, rounded, never deeper than snow can lie there. */
 function skyCapDeposit(c, i, size) {
   var r = Math.max(1, size * 0.6),
-    top = size * 0.45;
+    top = size * 0.35;
   for (var j = Math.max(0, Math.floor(i - r)); j <= Math.min(c.n - 1, Math.ceil(i + r)); j++) {
     var d = (j - i) / r;
     if (d * d < 1) c.h[j] = Math.min(c.lim[j], c.h[j] + top * Math.sqrt(1 - d * d));
   }
 }
 
-/* A new cap for a shape. If it has been snowing a while when the page opens, the snow that would lie there by now is dropped on it as flakes at random places, so it looks as landed snow does. */
+/* A new cap for a shape. If it has been snowing a while when the page opens, the snow that would lie there by now is dropped on it as flakes at random places. */
 function skyCapNew(o, p, elev, now) {
   var n = Math.max(2, Math.round(o.w)),
-    c = { el: o.el, o: o, n: n, h: new Float32Array(n), stick: new Float32Array(n), seed: Math.random() * 50, seen: SKYS.tt };
+    c = { el: o.el, key: o.key, o: o, n: n, h: new Float32Array(n), stick: new Float32Array(n), seed: Math.random() * 50 };
   skyCapShape(c);
   if (p.snow > 0) {
     var r = skyCapRates(p, elev),
       mins = p.since ? Math.max(0, (now - p.since) / 60000) : 3,
       want = Math.max(0, r.accum - r.melt) * Math.min(mins, 240) * o.w * 0.5,
       got = 0;
-    for (var k = 0; k < 3000 && got < want; k++) {
+    for (var k = 0; k < 4000 && got < want; k++) {
       var i = Math.floor(Math.random() * n),
         size = 2.4 + Math.random() * 2.6;
       if (Math.random() > c.stick[i]) continue;
       skyCapDeposit(c, i, size);
-      got += size * size * 0.35;
+      got += size * size * 0.3;
     }
   }
   return c;
 }
 
-/* Keeps a cap for every shape: the same control keeps its snow, found again by its element or by its place when the header was redrawn; a control that is wider or narrower now keeps its snow spread over its new width. */
+/* The shape a control is now: by its element, else (the header was redrawn) by its name and nearly its place. Null when it is gone. */
+function skyShapeNow(old, shapes, taken) {
+  var i, o;
+  for (i = 0; i < shapes.length; i++) if (shapes[i].el === old.el && !taken[i]) return i;
+  for (i = 0; i < shapes.length; i++) {
+    o = shapes[i];
+    if (!taken[i] && old.key && o.key === old.key && Math.abs(o.cx - old.cx) < 60 && Math.abs(o.cy - old.cy) < 30) return i;
+  }
+  return -1;
+}
+
+/* Keeps what lies on the controls with the controls: a control keeps its snow and its drops when it moves or the header is redrawn, and they go with it when it goes (a page without that button); a new control starts bare (or with the snow that has fallen meanwhile). */
 function skyCapsSync(p, elev) {
   var shapes = SKYS.shapes || [];
   if (SKYSF.shapes === shapes) return;
   SKYSF.shapes = shapes;
-  var now = Date.now();
-  shapes.forEach(function (o) {
-    var c = null;
-    for (var i = 0; i < SKYSF.caps.length && !c; i++) {
-      var k = SKYSF.caps[i];
-      if (k.el === o.el || (Math.abs(k.o.cx - o.cx) < 8 && Math.abs(k.o.cy - o.cy) < 8 && Math.abs(k.o.w - o.w) < 30)) c = k;
-    }
-    if (!c) {
-      SKYSF.caps.push(skyCapNew(o, p, elev, now));
-      return;
-    }
-    var n = Math.max(2, Math.round(o.w));
-    if (n !== c.n) {
-      var h = new Float32Array(n);
+  var taken = {},
+    keep = [],
+    moved = new Map();
+  SKYSF.caps.forEach(function (c) {
+    var i = skyShapeNow(c.o, shapes, taken);
+    if (i < 0) return;
+    taken[i] = true;
+    var o = shapes[i];
+    moved.set(c.o, o);
+    if (Math.round(o.w) !== c.n) {
+      var n = Math.max(2, Math.round(o.w)),
+        h = new Float32Array(n);
       for (var j = 0; j < n; j++) h[j] = c.h[Math.min(c.n - 1, Math.floor((j * c.n) / n))];
       c.h = h;
       c.n = n;
       c.stick = new Float32Array(n);
     }
     c.el = o.el;
+    c.key = o.key;
     c.o = o;
-    c.seen = SKYS.tt;
     skyCapShape(c);
+    keep.push(c);
   });
-  /* the snow of a control gone for a minute is forgotten */
-  SKYSF.caps = SKYSF.caps.filter(function (c) {
-    return SKYS.tt - c.seen < 60;
+  var now = Date.now();
+  shapes.forEach(function (o, i) {
+    if (!taken[i]) keep.push(skyCapNew(o, p, elev, now));
   });
+  SKYSF.caps = keep;
+  /* drops and fresh flakes on a control move with it, and go with it */
+  function follow(list) {
+    return list.filter(function (r) {
+      if (!r.o) return true;
+      var o = moved.get(r.o);
+      if (!o) {
+        var i = skyShapeNow(r.o, shapes, {});
+        o = i < 0 ? null : shapes[i];
+      }
+      if (!o) return false;
+      r.x += o.cx - r.o.cx;
+      r.y += o.cy - r.o.cy;
+      if (r.trail)
+        r.trail.forEach(function (q) {
+          q[0] += o.cx - r.o.cx;
+          q[1] += o.cy - r.o.cy;
+        });
+      r.o = o;
+      return true;
+    });
+  }
+  SKYSF.runners = follow(SKYSF.runners);
+  SKYSF.specks = follow(SKYSF.specks);
+  SKYSF.landed = follow(SKYSF.landed);
 }
 
 function skyCapOf(o) {
@@ -163,38 +215,32 @@ function skyCapDepth(o, x) {
   return i >= 0 && i < c.n ? c.h[i] : 0;
 }
 
-/* A flake reaches a control: it stays where it hit (true), or on a curve it may slide off and fall on (false). */
+/* A flake reaches a control: it stays where it hit (true), showing for a moment before it settles in, or on a curve it may slide off and fall on (false). */
 function skyLandSnow(o, x, f) {
   var c = skyCapOf(o);
   if (!c) return false;
   var i = Math.round((x - c.x0) / c.dx - 0.5);
   if (i < 0 || i >= c.n || Math.random() > c.stick[i]) return false;
+  var t = skyTopAt(o, x);
+  if (t && SKYSF.landed.length < 60) SKYSF.landed.push({ o: o, x: x, y: t.y - c.h[i], s: f.s, born: SKYS.tt });
   skyCapDeposit(c, i, f.s);
   return true;
 }
 
-/* One step of every cap: melt, slump where a pile is steeper than fresh snow stands (about 35°, so lumps stay rounded mounds), and drip when melting. */
+/* One step of every cap: melt, settle (fresh snow rounds off into its neighbours, so piles stay rounded and never deeper than the shape a full pile takes), and drip when melting. */
 function skyCapsStep(ds, p, elev) {
   if (!ds) return;
   var r = skyCapRates(p, elev),
-    down = (r.melt * ds) / 60;
+    down = (r.melt * ds) / 60,
+    k = Math.min(0.5, ds * 1.2);
   SKYSF.caps.forEach(function (c) {
-    var sum = 0;
-    if (down > 0) for (var i = 0; i < c.n; i++) c.h[i] = Math.max(0, c.h[i] - down);
-    /* fresh snow settles: a lump's top rounds off slowly into its neighbours */
-    var k = Math.min(0.5, ds * 0.6);
-    for (var m = 1; m < c.n - 1; m++) c.h[m] = Math.min(c.lim[m], c.h[m] + ((c.h[m - 1] + c.h[m + 1]) / 2 - c.h[m]) * k);
-    for (var j = 0; j < c.n - 1; j++) {
-      var d = c.h[j] - c.h[j + 1];
-      if (Math.abs(d) > 0.7) {
-        var move = (Math.abs(d) - 0.7) * 0.5 * (d > 0 ? 1 : -1);
-        c.h[j] = Math.min(c.lim[j], c.h[j] - move);
-        c.h[j + 1] = Math.min(c.lim[j + 1], c.h[j + 1] + move);
-      }
-      sum += c.h[j];
-    }
+    var sum = 0,
+      i;
+    if (down > 0) for (i = 0; i < c.n; i++) c.h[i] = Math.max(0, c.h[i] - down);
+    for (i = 1; i < c.n - 1; i++) c.h[i] = Math.min(c.lim[i], c.h[i] + ((c.h[i - 1] + c.h[i + 1]) / 2 - c.h[i]) * k);
+    for (var j = 0; j < c.n; j++) sum += c.h[j];
     /* melting snow drips down the control's sides */
-    if (r.melt > 0.3 && sum / c.n > 0.4 && Math.random() < ds * 0.35 * Math.min(1, r.melt / 3) && SKYSF.runners.length < 40) {
+    if (r.melt > 0.1 && sum / c.n > 0.4 && Math.random() < ds * 0.25 * Math.min(1, r.melt) && SKYSF.runners.length < 40) {
       var side = Math.random() < 0.5 ? -1 : 1,
         x = c.o.cx + side * (c.o.w / 2 - Math.min(c.o.r, c.o.w / 2) * 0.55),
         t = skyTopAt(c.o, x);
@@ -203,92 +249,133 @@ function skyCapsStep(ds, p, elev) {
   });
 }
 
-/* A soft white lump, drawn once: what settled snow is made of at this size. */
-var SKYLUMP = null;
-
-function skyLumpSprite() {
-  if (SKYLUMP) return SKYLUMP;
-  var cv = document.createElement("canvas"),
-    g = cv.getContext("2d"),
-    gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-  cv.width = cv.height = 32;
-  gr.addColorStop(0, "rgba(255,255,255,1)");
-  gr.addColorStop(0.55, "rgba(255,255,255,0.95)");
-  gr.addColorStop(0.8, "rgba(255,255,255,0.5)");
-  gr.addColorStop(1, "rgba(255,255,255,0)");
-  g.fillStyle = gr;
-  g.fillRect(0, 0, 32, 32);
-  return (SKYLUMP = cv);
+/* The depth of a cap as it is drawn. Snow settles into the shape a full pile takes (a dome on a button, a slab with rounded ends on a chip), so the drawn snow is that shape, as deep as the snow that has landed fills it, plus a third of where the landed snow is deeper or thinner than that (smoothed over 11 px): a dusting first, then a growing dome, never a tent of single lumps. */
+function skyCapSmooth(c) {
+  var n = c.n,
+    out = c.sm && c.sm.length === n ? c.sm : (c.sm = new Float32Array(n)),
+    w = [1, 2, 4, 6, 8, 9, 8, 6, 4, 2, 1];
+  for (var i = 0; i < n; i++) {
+    var s = 0,
+      t = 0;
+    for (var k = -5; k <= 5; k++) {
+      var j = i + k;
+      if (j < 0 || j >= n) continue;
+      s += c.h[j] * w[k + 5];
+      t += w[k + 5];
+    }
+    out[i] = s / t;
+  }
+  var have = 0,
+    full = 0;
+  for (var m = 0; m < n; m++) {
+    have += c.h[m];
+    full += c.lim[m];
+  }
+  var f = full > 0 ? Math.min(1, have / full) : 0;
+  for (var q = 0; q < n; q++) out[q] = Math.max(0, Math.min(c.lim[q] * 1.05, c.lim[q] * f + 0.35 * (out[q] - c.lim[q] * f)));
+  return out;
 }
 
-/* A cap: settled snow along the control's top, a soft mound made of many small lumps (so its top is uneven, its edge soft), bright on top and a little blue lower down where it shades itself, with a soft shadow where it rests. Drawn into its own picture only when it has changed; wet snow is greyer and clearer, at night it takes the night's blue; it sparkles in the sun. */
+/* A cap drawn: a slab of snow along the control's top, a column a pixel each, white at its top shading to blue-grey down its front as deep snow does, a bright rim along its top, a soft shadow where it rests, a faint grain; at night it takes the night's blue, wet snow is greyer. Drawn into its own picture only when it has changed. */
 function skyCapDraw(g, c, bright, wet, sunlit) {
   var o = c.o,
+    hs = skyCapSmooth(c),
     pts = [],
     deep = 0,
     sum = 0;
   for (var i = 0; i < c.n; i++) {
     var x = c.x0 + (i + 0.5) * c.dx,
-      t = skyTopAt(o, x),
-      hh = c.h[i];
+      t = skyTopAt(o, x);
     if (!t) continue;
-    pts.push([x, t.y, hh < 0.35 ? 0 : hh, i]);
-    deep = Math.max(deep, hh);
-    sum += hh;
+    pts.push([x, t.y, hs[i] < 0.3 ? 0 : hs[i], i]);
+    deep = Math.max(deep, hs[i]);
+    sum += hs[i];
   }
-  if (pts.length < 2 || deep < 0.3) return;
+  if (pts.length < 2 || deep < 0.4) return;
   var dpr = Math.min(window.devicePixelRatio || 1, 2),
-    key = [Math.round(sum * 3), Math.round(bright * 20), Math.round(wet * 10), Math.round(o.cx), Math.round(o.cy), dpr].join(","),
+    key = [Math.round(sum * 2), Math.round(bright * 20), Math.round(wet * 10), Math.round(o.cx), Math.round(o.cy), dpr].join(","),
     top = o.cy - o.h / 2,
-    ix = o.cx - o.w / 2 - 6,
-    iy = top - 12,
-    iw = o.w + 12,
-    ih = Math.min(o.h, o.r) + 16;
-  if (c.key !== key) {
-    c.key = key;
+    ix = o.cx - o.w / 2 - 4,
+    iy = top - skyCapMax(o) - 6,
+    iw = o.w + 8,
+    ih = skyCapMax(o) + Math.min(o.h, o.r) + 10;
+  if (c.key2 !== key) {
+    c.key2 = key;
     var cv = c.img || (c.img = document.createElement("canvas")),
       cg;
     cv.width = Math.ceil(iw * dpr);
     cv.height = Math.ceil(ih * dpr);
     cg = cv.getContext("2d");
     cg.setTransform(dpr, 0, 0, dpr, -ix * dpr, -iy * dpr);
-    /* the soft shadow where it rests */
-    cg.strokeStyle = "rgba(10,20,40,0.2)";
-    cg.lineWidth = 1.6;
+    /* the soft shadow where it rests: a wide faint band and a narrow darker line */
+    [
+      [3.2, 0.1],
+      [1.2, 0.26],
+    ].forEach(function (pass) {
+      cg.strokeStyle = "rgba(6,14,32," + pass[1] + ")";
+      cg.lineWidth = pass[0];
+      cg.beginPath();
+      var on = false;
+      pts.forEach(function (q) {
+        if (q[2] > 0.8) {
+          if (on) cg.lineTo(q[0], q[1] + 0.9);
+          else cg.moveTo(q[0], q[1] + 0.9);
+          on = true;
+        } else on = false;
+      });
+      cg.stroke();
+    });
+    /* a soft halo along the top, so the edge is not cut (only where there is snow) */
+    cg.strokeStyle = "rgba(255,255,255,0.22)";
+    cg.lineWidth = 2;
     cg.beginPath();
-    pts.forEach(function (q, k) {
-      if (q[2] > 0.9) {
-        if (k && pts[k - 1][2] > 0.9) cg.lineTo(q[0], q[1] + 1);
-        else cg.moveTo(q[0], q[1] + 1);
-      }
+    var on = false;
+    pts.forEach(function (q) {
+      if (q[2] > 0.3) {
+        if (on) cg.lineTo(q[0], q[1] - q[2]);
+        else cg.moveTo(q[0], q[1] - q[2]);
+        on = true;
+      } else on = false;
     });
     cg.stroke();
-    /* the body of the snow, then the lumps on it that make its top */
-    cg.fillStyle = "rgb(255,255,255)";
+    /* the slab, column by column: its own depth decides how far down its front the shade reaches */
+    pts.forEach(function (q) {
+      if (q[2] <= 0) return;
+      var y0 = q[1] - q[2],
+        y1 = q[1] + 0.7,
+        deepK = skySmooth(1.5, 9, q[2]),
+        gr = cg.createLinearGradient(0, y0, 0, y1);
+      gr.addColorStop(0, "rgb(255,255,255)");
+      gr.addColorStop(0.22, "rgb(250,252,255)");
+      gr.addColorStop(0.65, skyRgb(skyMix([246, 249, 253], [226, 234, 245], deepK), 1));
+      gr.addColorStop(1, skyRgb(skyMix([236, 241, 249], [190, 204, 226], deepK), 1));
+      cg.fillStyle = gr;
+      cg.fillRect(q[0] - 0.55, y0, 1.1, y1 - y0);
+    });
+    /* the bright rim of its top, and a faint grain in its shaded front */
+    cg.strokeStyle = "rgba(255,255,255,0.95)";
+    cg.lineWidth = 0.9;
     cg.beginPath();
-    cg.moveTo(pts[0][0], pts[0][1]);
+    on = false;
     pts.forEach(function (q) {
-      cg.lineTo(q[0], q[1] - q[2] * 0.85);
+      if (q[2] > 0.3) {
+        if (on) cg.lineTo(q[0], q[1] - q[2] + 0.45);
+        else cg.moveTo(q[0], q[1] - q[2] + 0.45);
+        on = true;
+      } else on = false;
     });
-    for (var k = pts.length - 1; k >= 0; k--) cg.lineTo(pts[k][0], pts[k][1] + (pts[k][2] > 0 ? 0.5 : 0));
-    cg.closePath();
-    cg.fill();
-    var lump = skyLumpSprite();
-    pts.forEach(function (q) {
-      if (q[2] < 0.6) return;
-      var r = 1.2 + Math.min(q[2], 4) * 0.5,
-        cy = q[1] - q[2] + r;
-      cg.drawImage(lump, q[0] - r, cy - r, r * 2, r * 2);
-    });
-    /* shade: a little blue toward the bottom; the night's blue; wet snow greyer */
+    cg.stroke();
+    cg.fillStyle = "rgba(150,168,198,0.13)";
+    for (var k = 0; k < pts.length; k += 2) {
+      var q = pts[k];
+      if (q[2] < 2.5) continue;
+      var a = skyNoise(q[3] * 0.83 + c.seed, 6.1),
+        b = skyNoise(q[3] * 0.61 + c.seed, 8.3);
+      cg.fillRect(q[0] + (a - 0.5) * 1.6, q[1] - q[2] * (0.25 + 0.65 * b), 0.7, 0.7);
+    }
     cg.globalCompositeOperation = "source-atop";
-    var sh = cg.createLinearGradient(0, top - deep, 0, top + 2);
-    sh.addColorStop(0, "rgba(160,182,214,0)");
-    sh.addColorStop(1, "rgba(168,188,218,0.25)");
-    cg.fillStyle = sh;
-    cg.fillRect(ix, iy, iw, ih);
     if (bright < 1) {
-      cg.fillStyle = "rgba(170,186,216," + (1 - bright) * 0.35 + ")";
+      cg.fillStyle = "rgba(160,178,212," + (1 - bright) * 0.45 + ")";
       cg.fillRect(ix, iy, iw, ih);
     }
     if (wet > 0) {
@@ -298,16 +385,29 @@ function skyCapDraw(g, c, bright, wet, sunlit) {
     cg.globalCompositeOperation = "source-over";
     cg.setTransform(1, 0, 0, 1, 0, 0);
   }
-  g.globalAlpha = 1 - 0.22 * wet;
+  g.globalAlpha = 1 - 0.2 * wet;
   g.drawImage(c.img, ix, iy, iw, ih);
   g.globalAlpha = 1;
   if (sunlit && !wet)
-    for (var s2 = 0; s2 < pts.length; s2 += 4) {
+    for (var s2 = 0; s2 < pts.length; s2 += 3) {
       var tw = Math.sin(SKYS.tt * 2.6 + pts[s2][3] * 1.7);
-      if (tw < 0.9 || pts[s2][2] < 1) continue;
+      if (tw < 0.9 || pts[s2][2] < 1.5) continue;
       g.fillStyle = "rgba(255,255,255," + (tw - 0.9) * 9 + ")";
-      g.fillRect(pts[s2][0] - 0.5, pts[s2][1] - pts[s2][2] + 0.8, 1, 1);
+      g.fillRect(pts[s2][0] - 0.5, pts[s2][1] - pts[s2][2] + 0.6, 1, 1);
     }
+}
+
+/* Flakes that have just landed: each shows on top for a moment, then it has settled in. */
+function skyLandedDraw(g, now) {
+  var S = skySprites();
+  SKYSF.landed = SKYSF.landed.filter(function (f) {
+    var a = 1 - (now - f.born) / 0.8;
+    if (a <= 0) return false;
+    g.globalAlpha = a * 0.95;
+    g.drawImage(S.flake[0], f.x - f.s / 2, f.y - f.s * 0.8, f.s, f.s);
+    return true;
+  });
+  g.globalAlpha = 1;
 }
 
 /* ---- rain on the controls ---- */
@@ -440,7 +540,7 @@ function skyRunners(g, ds) {
         r.state = "hang";
       }
       if (r.y - r.last > 7 && r.v > 28 && Math.random() < 0.12) {
-        SKYSF.specks.push({ x: r.x + (Math.random() - 0.5) * 2, y: r.y - rad, r: 0.5 + Math.random() * 0.6, born: now });
+        SKYSF.specks.push({ o: o, x: r.x + (Math.random() - 0.5) * 2, y: r.y - rad, r: 0.5 + Math.random() * 0.6, born: now });
         r.last = r.y;
         r.m = Math.max(0.35, r.m - 0.05);
       }
@@ -452,9 +552,10 @@ function skyRunners(g, ds) {
         /* it lets go: a round drop falls, a small one follows it, and a little water stays on the edge */
         var br = rad * 1.3,
           cy = r.y + br * 1.3;
-        born.push({ o: o, x: r.x, y: cy, m: r.m * 0.2, v: 20, state: "fall", rad: rad * 0.35, trail: [] });
-        SKYSF.specks.push({ x: r.x, y: r.y - 0.6, r: rad * 0.35, born: now });
+        born.push({ o: null, x: r.x, y: cy, m: r.m * 0.2, v: 20, state: "fall", rad: rad * 0.35, trail: [] });
+        SKYSF.specks.push({ o: o, x: r.x, y: r.y - 0.6, r: rad * 0.35, born: now });
         r.state = "fall";
+        r.o = null;
         r.y = cy;
         r.rad = br * 0.95;
         r.v = 45;
@@ -522,6 +623,7 @@ function skySurfaceReset() {
   SKYSF.bursts = [];
   SKYSF.specks = [];
   SKYSF.hail = [];
+  SKYSF.landed = [];
   SKYF.fg = [];
   SKYF.leaves = [];
 }
@@ -552,6 +654,7 @@ function skyDrawTop(ds) {
   SKYSF.caps.forEach(function (c) {
     if (SKYS.shapes && SKYS.shapes.indexOf(c.o) >= 0) skyCapDraw(g, c, bright, wet, sunlit);
   });
+  skyLandedDraw(g, now);
   SKYSF.bursts = SKYSF.bursts.filter(function (b) {
     b.age += ds;
     if (b.age > 0.4) return false;
