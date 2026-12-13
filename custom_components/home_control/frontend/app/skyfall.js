@@ -324,7 +324,7 @@ function skyFlakeDraw(g, f, spr, dpr, span) {
   var sc = f.s / span,
     c = Math.cos(f.flip * 0.3) * sc,
     sn = Math.sin(f.flip * 0.3) * sc;
-  g.setTransform(dpr * c, dpr * sn, -dpr * sn, dpr * c, dpr * f.x, dpr * f.y);
+  g.setTransform(dpr * c, dpr * sn, -dpr * sn, dpr * c, dpr * (f.x + SKYO.x), dpr * (f.y + SKYO.y));
   g.drawImage(spr, -spr.width / 2, -spr.height / 2);
 }
 
@@ -349,7 +349,7 @@ function skySnow(g, p, w, h, ds, bright, dpr) {
     tint = skyRgb(skyMix([150, 168, 200], [255, 255, 255], bright), 1);
   veil.addColorStop(0, skyRgb(vc, va * 0.6));
   veil.addColorStop(1, skyRgb(vc, va));
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  skyBase(g, dpr);
   g.fillStyle = veil;
   g.fillRect(0, 0, w, h);
   /* the specks, in three bins of brightness, each a soft round dot (a faint halo, then the dot) */
@@ -404,7 +404,7 @@ function skySnow(g, p, w, h, ds, bright, dpr) {
     skyFlakeDraw(g, f, wet ? S.wet[f.k % 4] : S.flake[f.k], dpr, 26);
   }
   g.globalAlpha = 1;
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  skyBase(g, dpr);
 }
 
 /* ---- hail ---- */
@@ -526,10 +526,10 @@ function skyFrontDraw(g, ds, dpr) {
       f = Math.cos(l.flip),
       k = l.size / 32;
     g.globalAlpha = 0.95 * bright;
-    g.setTransform(dpr * c * k, dpr * s * k, -dpr * s * k * f, dpr * c * k * f, dpr * l.x, dpr * l.y);
+    g.setTransform(dpr * c * k, dpr * s * k, -dpr * s * k * f, dpr * c * k * f, dpr * (l.x + SKYO.x), dpr * (l.y + SKYO.y));
     g.drawImage(f >= 0 ? S.leaf[l.k] : S.leafBack[l.k], -20, -20);
     return true;
   });
   g.globalAlpha = 1;
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  skyBase(g, dpr);
 }

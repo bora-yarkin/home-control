@@ -4,7 +4,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
-Handles of the page editor (decision D-64); the weather popup (D-65, D-68); a sky that emulates the real weather (D-66 to D-71).
+Handles of the page editor (decision D-64); the weather popup (D-65, D-68); a sky that emulates the real weather (D-66 to D-72).
 
 ### Added
 
@@ -17,6 +17,8 @@ Handles of the page editor (decision D-64); the weather popup (D-65, D-68); a sk
 
 ### Fixed
 
+- **Snow and rain stayed in the air where a header button had been** (the power button, on a page without one) for up to half a second, and the snow on the other buttons followed them late. They now go with their button, and move with it, in the same frame.
+- **In the weather popup the snow on the cards trailed behind them when scrolling.** It now scrolls with the cards, and the cards further down have their snow too.
 - **A widget's handle was halfway down its right side**, over its values, its chart or a row of a list. Every widget now has its handle in its top-right corner, and a card keeps its content clear of it.
 - **A repeated popup, a Stack and a Security or Cameras card let their handle drift** onto the middle of their section, where it looked like a second handle of another widget. Their handle is now in their own top-right corner, above what they hold.
 - While editing, the frame of a repeated popup, a Stack and a Security or Cameras card has rounded corners like the cards around it, instead of square ones.

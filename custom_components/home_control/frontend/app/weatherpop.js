@@ -114,19 +114,17 @@ function wxHours(list, now) {
     .slice(0, 24);
 }
 
-/* The sky of the popup: the header's sky, behind the whole popup (its own sky in sky.js, "pop"), pinned to the top of the popup while its content scrolls, as tall as the popup is; what settles on its cards and falls off them is on a second pinned layer, above the content (decision D-71). */
+/* The sky of the popup: the header's sky, behind the whole popup (its own sky in sky.js, "pop"), pinned to the top of the popup while its content scrolls, as tall as the popup is. What settles on its cards and falls off them is on a layer above the content and part of it, as tall as the content, so it scrolls with the cards (decisions D-71, D-72). */
 function wxPopupSky(sh) {
   var pin = mk("div", "wxpin"),
     layer = mk("div", "wxsky"),
-    pinFront = mk("div", "wxpin wxfront"),
-    front = mk("div", "wxfrontl");
+    front = mk("div", "wxfront");
   pin.appendChild(layer);
-  pinFront.appendChild(front);
-  sh.insertBefore(pinFront, sh.firstChild);
+  sh.insertBefore(front, sh.firstChild);
   sh.insertBefore(pin, sh.firstChild);
   sh.classList.add("wxsheet");
   function size() {
-    layer.style.height = front.style.height = sh.clientHeight + "px";
+    layer.style.height = sh.clientHeight + "px";
   }
   size();
   var ro = typeof ResizeObserver === "function" ? new ResizeObserver(size) : null;
@@ -144,7 +142,7 @@ function wxPopupSky(sh) {
         return;
       }
       layer.classList.add("on");
-      skyShow(layer, { m: m, elev: elev }, { key: "pop", el: sh, sel: ".wxhours, .wxdays, .wxgrid .gb, .sh-h .rnd", text: ".wxnt b", front: front });
+      skyShow(layer, { m: m, elev: elev }, { key: "pop", el: sh, sel: ".wxhours, .wxdays, .wxgrid .gb, .sh-h .rnd", text: ".wxnt b", front: front, scroll: true });
     },
     stop: function () {
       if (ro) ro.disconnect();

@@ -215,7 +215,7 @@ function skyCapsSync(p, elev) {
     if (!taken[i]) keep.push(skyCapNew(o, p, elev, now));
   });
   SKYSF.caps = keep;
-  /* drops and fresh flakes on a control move with it, and go with it */
+  /* drops, their splashes and fresh flakes on a control move with it, and go with it */
   function follow(list) {
     return list.filter(function (r) {
       if (!r.o) return true;
@@ -225,17 +225,27 @@ function skyCapsSync(p, elev) {
         o = i < 0 ? null : shapes[i];
       }
       if (!o) return false;
-      r.x += o.cx - r.o.cx;
-      r.y += o.cy - r.o.cy;
+      var dx = o.cx - r.o.cx,
+        dy = o.cy - r.o.cy;
+      if (r.parts)
+        r.parts.forEach(function (q) {
+          q.x += dx;
+          q.y += dy;
+        });
+      else {
+        r.x += dx;
+        r.y += dy;
+      }
       if (r.trail)
         r.trail.forEach(function (q) {
-          q[0] += o.cx - r.o.cx;
-          q[1] += o.cy - r.o.cy;
+          q[0] += dx;
+          q[1] += dy;
         });
       r.o = o;
       return true;
     });
   }
+  SKYSF.bursts = follow(SKYSF.bursts);
   SKYSF.runners = follow(SKYSF.runners);
   SKYSF.specks = follow(SKYSF.specks);
   SKYSF.landed = follow(SKYSF.landed);
@@ -521,7 +531,8 @@ function skyCapDraw(g, c, bright, wet, sunlit) {
   }
   if (deep < 0.3) return;
   var dpr = Math.min(window.devicePixelRatio || 1, 2),
-    key = [Math.round(sum * 2), Math.round(bright * 20), Math.round(wet * 10), Math.round(o.cx), Math.round(o.cy), dpr].join(","),
+    /* the picture depends on the pile and the control's shape, not on where the control is: a popup that scrolls moves it without drawing it again */
+    key = [Math.round(sum * 2), Math.round(bright * 20), Math.round(wet * 10), Math.round(o.w), Math.round(o.h), Math.round(o.r), o.text ? o.text.w : 0, dpr].join(","),
     pad = skyCapMax(o) + 6,
     ix = o.cx - o.w / 2 - pad,
     iy = o.cy - o.h / 2 - pad,
@@ -611,7 +622,7 @@ function skyLandedDraw(g, now) {
 function skyLandRain(o, x, y, p) {
   var spray = [];
   for (var i = 0; i < 3; i++) spray.push({ x: x, y: y, vx: (Math.random() - 0.5) * 60, vy: -(25 + Math.random() * 50) });
-  SKYSF.bursts.push({ parts: spray, age: 0 });
+  SKYSF.bursts.push({ o: o, parts: spray, age: 0 });
   if (o.text || skyCapDepth(o, x) > 0.6) return;
   for (var j = 0; j < SKYSF.runners.length; j++) {
     var r = SKYSF.runners[j];
@@ -830,10 +841,13 @@ function skyDrawTop(ds) {
   var cv = SKYS.top,
     sc = SKYS.scene;
   if (!cv || !sc) return;
-  var dpr = Math.min(window.devicePixelRatio || 1, 2),
-    w = SKYS.w,
-    h = SKYS.h;
-  if (!w || !h) return;
+  var host = SKYS.host,
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+  /* on a host that scrolls the canvas is as tall as its content, so the browser scrolls what lies on the cards together with them (decision D-72) */
+  if (host && host.scroll) skyScrollBox(host, cv.parentNode);
+  var w = cv.clientWidth,
+    h = cv.clientHeight;
+  if (!w || !h || !SKYS.h) return;
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
     cv.width = Math.round(w * dpr);
     cv.height = Math.round(h * dpr);
@@ -842,12 +856,17 @@ function skyDrawTop(ds) {
     p = sc.p,
     bright = 0.55 + 0.45 * skySmooth(-4, 20, sc.elev),
     now = SKYS.tt;
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g.clearRect(0, 0, w, h);
-  /* a host that moved (a popup scrolled) is measured again before its snow is drawn, so the snow stays on its cards */
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, cv.width, cv.height);
+  /* a host that changed or moved (a button hidden, a popup scrolled) is measured again before its snow is drawn, and the snow is drawn from where the host's corner is on the canvas, in the same frame */
   if (SKYS.shapesStale) skyShapesFresh(SKYS.t);
+  var hr = host && host.el ? host.el.getBoundingClientRect() : null,
+    cr = cv.getBoundingClientRect();
+  SKYO.x = hr ? hr.left - cr.left : 0;
+  SKYO.y = hr ? hr.top - cr.top : 0;
+  skyBase(g, dpr);
   skyCapsSync(p, sc.elev);
-  skyCapsStep(ds, p, sc.elev, h);
+  skyCapsStep(ds, p, sc.elev, SKYS.h);
   var wet = skySmooth(-0.5, 1.5, p.temp),
     sunlit = sc.elev > 2 && p.sunVis > 0.4;
   SKYSF.caps.forEach(function (c) {
@@ -879,4 +898,15 @@ function skyDrawTop(ds) {
   skyRunners(g, ds);
   skyHailTop(g, ds, bright);
   skyFrontDraw(g, ds, dpr);
+  SKYO.x = SKYO.y = 0;
+}
+
+/* The box of the canvas on a host that scrolls is made as tall as the host's content (its children, not counting the box itself, and its padding), so it neither stops short of the content nor keeps the content from getting shorter. */
+function skyScrollBox(host, box) {
+  var el = host.el,
+    bottom = 0;
+  for (var c = el.firstElementChild; c; c = c.nextElementSibling) if (c !== box) bottom = Math.max(bottom, c.offsetTop + c.offsetHeight);
+  if (host.pad === undefined) host.pad = parseFloat(getComputedStyle(el).paddingBottom) || 0;
+  var full = Math.ceil(bottom + host.pad) + "px";
+  if (box.style.height !== full) box.style.height = full;
 }

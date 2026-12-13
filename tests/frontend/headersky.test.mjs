@@ -417,3 +417,60 @@ test("a card a popup has scrolled out of view keeps its snow, and snow keeps set
   assert.ok(volume(unseen) > volume(seen) * 0.4 && volume(unseen) < volume(seen) * 1.6, `about as much out of view (${volume(unseen).toFixed(0)}) as in view (${volume(seen).toFixed(0)})`);
   assert.ok(unseen.h.every((v, i) => v <= unseen.lim[i] + 1e-6), "never deeper than snow can lie");
 });
+
+test("the sky measures its controls again as soon as its host changes (a button hidden, a chip's text, a digit), not when only its own layers change; it stops watching when it stops", () => {
+  const s = skyFns();
+  const watchers = [];
+  s.MutationObserver = class {
+    constructor(fn) {
+      this.fn = fn;
+      this.on = false;
+      watchers.push(this);
+    }
+    observe(el, opts) {
+      this.on = true;
+      this.el = el;
+      this.opts = opts;
+    }
+    disconnect() {
+      this.on = false;
+    }
+  };
+  s.skyUse(s.skyInstance("hdr"));
+  const host = {};
+  s.skyWatch(host);
+  const w = watchers[0];
+  assert.ok(w && w.on && w.el === host && w.opts.subtree && w.opts.childList && w.opts.characterData, "the whole host is watched");
+  const el = (inSky) => ({ nodeType: 1, closest: (sel) => (inSky && /hsky/.test(sel) ? {} : null) });
+  s.SKYS.shapesStale = false;
+  w.fn([{ target: el(true) }]);
+  assert.equal(s.SKYS.shapesStale, false, "a change to the sky's own layer is not a change of the controls");
+  w.fn([{ target: el(false) }]);
+  assert.equal(s.SKYS.shapesStale, true, "a change to a control is: measured again in the next frame");
+  s.SKYS.shapesStale = false;
+  w.fn([{ target: { nodeType: 3, parentElement: el(false) } }]);
+  assert.equal(s.SKYS.shapesStale, true, "so is a change of text (the clock's digits)");
+  s.skyWatch(host);
+  assert.equal(watchers.length, 1, "the same host is watched once");
+  s.skyUnwatch();
+  assert.equal(w.on, false, "and no longer once the sky stops");
+});
+
+test("a splash belongs to the control it splashed on: it moves with it and goes with it", () => {
+  const { s, chip } = snowWorld(21);
+  const p = s.skyScene(model({ cond: "rainy", cloud: 0.9, rain: 2, temp: 8 }), 20);
+  const other = { ...chip, key: "n:other", el: {}, cx: 400 };
+  chip.key = "n:chip";
+  chip.el = {};
+  s.SKYS.shapes = [chip, other];
+  s.SKYSF.shapes = null;
+  s.skyCapsSync(p, 20);
+  s.skyLandRain(chip, 200, 36, p);
+  s.skyLandRain(other, 400, 36, p);
+  assert.equal(s.SKYSF.bursts.length, 2);
+  /* the chip moves 30 px; the other control is hidden */
+  s.SKYS.shapes = [{ ...chip, cx: 230 }];
+  s.skyCapsSync(p, 20);
+  assert.equal(s.SKYSF.bursts.length, 1, "the hidden control's splash is gone with it");
+  assert.ok(s.SKYSF.bursts[0].parts.every((q) => Math.abs(q.x - 230) < 1e-9), "the chip's splash moved with the chip");
+});

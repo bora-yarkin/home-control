@@ -44,6 +44,44 @@ function skyNewState() {
 var SKYI = {},
   SKYRAF = 0;
 
+/* Where the sky's own (0, 0) is on the canvas being drawn, in CSS px: 0 for the sky itself; on the canvas of what lies on the controls, where the host's corner is on it (it differs on a popup, whose canvas scrolls with its content). Every absolute transform on a sky canvas starts from it (skyBase). */
+var SKYO = { x: 0, y: 0 };
+
+function skyBase(g, dpr) {
+  g.setTransform(dpr, 0, 0, dpr, SKYO.x * dpr, SKYO.y * dpr);
+}
+
+/* The sky measures its controls again as soon as its host changes (a button shown or hidden, a chip's text, a digit of the clock, a popup's content loading, the host's size), so what lies on them moves with them in the very frame they move (decision D-72); changes to its own layers do not count. Twice a second it measures them anyway. */
+function skyWatch(hd) {
+  var st = SKYS;
+  if (st.watchEl === hd) return;
+  skyUnwatch();
+  st.watchEl = hd;
+  function stale() {
+    st.shapesStale = true;
+  }
+  if (typeof MutationObserver === "function") {
+    st.watch = new MutationObserver(function (list) {
+      for (var i = 0; i < list.length; i++) {
+        var t = list[i].target;
+        if (t.nodeType !== 1) t = t.parentElement;
+        if (t && !(t.closest && t.closest(".hsky, .hskytop, .wxpin, .wxfront"))) return stale();
+      }
+    });
+    st.watch.observe(hd, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["style", "class", "hidden", "aria-label", "title"] });
+  }
+  if (typeof ResizeObserver === "function") {
+    st.resize = new ResizeObserver(stale);
+    st.resize.observe(hd);
+  }
+}
+
+function skyUnwatch() {
+  if (SKYS.watch) SKYS.watch.disconnect();
+  if (SKYS.resize) SKYS.resize.disconnect();
+  SKYS.watch = SKYS.resize = SKYS.watchEl = null;
+}
+
 function skyInstance(key) {
   return SKYI[key] || (SKYI[key] = { key: key, s: skyNewState(), f: skyFallState(), sf: skySurfaceState(), cs: {} });
 }
@@ -568,7 +606,8 @@ function skyDraw() {
   if (!w || !cv.parentNode.clientHeight) return;
   SKYS.stage = h;
   cv.style.height = h + "px";
-  if (SKYS.top) SKYS.top.style.height = h + "px";
+  /* the canvas in front is as tall as the sky, except on a host that scrolls, where it is as tall as the content (skyScrollBox) */
+  if (SKYS.top && !(SKYS.host && SKYS.host.scroll)) SKYS.top.style.height = h + "px";
   if (w !== SKYS.w || h !== SKYS.h) {
     SKYS.w = w;
     SKYS.h = h;
@@ -658,6 +697,7 @@ function skyStop(key) {
   if (!inst) return;
   skyUse(inst);
   skySurfaceReset();
+  skyUnwatch();
   if (SKYS.top) SKYS.top.remove();
   SKYS.top = null;
   SKYS.cv = null;
@@ -669,7 +709,7 @@ function skyStop(key) {
 }
 
 /* Shows a sky for a scene { m: the weather model (weather.js), elev: the sun's height } on a layer; it moves while it is shown and stands still with reduced motion.
-   o.key names the sky ("hdr" by default); o.el is its host element (the layer's parent by default), o.sel the controls in it that things land on (the header's buttons, chips and tiles by default, "" none) and o.text the lines of text that snow settles on (the header's clock by default); o.front is where the canvas in front goes (the host by default). */
+   o.key names the sky ("hdr" by default); o.el is its host element (the layer's parent by default), o.sel the controls in it that things land on (the header's buttons, chips and tiles by default, "" none) and o.text the lines of text that snow settles on (the header's clock by default); o.front is the box the canvas of what lies on the controls goes in (the host by default); o.scroll says the host scrolls and o.front is inside its content, as tall as it is made (a popup): what lies on the cards is drawn there and scrolls with them. */
 function skyShow(layer, scene, o) {
   o = o || {};
   skyUse(skyInstance(o.key || "hdr"));
@@ -679,7 +719,8 @@ function skyShow(layer, scene, o) {
     layer.appendChild(cv);
   }
   var hd = o.el || layer.parentNode;
-  SKYS.host = { el: hd, sel: o.sel === undefined ? ".rnd, .hchip, .gb" : o.sel, text: o.text === undefined ? "#clk" : o.text };
+  SKYS.host = { el: hd, sel: o.sel === undefined ? ".rnd, .hchip, .gb" : o.sel, text: o.text === undefined ? "#clk" : o.text, scroll: !!o.scroll };
+  skyWatch(hd);
   if (!SKYS.top || !SKYS.top.isConnected) {
     SKYS.top = document.createElement("canvas");
     SKYS.top.className = "hskytop";
