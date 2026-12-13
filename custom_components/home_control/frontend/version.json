@@ -3,7 +3,7 @@
     "en": "English",
     "tr": "Türkçe"
   },
-  "version": 611,
+  "version": 614,
   "files": [
     "integrations.js",
     "app/core.js",
@@ -43,8 +43,13 @@
     "app/rules.js",
     "app/editor.js",
     "app/pages.js",
+    "app/weather.js",
+    "app/weatherpop.js",
     "app/header.js",
     "app/sky.js",
+    "app/skyclouds.js",
+    "app/skyfall.js",
+    "app/skysurface.js",
     "app/glance.js",
     "app/pins.js",
     "app/appearance.js",

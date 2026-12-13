@@ -77,7 +77,7 @@ export function showcaseStates() {
     s("switch.showcase_fridge_supercool_freezer", "off", { friendly_name: "Showcase fridge Super freeze" }),
     s("switch.showcase_fridge_eco", "on", { friendly_name: "Showcase fridge Eco mode" }),
     s("lock.showcase_front", "locked", { friendly_name: "Showcase front door lock" }),
-    s("weather.showcase_home", "partlycloudy", { friendly_name: "Showcase weather", temperature: 17.4, temperature_unit: "°C" }),
+    s("weather.showcase_home", "partlycloudy", { friendly_name: "Showcase weather", temperature: 17.4, temperature_unit: "°C", apparent_temperature: 16.1, dew_point: 9.8, humidity: 61, cloud_coverage: 42, uv_index: 3.4, pressure: 1016.2, pressure_unit: "hPa", wind_bearing: 250, wind_speed: 14.4, wind_gust_speed: 25.2, wind_speed_unit: "km/h", visibility: 10, visibility_unit: "km", precipitation_unit: "mm", attribution: "Invented weather for the harness", supported_features: 3 }),
     s("calendar.showcase_family", "off", { friendly_name: "Showcase family calendar" }),
     s("todo.showcase_shopping", "3", { friendly_name: "Showcase shopping list" }),
     s("sensor.showcase_power", "1840", { friendly_name: "Showcase power", unit_of_measurement: "W", device_class: "power" }),

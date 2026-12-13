@@ -1269,3 +1269,28 @@ body.hcomp .hdr .hstin{padding-top:8px}
 @media(max-width:480px){.dock:not(:has(>.di:nth-child(10))){left:8px;right:8px;transform:none;max-width:none;gap:0;padding:5px}
 .dock:not(:has(>.di:nth-child(10)))>.di{padding:8px 0;min-width:0;flex:1 1 0;font-size:12px}
 .dock:not(:has(>.di:nth-child(10)))>.di span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:-.02em}}
+/* The weather popup (decision D-65): now, the details as tiles, the next days as rows with their range on the week's, the service's attribution. */
+.wxnow{display:flex;align-items:center;gap:14px;padding:16px 18px;margin-bottom:var(--sp-l);border-radius:var(--r-row)}
+.wxnt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.wxnt b{font-size:44px;font-weight:600;line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.wxnt .wxc{font-size:var(--fs-l);font-weight:500}
+.wxnt .wxs{font-size:var(--fs-s);color:var(--ink2)}
+.wxnow>.wxic{width:64px;height:64px;background:none;border:0}
+.wxnow>.wxic svg{width:52px;height:52px}
+.wxgrid{margin-bottom:var(--sp-l)}
+.wxgrid .gb{display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:74px}
+.wxsub{font-style:normal;font-size:var(--fs-xs);color:var(--ink2)}
+.wxdays{padding:2px 16px;margin-bottom:var(--sp);border-radius:var(--r-row)}
+.wxday{display:grid;grid-template-columns:minmax(52px,72px) 30px minmax(0,1fr) 34px minmax(64px,1.6fr) 34px;align-items:center;column-gap:10px;min-height:50px;border-top:1px solid var(--f-line);font-variant-numeric:tabular-nums}
+.wxday:first-child{border-top:0}
+.wxdn{font-weight:600}
+.wxdi .wxic{width:30px;height:30px;background:none;border:0}
+.wxdi .wxic svg{width:24px;height:24px}
+.wxdp{font-size:var(--fs-s);color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wxlo{color:var(--ink2);text-align:right}
+.wxhi{font-weight:600;text-align:right}
+.wxbar{position:relative;height:6px;border-radius:3px;background:var(--f-line2)}
+.wxbar i{position:absolute;top:0;bottom:0;border-radius:3px;background:var(--acc)}
+.wxsrc{font-size:var(--fs-xs);color:var(--ink2);padding:4px 4px 8px}
+.wxsrc:empty{display:none}
+@media(max-width:430px){.wxday{grid-template-columns:44px 26px minmax(0,1fr) 30px minmax(40px,1.2fr) 30px;column-gap:8px}}

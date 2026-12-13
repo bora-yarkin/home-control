@@ -505,6 +505,8 @@ window.HA={
  serviceResponse:serviceResponse,
  /* A template Home Assistant renders, and renders again when what it reads changes: `callback` gets {result} or {error}. Resolves to the function that ends it. */
  template:function(text,callback){return subscribe({type:"render_template",template:text,report_errors:true},callback)},
+ /* The forecast of a weather entity (decisions D-65, D-66): `callback` gets the list (or null) at once and whenever it changes; type is daily, hourly or twice_daily. Resolves to the function that ends it, rejects when the entity offers no such forecast. */
+ forecast:function(entityId,type,callback){return subscribe({type:"weather/subscribe_forecast",entity_id:entityId,forecast_type:type},function(ev){callback(ev&&Array.isArray(ev.forecast)?ev.forecast:null)})},
  /* Home Assistant's own dialog of an entity, in the frontend around this panel. false when there is none to ask. */
  moreInfo:function(id){
   try{

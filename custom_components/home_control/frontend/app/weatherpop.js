@@ -1,0 +1,200 @@
+/* The weather popup (decision D-65): the header's weather item opens it. What it is now, the details the entity gives, the next 7 days and the service's attribution; the daily forecast is subscribed to only while the popup is open. Any weather integration; entity text is drawn as text. */
+
+POPUP_DEFS["weather"] = function (id) {
+  return {
+    title: _T("wx_title"),
+    icon: "bright",
+    build: function (b) {
+      wxPopup(b, id);
+    },
+  };
+};
+
+/* The header's weather item opens the popup of its entity (not while the page is edited); the item looks as it did. */
+function weatherTap(el, it) {
+  el.classList.add("tap");
+  el.setAttribute("role", "button");
+  el.setAttribute("tabindex", "0");
+  function open(ev) {
+    if (editing()) return;
+    var id = it.id || firstWeather();
+    if (!id || !S(id)) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    showPopup("weather:" + id, false);
+  }
+  el.addEventListener("click", open);
+  el.addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter" || ev.key === " ") open(ev);
+  });
+}
+
+/* A number in the dashboard's language ("12,5" in Turkish), without thousands separators (a pressure reads 1016 hPa). */
+function wxFmt(v, digits) {
+  return Number(v).toLocaleString(LOC(), { maximumFractionDigits: digits === undefined ? 1 : digits, useGrouping: false });
+}
+
+function wxPct(v) {
+  return (Number(v) / 100).toLocaleString(LOC(), { style: "percent", maximumFractionDigits: 0 });
+}
+
+function wxDeg(v) {
+  return Math.round(Number(v)) + "°";
+}
+
+/* The details of now, each only when the entity gives it: [name, value, line under it]. */
+function wxDetails(id) {
+  var a = A(id) || {},
+    out = [],
+    n = function (k) {
+      return wxNum(a[k]);
+    },
+    unit = function (k) {
+      var u = wxUnit(id, k);
+      return u ? " " + u : "";
+    };
+  if (n("humidity") !== null) out.push([_T("wx_humidity"), wxPct(n("humidity"))]);
+  if (n("dew_point") !== null) out.push([_T("wx_dew"), wxDeg(n("dew_point"))]);
+  if (n("pressure") !== null) out.push([_T("wx_pressure"), wxFmt(n("pressure"), 0) + unit("pressure_unit")]);
+  if (n("wind_speed") !== null) {
+    var b = wxBearing(a.wind_bearing);
+    out.push([
+      _T("wx_wind"),
+      wxFmt(n("wind_speed"), 0) + unit("wind_speed_unit") + (b === null ? "" : " " + wxCompass(b)),
+      n("wind_gust_speed") !== null ? _T("wx_gusts", { x: wxFmt(n("wind_gust_speed"), 0) + unit("wind_speed_unit") }) : "",
+    ]);
+  }
+  if (n("cloud_coverage") !== null) out.push([_T("wx_clouds"), wxPct(n("cloud_coverage"))]);
+  if (n("uv_index") !== null) out.push([_T("wx_uv"), wxFmt(n("uv_index"), 0) + " · " + wxUvWord(n("uv_index"))]);
+  if (n("visibility") !== null) out.push([_T("wx_visibility"), wxFmt(n("visibility")) + unit("visibility_unit")]);
+  if (n("ozone") !== null) out.push([_T("wx_ozone"), wxFmt(n("ozone"), 0)]);
+  return out;
+}
+
+/* The next days of a daily forecast, from today: at most 7, each with its low and high placed on the week's range (0 to 1). */
+function wxDays(list, now) {
+  var start = new Date(now === undefined ? Date.now() : now);
+  start.setHours(0, 0, 0, 0);
+  var days = (Array.isArray(list) ? list : [])
+    .filter(function (f) {
+      var t = f && Date.parse(f.datetime);
+      return isFinite(t) && t >= start.getTime() - 3600000 && wxNum(f.temperature) !== null;
+    })
+    .slice(0, 7)
+    .map(function (f) {
+      var hi = wxNum(f.temperature),
+        lo = wxNum(f.templow);
+      return { f: f, t: Date.parse(f.datetime), hi: hi, lo: lo === null ? hi : Math.min(lo, hi) };
+    });
+  var min = Math.min.apply(null, days.map(function (d) { return d.lo; })),
+    max = Math.max.apply(null, days.map(function (d) { return d.hi; })),
+    span = max - min || 1;
+  days.forEach(function (d) {
+    d.from = wxClamp((d.lo - min) / span, 0, 1);
+    d.to = wxClamp((d.hi - min) / span, 0, 1);
+  });
+  return days;
+}
+
+function wxDayName(t, now) {
+  var d = new Date(t),
+    n = new Date(now === undefined ? Date.now() : now);
+  if (d.toDateString() === n.toDateString()) return _T("wx_today");
+  return d.toLocaleDateString(LOC(), { weekday: "short" });
+}
+
+function wxPopup(b, id) {
+  var nowBox = mk("div", "wxnow pane"),
+    grid = mk("div", "grid3 wxgrid"),
+    days = mk("div", "wxdays pane"),
+    src = mk("div", "wxsrc"),
+    key = null,
+    daily = null;
+  b.appendChild(nowBox);
+  b.appendChild(sep(_T("wx_details"), "info"));
+  b.appendChild(grid);
+  b.appendChild(sep(_T("wx_days"), "clock"));
+  b.appendChild(days);
+  b.appendChild(src);
+
+  function paintNow() {
+    var st = S(id);
+    if (!st) return;
+    var sig = JSON.stringify([st.state, st.attributes, daily && daily[0]]);
+    if (sig === key) return;
+    key = sig;
+    var a = st.attributes || {},
+      night = S("sun.sun") ? V_("sun.sun") === "below_horizon" : false,
+      today = daily && wxDays(daily)[0],
+      t = wxNum(a.temperature),
+      feels = wxNum(a.apparent_temperature);
+    nowBox.innerHTML = "";
+    var txt = mk("div", "wxnt", "<b></b><span class='wxc'></span><span class='wxs'></span>");
+    txt.querySelector("b").textContent = t === null ? "–" : wxDeg(t);
+    txt.querySelector(".wxc").textContent = wxWord(st.state);
+    var bits = [];
+    if (today && today.lo !== today.hi) bits.push(_T("wx_high_low", { h: wxDeg(today.hi), l: wxDeg(today.lo) }));
+    if (feels !== null) bits.push(_T("wx_feels", { x: wxDeg(feels) }));
+    txt.querySelector(".wxs").textContent = bits.join(" · ");
+    nowBox.appendChild(txt);
+    nowBox.appendChild(wxIcon(st.state, night));
+    grid.innerHTML = "";
+    wxDetails(id).forEach(function (r) {
+      var tile = mk("div", "gb pane", "<b></b><span></span>");
+      tile.firstChild.textContent = r[1];
+      tile.lastChild.textContent = r[0];
+      if (r[2]) tile.appendChild(mk("i", "wxsub")).textContent = r[2];
+      grid.appendChild(tile);
+    });
+    grid.style.display = grid.children.length ? "" : "none";
+    grid.previousSibling.style.display = grid.children.length ? "" : "none";
+    src.textContent = typeof a.attribution === "string" ? a.attribution.slice(0, 200) : "";
+  }
+
+  function paintDays(list, err) {
+    days.innerHTML = "";
+    if (err || !list) {
+      days.appendChild(hintRow(_T(err ? "wx_failed" : "wx_loading")));
+      return;
+    }
+    var rows = wxDays(list),
+      pu = wxUnit(id, "precipitation_unit");
+    if (!rows.length) {
+      days.appendChild(hintRow(_T("wx_no_daily")));
+      return;
+    }
+    rows.forEach(function (d) {
+      var r = mk("div", "wxday", "<span class='wxdn'></span><span class='wxdi'></span><span class='wxdp'></span><span class='wxlo'></span><span class='wxbar'><i></i></span><span class='wxhi'></span>"),
+        p = wxNum(d.f.precipitation),
+        pp = wxNum(d.f.precipitation_probability),
+        wet = [];
+      r.querySelector(".wxdn").textContent = wxDayName(d.t);
+      r.querySelector(".wxdi").appendChild(wxIcon(d.f.condition, false));
+      if (p !== null && p > 0) wet.push(wxFmt(p) + (pu ? " " + pu : ""));
+      if (pp !== null && pp > 0) wet.push(wxPct(pp));
+      r.querySelector(".wxdp").textContent = wet.join(" · ");
+      r.querySelector(".wxlo").textContent = wxDeg(d.lo);
+      r.querySelector(".wxhi").textContent = wxDeg(d.hi);
+      var bar = r.querySelector(".wxbar i");
+      bar.style.left = (d.from * 100).toFixed(1) + "%";
+      bar.style.width = Math.max(4, (d.to - d.from) * 100).toFixed(1) + "%";
+      days.appendChild(r);
+    });
+  }
+
+  paintNow();
+  reg(paintNow);
+  if (!wxOffers(id, "daily")) {
+    days.appendChild(hintRow(_T("wx_no_daily")));
+    return;
+  }
+  paintDays(null);
+  var stop = wxForecast(id, "daily", function (list, err) {
+    daily = list;
+    paintDays(list, err);
+    key = null;
+    paintNow();
+  });
+  /* the subscription ends when the popup closes or another one opens in its place */
+  STOPS.sheet = stop;
+}

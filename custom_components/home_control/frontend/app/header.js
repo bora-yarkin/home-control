@@ -226,43 +226,43 @@ function hdrBuild() {
     var el = mk("div", "hchip", "<span></span><span></span>");
     box.appendChild(el);
     if (it.k === "alerts") alertsTap(el);
+    if (it.k === "weather") weatherTap(el, it);
     HDRC.push({ it: it, el: el, ic: "", txt: "" });
   });
   hdrLive();
 }
 
-/* The weather entity's condition as the sky it paints: [what is in the sky, how strong]. */
-var HSKYW = {
-  sunny: ["clear", ""],
-  "clear-night": ["clear", ""],
-  partlycloudy: ["partly", ""],
-  cloudy: ["cloudy", ""],
-  exceptional: ["cloudy", "heavy"],
-  rainy: ["rain", ""],
-  pouring: ["rain", "heavy"],
-  "lightning-rainy": ["storm", "heavy"],
-  lightning: ["storm", ""],
-  snowy: ["snow", ""],
-  "snowy-rainy": ["snow", "heavy"],
-  hail: ["snow", "heavy"],
-  fog: ["fog", ""],
-  windy: ["clear", "fast"],
-  "windy-variant": ["partly", "fast"],
-};
+/* The hourly forecast of the sky's weather entity, kept while the sky shows it: this hour's amount says how hard it rains or snows (decision D-66). */
+var HSKYF = { id: "", stop: null, list: null };
 
-/* The header's backdrop is the sky over the house (sky.js): what the weather entity says, lit by the height of the sun as Home Assistant's sun says, else by the clock. A page with a room picture keeps the picture. Mine, in Appearance, turns it off. */
+function hdrSkyForecast(id) {
+  if (HSKYF.id === id) return HSKYF.list;
+  if (HSKYF.stop) HSKYF.stop();
+  HSKYF = { id: id, stop: null, list: null };
+  if (id && wxOffers(id, "hourly"))
+    HSKYF.stop = wxForecast(id, "hourly", function (list) {
+      if (HSKYF.id !== id) return;
+      HSKYF.list = list;
+      hdrSky();
+    });
+  return HSKYF.list;
+}
+
+/* The header's backdrop is the sky over the house (sky.js): the weather entity's readings (weather.js), lit by the height of the sun as Home Assistant's sun says, else by the clock. A page with a room picture keeps the picture. Mine, in Appearance, turns it off. */
 function hdrSky() {
   var hd = document.querySelector(".hdr");
   if (!hd) return;
   var sky = hd.querySelector(".hsky"),
     w = firstWeather(),
-    c = w && S(w) ? HSKYW[V_(w)] : null,
-    show = !!c && PREFS.sky !== false && ((UI && UI.meta) || {}).sky !== false && !document.body.classList.contains("rwall");
+    known = !!(w && S(w) && WXCOND[V_(w)]),
+    show = known && PREFS.sky !== false && ((UI && UI.meta) || {}).sky !== false && !document.body.classList.contains("rwall");
   if (!show) {
+    hdrSkyForecast("");
     if (sky) sky.classList.remove("on");
     skyStop();
     return;
   }
+  var m = wxModel(w, hdrSkyForecast(w), Date.now());
   if (!sky) {
     sky = mk("div", "hsky");
     hd.insertBefore(sky, hd.firstChild);
@@ -273,7 +273,7 @@ function hdrSky() {
     elev = sun && typeof sun.elevation === "number" ? sun.elevation : 55 * Math.sin((Math.PI * (hour - 6)) / 12);
   if (V_(w) === "clear-night") elev = Math.min(elev, -10);
   sky.classList.add("on");
-  skyShow(sky, { kind: c[0], heavy: c[1] === "heavy", fast: c[1] === "fast", elev: elev });
+  skyShow(sky, { m: m, elev: elev });
 }
 
 function hdrLive() {
