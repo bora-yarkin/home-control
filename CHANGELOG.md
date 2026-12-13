@@ -4,7 +4,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
-Handles of the page editor (decision D-64); the weather popup (D-65, D-68); a sky that emulates the real weather (D-66 to D-69).
+Handles of the page editor (decision D-64); the weather popup (D-65, D-68); a sky that emulates the real weather (D-66 to D-70).
 
 ### Added
 
@@ -13,7 +13,7 @@ Handles of the page editor (decision D-64); the weather popup (D-65, D-68); a sk
 
 ### Changed
 
-- **The weather sky emulates the real weather.** It reads the weather service's numbers, not only its one-word condition: cloud cover (the sun shines through broken cloud and its rays break through the gaps; thick cloud hides it), the wind's strength and direction (clouds race and stretch, rain and snow slant and swirl in gusts, and a dry windy day has high wisps, blowing dust and dry leaves), this hour's rain or snow from the hourly forecast (how hard it falls), fog, mist and the temperature. Cloud and fog look clearly different. Snow is a dense fall of soft flakes; flakes that land on the header's buttons and chips stay there and pile up as fresh snow does on a narrow top (fine grains with a few fluffy clumps, thickest in the middle, uneven, wrapping round the ends), slide off where it is too steep, and melt slowly above freezing, also while it is still snowing. Snow and drops belong to their control and go with it when a page has no such button. Raindrops run down the controls, hang from their lower edge and fall off as round drops. Hail bounces. The sky costs less than before: on a slow tablet heavy snow draws about twice as many frames a second, and it draws fewer particles when a frame takes too long.
+- **The weather sky emulates the real weather.** It reads the weather service's numbers, not only its one-word condition: cloud cover (the sun shines through broken cloud and its rays break through the gaps; thick cloud hides it), the wind's strength and direction (clouds race and stretch, rain and snow slant and swirl in gusts, and a dry windy day has high wisps, blowing dust and dry leaves), this hour's rain or snow from the hourly forecast (how hard it falls), fog, mist and the temperature. Cloud and fog look clearly different. Snow is a dense fall of soft flakes; flakes that land on the header's buttons and chips stay there and pile up as fresh snow does on a narrow top (fine grains with a few fluffy clumps, thickest in the middle, uneven, wrapping round the ends), slide off where it is too steep, overflow a full pile and fall off its ends (now and then a chunk breaks off, more often as it melts, and may land on a control below), and melt slowly above freezing, also while it is still snowing. Snow and drops belong to their control and go with it when a page has no such button. Raindrops run down the controls, hang from their lower edge and fall off as round drops. Hail bounces. The sky costs less than before: on a slow tablet heavy snow draws about twice as many frames a second, and it draws fewer particles when a frame takes too long.
 
 ### Fixed
 

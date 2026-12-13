@@ -286,3 +286,62 @@ test("snow and drops stay with their control when the header is redrawn, and go 
   assert.equal(s.SKYSF.runners.length, 0, "its drops went with it");
 });
 
+
+/* A canvas that draws nothing, and sprites that are only there, for stepping what slides and falls. */
+const noCanvas = { drawImage() {}, beginPath() {}, moveTo() {}, arc() {}, fill() {}, fillRect() {}, globalAlpha: 1, fillStyle: "" };
+function overflowWorld(seed) {
+  const w = snowWorld(seed);
+  w.s.skySprites = () => ({ flake: Array.from({ length: 10 }, () => ({})), blot: [{}] });
+  w.s.SKYS.h = 300;
+  w.s.SKYS.shapes = [w.chip];
+  return w;
+}
+const volume = (cap) => cap.h.reduce((a, b) => a + b, 0);
+
+test("a full pile grows no deeper: a flake that lands on it slides down the pile, over the edge, and falls", () => {
+  const { s, chip, cap } = overflowWorld(5);
+  for (let i = 0; i < cap.n; i++) cap.h[i] = cap.lim[i];
+  const full = volume(cap);
+  assert.equal(s.skyLandSnow(chip, 200, { s: 4 }), true, "it is taken by the control");
+  assert.equal(volume(cap), full, "but the pile does not get deeper");
+  assert.equal(s.SKYSF.sliders.length, 1, "it slides");
+  for (let f = 0; f < 120 && s.SKYSF.sliders.length; f++) s.skySlidersStep(noCanvas, 1 / 60);
+  assert.equal(s.SKYSF.sliders.length, 0, "and leaves the pile within two seconds");
+  assert.equal(s.SKYSF.falling.length, 1, "over the edge");
+  const drop = s.SKYSF.falling[0];
+  const x0 = drop.x;
+  for (let f = 0; f < 30; f++) s.skyFallingStep(noCanvas, 1 / 60);
+  assert.ok(drop.y > 50 && Math.abs(drop.x - x0) > 1, "falling, and moving away from the control");
+  for (let f = 0; f < 240 && s.SKYSF.falling.length; f++) s.skyFallingStep(noCanvas, 1 / 60);
+  assert.equal(s.SKYSF.falling.length, 0, "until it has fallen out of the sky");
+});
+
+test("a nearly full pile sheds a chunk from its end now and then, more often when it melts; a pile that is not full does not", () => {
+  const { s, cap, p } = overflowWorld(9);
+  assert.equal(s.skyShedRate(cap, p, 0), 0, "an empty pile sheds nothing");
+  for (let i = 0; i < cap.n; i++) cap.h[i] = cap.lim[i] * 0.5;
+  assert.equal(s.skyShedRate(cap, p, 0), 0, "nor does a half-full one");
+  for (let i = 0; i < cap.n; i++) cap.h[i] = cap.lim[i];
+  const cold = s.skyShedRate(cap, { ...p, snow: 0 }, 0),
+    snowing = s.skyShedRate(cap, p, 0),
+    melting = s.skyShedRate(cap, { ...p, snow: 0 }, 0.5);
+  assert.ok(cold > 0 && snowing > cold && melting > snowing, "now and then; more while it snows; most while it melts");
+  const before = volume(cap);
+  assert.equal(s.skyCapShed(cap, 1), true);
+  assert.ok(volume(cap) < before, "the chunk leaves the pile");
+  assert.ok(cap.h[cap.n - 1 - 20] === cap.lim[cap.n - 1 - 20], "from its end only");
+  assert.ok(s.SKYSF.falling.length >= 3, "as a clump and a few grains");
+  assert.ok(s.SKYSF.falling.every((f) => f.vx > 0), "falling away on the side it broke from");
+});
+
+test("snow that falls off one control settles on a control below it", () => {
+  const { s, chip, cap, p } = overflowWorld(11);
+  const below = { el: { id: "below" }, key: "n:Below", cx: 260, cy: 140, w: 100, h: 28, r: 14 };
+  s.SKYS.shapes = [chip, below];
+  s.SKYSF.shapes = null;
+  s.skyCapsSync({ ...p, snow: 0 }, -10);
+  const low = s.skyCapOf(below);
+  s.skyDrop(chip, 250, 40, 0, 5);
+  for (let f = 0; f < 120 && s.SKYSF.falling.length; f++) s.skyFallingStep(noCanvas, 1 / 60);
+  assert.ok(volume(low) > 0, "the lower control has its snow");
+});

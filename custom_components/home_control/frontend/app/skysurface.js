@@ -4,7 +4,7 @@
 
 /* What lies on the controls of one sky (sky.js keeps one of these for each sky it shows). */
 function skySurfaceState() {
-  return { caps: [], runners: [], bursts: [], specks: [], landed: [], hail: [], shapes: null };
+  return { caps: [], runners: [], bursts: [], specks: [], landed: [], sliders: [], falling: [], hail: [], shapes: null };
 }
 
 var SKYSF = skySurfaceState();
@@ -201,6 +201,7 @@ function skyCapsSync(p, elev) {
   SKYSF.runners = follow(SKYSF.runners);
   SKYSF.specks = follow(SKYSF.specks);
   SKYSF.landed = follow(SKYSF.landed);
+  SKYSF.sliders = follow(SKYSF.sliders);
 }
 
 function skyCapOf(o) {
@@ -216,16 +217,160 @@ function skyCapDepth(o, x) {
   return i >= 0 && i < c.n ? c.h[i] : 0;
 }
 
-/* A flake reaches a control: it stays where it hit (true), showing for a moment before it settles in, or on a curve it may slide off and fall on (false). */
+/* A flake reaches a control: it stays where it hit (true), showing for a moment before it settles in; on a curve it may slide off and fall on (false); where the pile is already full it does not stay but slides down the pile and over the edge (true: it is on the control now, sliding). */
 function skyLandSnow(o, x, f) {
   var c = skyCapOf(o);
   if (!c) return false;
   var i = Math.round((x - c.x0) / c.dx - 0.5);
   if (i < 0 || i >= c.n || Math.random() > c.stick[i]) return false;
   var t = skyTopAt(o, x);
+  if (c.lim[i] - c.h[i] < f.s * 0.2) {
+    if (t && SKYSF.sliders.length < 40) SKYSF.sliders.push({ o: o, p: i, dir: skySlideDir(c, i), v: 4, s: f.s, x: x, y: t.y - c.h[i] });
+    return true;
+  }
   if (t && SKYSF.landed.length < 60) SKYSF.landed.push({ o: o, x: x, y: t.y - c.h[i], s: f.s, born: SKYS.tt });
   skyCapDeposit(c, i, f.s);
   return true;
+}
+
+/* ---- overflow ----
+   A full pile does not grow: a flake that lands where it is full slides down the pile toward its lower side and over the edge, and now and then a chunk breaks off an end of a full pile (more often when it melts, as wet snow slides off). What falls drops with the weight of snow, and settles on a control below it if it lands on one. */
+
+/* Which way a flake slides on a pile at column i: toward where the snow's surface is lower, else toward the nearer end. */
+function skySlideDir(c, i) {
+  var o = c.o,
+    surf = function (j) {
+      j = Math.max(0, Math.min(c.n - 1, j));
+      var t = skyTopAt(o, c.x0 + (j + 0.5) * c.dx);
+      return t ? t.y - c.h[j] : o.cy;
+    },
+    l = surf(i - 4),
+    r = surf(i + 4);
+  if (Math.abs(l - r) > 0.3) return l > r ? -1 : 1;
+  return i < c.n / 2 ? -1 : 1;
+}
+
+/* A clump (or a grain) leaving a control: it falls from (x, y), moving sideways at vx. A clump is a few grains held together, which loosen as it falls. */
+function skyDrop(o, x, y, vx, s) {
+  if (SKYSF.falling.length >= 80) return;
+  var grains = [];
+  if (s > 2)
+    for (var k = 0; k < 4 + Math.round(s); k++) {
+      var a = Math.random() * 6.283,
+        d = Math.random() * s * 0.4;
+      grains.push([Math.cos(a) * d, Math.sin(a) * d, 0.5 + Math.random() * 0.7, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 10]);
+    }
+  SKYSF.falling.push({ from: o, x: x, y: y, vx: vx, vy: -4 - Math.random() * 6, s: s, age: 0, ph: Math.random() * 6.28, grains: grains });
+}
+
+/* The flakes sliding off full piles: faster as they go, settling into a dip if they meet one, and over the edge where the pile ends or the top curves away. */
+function skySlidersStep(g, ds) {
+  var S = skySprites();
+  SKYSF.sliders = SKYSF.sliders.filter(function (sl) {
+    var c = skyCapOf(sl.o);
+    if (!c) return false;
+    sl.v = Math.min(70, sl.v + 45 * ds);
+    sl.p += (sl.dir * sl.v * ds) / c.dx;
+    var j = Math.round(sl.p),
+      x = c.x0 + (sl.p + 0.5) * c.dx,
+      t = j >= 0 && j < c.n ? skyTopAt(sl.o, x) : null;
+    if (!t || c.stick[j] < 0.15 || c.h[j] < 0.3) {
+      /* over the edge */
+      skyDrop(sl.o, sl.x, sl.y, sl.dir * (sl.v * 0.7 + 8), sl.s);
+      return false;
+    }
+    if (c.lim[j] - c.h[j] > sl.s * 0.35 && Math.random() < ds * 6) {
+      /* a dip with room: it settles there */
+      skyCapDeposit(c, j, sl.s);
+      return false;
+    }
+    sl.x = x;
+    sl.y = t.y - c.h[j];
+    g.globalAlpha = 0.95;
+    g.drawImage(S.flake[0], sl.x - sl.s / 2, sl.y - sl.s * 0.8, sl.s, sl.s);
+    g.globalAlpha = 1;
+    return true;
+  });
+}
+
+/* A chunk breaks off an end of a pile: the outermost few pixels of snow at that end leave as a clump with a few loose grains. */
+function skyCapShed(c, side) {
+  var i = side < 0 ? 0 : c.n - 1,
+    step = side < 0 ? 1 : -1;
+  while (i >= 0 && i < c.n && c.h[i] < 0.8) i += step;
+  if (i < 0 || i >= c.n) return false;
+  var width = 5 + Math.floor(Math.random() * 5),
+    vol = 0,
+    x = c.x0 + (i + 0.5) * c.dx,
+    t = skyTopAt(c.o, x);
+  if (!t) return false;
+  var y = t.y - c.h[i] * 0.5;
+  for (var k = 0; k < width; k++) {
+    var j = i + k * step;
+    if (j < 0 || j >= c.n) break;
+    var take = c.h[j] * (0.9 - (k / width) * 0.5);
+    c.h[j] -= take;
+    vol += take;
+  }
+  var size = skyClamp(Math.sqrt(vol) * 1.6, 3, 8);
+  skyDrop(c.o, x, y, side * (12 + Math.random() * 18), size);
+  for (var g2 = 0; g2 < 2 + Math.floor(Math.random() * 3); g2++) skyDrop(c.o, x + (Math.random() - 0.5) * 3, y + (Math.random() - 0.5) * 2, side * (6 + Math.random() * 26), 1 + Math.random() * 0.8);
+  return true;
+}
+
+/* How often a pile sheds a chunk, a second: only a nearly full pile; more while it snows and much more while it melts. */
+function skyShedRate(c, p, melt) {
+  var have = 0,
+    full = 0;
+  for (var i = 0; i < c.n; i++) {
+    have += c.h[i];
+    full += c.lim[i];
+  }
+  var fill = full > 0 ? have / full : 0;
+  if (fill < 0.75) return 0;
+  return skySmooth(0.75, 1, fill) * ((p.snow > 0 ? 0.05 : 0.012) + 0.1 * Math.min(1, melt / 0.3));
+}
+
+/* What falls off the controls: clumps and grains with the weight of snow, a little air slowing them; one that lands on another control may settle there. */
+function skyFallingStep(g, ds) {
+  var S = skySprites(),
+    h = SKYS.h,
+    bright = SKYS.scene ? 0.55 + 0.45 * skySmooth(-4, 20, SKYS.scene.elev) : 1;
+  SKYSF.falling = SKYSF.falling.filter(function (f) {
+    var ox = f.x,
+      oy = f.y;
+    f.age += ds;
+    f.vy += 420 * ds;
+    f.vx *= 1 - Math.min(1, 0.8 * ds);
+    f.x += (f.vx + Math.sin(f.age * 7 + f.ph) * 6) * ds;
+    f.y += f.vy * ds;
+    if (f.y > h + 12) return false;
+    if (f.age > 0.12 && f.s > 2) {
+      var hit = skyHitShape(ox, oy, f.x, f.y);
+      if (hit && hit[0] !== f.from && skyLandSnow(hit[0], hit[1], f)) return false;
+    }
+    /* as bright as the snow it came from; a clump's grains drift apart a little as it falls */
+    var dim = 0.6 + 0.4 * bright;
+    g.globalAlpha = dim;
+    g.fillStyle = "rgb(242,247,255)";
+    if (f.s > 2) {
+      g.drawImage(S.flake[(f.ph * 10) % 10 | 0], f.x - f.s * 0.4, f.y - f.s * 0.4, f.s * 0.8, f.s * 0.8);
+      g.beginPath();
+      f.grains.forEach(function (q) {
+        var gx = f.x + q[0] + q[3] * f.age,
+          gy = f.y + q[1] + q[4] * f.age;
+        g.moveTo(gx + q[2], gy);
+        g.arc(gx, gy, q[2], 0, 6.2832);
+      });
+      g.fill();
+    } else {
+      g.beginPath();
+      g.arc(f.x, f.y, f.s / 2, 0, 6.2832);
+      g.fill();
+    }
+    g.globalAlpha = 1;
+    return true;
+  });
 }
 
 /* One step of every cap: melt, settle (fresh snow rounds off into its neighbours, so piles stay rounded and never deeper than the shape a full pile takes), and drip when melting. */
@@ -240,6 +385,8 @@ function skyCapsStep(ds, p, elev) {
     if (down > 0) for (i = 0; i < c.n; i++) c.h[i] = Math.max(0, c.h[i] - down);
     for (i = 1; i < c.n - 1; i++) c.h[i] = Math.min(c.lim[i], c.h[i] + ((c.h[i - 1] + c.h[i + 1]) / 2 - c.h[i]) * k);
     for (var j = 0; j < c.n; j++) sum += c.h[j];
+    /* a full pile sheds a chunk now and then from one of its ends */
+    if (Math.random() < ds * skyShedRate(c, p, r.melt)) skyCapShed(c, Math.random() < 0.5 ? -1 : 1);
     /* melting snow drips down the control's sides */
     if (r.melt > 0.1 && sum / c.n > 0.4 && Math.random() < ds * 0.25 * Math.min(1, r.melt) && SKYSF.runners.length < 40) {
       var side = Math.random() < 0.5 ? -1 : 1,
@@ -599,6 +746,8 @@ function skySurfaceReset() {
   SKYSF.specks = [];
   SKYSF.hail = [];
   SKYSF.landed = [];
+  SKYSF.sliders = [];
+  SKYSF.falling = [];
   SKYF.fg = [];
   SKYF.leaves = [];
 }
@@ -630,6 +779,8 @@ function skyDrawTop(ds) {
     if (SKYS.shapes && SKYS.shapes.indexOf(c.o) >= 0) skyCapDraw(g, c, bright, wet, sunlit);
   });
   skyLandedDraw(g, now);
+  skySlidersStep(g, ds);
+  skyFallingStep(g, ds);
   SKYSF.bursts = SKYSF.bursts.filter(function (b) {
     b.age += ds;
     if (b.age > 0.4) return false;
