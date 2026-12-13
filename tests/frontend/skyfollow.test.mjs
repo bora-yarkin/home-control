@@ -49,8 +49,9 @@ test("a header button that is hidden takes its snow with it in the very next fra
       const isPower = (o) => o && o.el === btn;
       const cap = SKYSF.caps.find((c) => isPower(c.o));
       if (!cap) return { error: "no snow pile on the power button" };
-      cap.h.set(cap.lim);
-      for (const c of SKYSF.caps) c.h.set(c.lim);
+      /* a deep pile, short of full so that it sheds nothing; flakes passing in the air near the controls are left out of the picture, so what is seen there is only what lies on them */
+      for (let i = 0; i < cap.n; i++) cap.h[i] = cap.lim[i] * 0.7;
+      window.skyFrontDraw = () => {};
       await frame(); await frame();
       const lit = () => {
         const cv = SKYS.top, dpr = cv.width / cv.clientWidth, d = cv.getContext("2d").getImageData(Math.round((b.left - hr.left - 4) * dpr), Math.max(0, Math.round((b.top - hr.top - 12) * dpr)), Math.round((b.width + 8) * dpr), Math.round(20 * dpr)).data;
