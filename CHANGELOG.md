@@ -2,7 +2,7 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semantic versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.52.0] - 2026-12-13
 
 Handles of the page editor (decision D-64); the weather popup (D-65, D-68); a sky that emulates the real weather (D-66 to D-72).
 
