@@ -14,6 +14,7 @@ const code = header.slice(header.indexOf("/* The hourly forecast of the sky's we
 
 function paint({ weather, attrs = {}, sun, prefs = {}, page = {}, picture = false, hour = 12, HA }) {
   const shown = [];
+  const added = [];
   const layer = { classList: { add() {}, remove() {} } };
   const states = { "weather.home": weather && { state: weather, attributes: attrs }, "sun.sun": sun && { state: sun.state, attributes: { elevation: sun.elevation } } };
   const sandbox = {
@@ -29,7 +30,12 @@ function paint({ weather, attrs = {}, sun, prefs = {}, page = {}, picture = fals
         return 0;
       }
     },
-    document: { querySelector: () => ({ querySelector: () => layer, insertBefore() {} }), body: { classList: { contains: () => picture } } },
+    document: {
+      querySelector: () => ({ querySelector: () => layer, insertBefore() {} }),
+      getElementById: (id) => added.find((n) => n.html.includes(`id="${id}"`)) || null,
+      createElement: () => ({ setAttribute() {}, set innerHTML(v) { this.firstChild = { html: v }; } }),
+      body: { classList: { contains: () => picture }, appendChild: (n) => added.push(n) },
+    },
     mk: () => layer,
     firstWeather: () => "weather.home",
     H: () => ({ states, entities: {}, config: { unit_system: { temperature: "°C", wind_speed: "km/h" } } }),
@@ -43,8 +49,19 @@ function paint({ weather, attrs = {}, sun, prefs = {}, page = {}, picture = fals
   vm.runInContext(read("weather.js"), sandbox);
   vm.runInContext(code, sandbox);
   sandbox.hdrSky();
-  return { shown, sandbox };
+  return { shown, sandbox, added };
 }
+
+test("while the sky shows, the header's text is made of glass: the two glass filters the stylesheet uses are added to the page, once", () => {
+  const { sandbox, added } = paint({ weather: "snowy", sun: { elevation: 20 } });
+  assert.equal(added.length, 1);
+  for (const id of ["hcglass", "hcglass-s"]) assert.ok(added[0].html.includes(`<filter id="${id}"`), id);
+  assert.ok(/feSpecularLighting/.test(added[0].html) && /flood-color="#fff"/.test(added[0].html), "a lit bevel and a white body and rim");
+  sandbox.hdrSky();
+  assert.equal(added.length, 1, "not again when the sky is drawn again");
+  const css = readFileSync(new URL("../dashboard.css", APP), "utf8");
+  for (const id of ["hcglass", "hcglass-s"]) assert.ok(css.includes(`url(#${id})`), `the stylesheet uses ${id}`);
+});
 
 test("the scene is the weather model of the entity's readings and the sun's own elevation", () => {
   const { shown } = paint({ weather: "rainy", attrs: { cloud_coverage: 30, wind_speed: 36, wind_bearing: 90 }, sun: { elevation: 20 } });
@@ -153,7 +170,8 @@ test("a particle is on a button, chip or tile when it is inside its rounded shap
   assert.equal(skyInside(tile, 339, 84.5), false);
   assert.equal(skyHalfWidth(chip, 50), 50, "a chip is its full width in the middle");
   assert.ok(skyHalfWidth(circle, 68) < 10, "the circle narrows toward its bottom");
-  assert.deepEqual(JSON.parse(JSON.stringify(skyTopAt(chip, 200))), { y: 36, slope: 0 }, "flat on top of a chip");
+  assert.deepEqual(JSON.parse(JSON.stringify(skyTopAt(chip, 200))), { y: 36, slope: 0, dy: 0 }, "flat on top of a chip");
+  assert.ok(skyTopAt(chip, 248).dy > 0 && skyTopAt(chip, 152).dy < 0, "falling away to the right at its right end, to the left at its left");
   assert.ok(skyTopAt(chip, 248).slope > 1, "steep near the end");
   assert.equal(skyTopAt(chip, 251), null);
 });
@@ -344,4 +362,58 @@ test("snow that falls off one control settles on a control below it", () => {
   s.skyDrop(chip, 250, 40, 0, 5);
   for (let f = 0; f < 120 && s.SKYSF.falling.length; f++) s.skyFallingStep(noCanvas, 1 / 60);
   assert.ok(volume(low) > 0, "the lower control has its snow");
+});
+
+test("a line of text is a shape snow settles on: each letter's top holds its own little pile, the gaps between letters none, and snow left where a changed letter no longer holds it falls off", () => {
+  const { s } = overflowWorld(13);
+  /* two letters, 10 px wide, 4 px apart: a flat top on the first, a rounded top on the second */
+  const top = new Float32Array(30).fill(-1),
+    bot = new Float32Array(30).fill(-1);
+  for (let x = 2; x < 12; x++) [top[x], bot[x]] = [4, 30];
+  for (let x = 16; x < 26; x++) [top[x], bot[x]] = [4 + Math.pow((x - 20.5) / 2.5, 2), 30];
+  const text = { el: { id: "clk" }, key: "t:clk", text: { w: 30, top, bot }, x0: 100, y0: 40, cx: 115, cy: 57, w: 30, h: 34, r: 1 };
+  s.SKYS.shapes = [text];
+  s.SKYSF.shapes = null;
+  s.skyCapsSync({ ...s.skyScene(model({}), 0), snow: 0 }, -10);
+  const cap = s.skyCapOf(text);
+  assert.equal(s.skyInside(text, 106, 50), true, "inside a letter");
+  assert.equal(s.skyInside(text, 113, 50), false, "not between letters");
+  assert.equal(s.skyTopAt(text, 113), null);
+  assert.ok(cap.lim[6] > 0 && cap.lim[13] === 0 && cap.lim[20] > 0, "each letter holds snow, the gap none");
+  assert.ok(cap.lim[6] > cap.lim[3], "thickest in the middle of each letter");
+  for (let i = 0; i < 300; i++) s.skyLandSnow(text, 100 + Math.random() * 30, { s: 3 });
+  assert.ok(cap.h[6] > 0.5 && cap.h[13] === 0, "snow lies on the letters only");
+  /* the second letter changes into one that is lower and flat: its snow no longer rests on anything up there and falls */
+  const top2 = Float32Array.from(top);
+  for (let x = 16; x < 26; x++) top2[x] = -1;
+  s.SKYS.shapes = [{ ...text, text: { w: 30, top: top2, bot } }];
+  s.SKYSF.shapes = null;
+  const before = s.SKYSF.falling.length;
+  s.skyCapsSync({ ...s.skyScene(model({}), 0), snow: 0 }, -10);
+  assert.equal(cap.h[20], 0, "the changed letter's snow is gone");
+  assert.ok(s.SKYSF.falling.length > before, "fallen off");
+  assert.ok(cap.h[6] > 0.5, "the other letter keeps its snow");
+});
+
+
+test("a card a popup has scrolled out of view keeps its snow, and snow keeps settling on it at the rate it settles on what is in view", () => {
+  const { s, chip, p } = overflowWorld(17);
+  const below = { ...chip, el: {}, key: "n:below", cy: 900 };
+  s.SKYS.shapes = [chip, below];
+  s.SKYSF.shapes = null;
+  s.skyCapsSync(p, -10);
+  const seen = s.skyCapOf(chip),
+    unseen = s.skyCapOf(below);
+  seen.h.fill(0);
+  unseen.h.fill(0);
+  /* no snow settling in view: none out of view either */
+  for (let f = 0; f < 60; f++) s.skyCapsStep(1 / 60, p, -10, 300);
+  assert.equal(volume(unseen), 0);
+  /* flakes land on the chip in view for ten seconds */
+  for (let f = 0; f < 600; f++) {
+    if (f % 6 === 0) s.skyLandSnow(chip, chip.cx - chip.w / 2 + 10 + Math.random() * (chip.w - 20), { s: 3.5 });
+    s.skyCapsStep(1 / 60, p, -10, 300);
+  }
+  assert.ok(volume(unseen) > volume(seen) * 0.4 && volume(unseen) < volume(seen) * 1.6, `about as much out of view (${volume(unseen).toFixed(0)}) as in view (${volume(seen).toFixed(0)})`);
+  assert.ok(unseen.h.every((v, i) => v <= unseen.lim[i] + 1e-6), "never deeper than snow can lie");
 });

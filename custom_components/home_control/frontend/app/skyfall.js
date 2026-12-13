@@ -386,11 +386,15 @@ function skySnow(g, p, w, h, ds, bright, dpr) {
       oy = f.y,
       ox = f.x;
     skyFlakeStep(f, p, ds, w, h, wet);
-    /* a flake at the controls' depth that reaches one stays where it lands (or slides off a curve and falls on) */
-    var hit = f.z > 0.58 && f.z < 0.72 ? skyHitShape(ox, oy, f.x, f.y) : null;
-    if (hit && skyLandSnow(hit[0], hit[1], f)) {
-      list[j] = skyFlakeNew(w, h, p, true, 1);
-      continue;
+    /* a flake near the controls' depth that comes down on one lands on it about one time in three (and stays, or slides off a curve and falls on); the rest pass in front of it or behind, so a card below another still gets its share (decision D-71) */
+    var hit = f.z > 0.45 && f.z < 0.85 ? skyHitShape(ox, oy, f.x, f.y) : null;
+    if (hit && hit[0].key !== f.pass) {
+      var o = hit[0];
+      if (!skyInside(o, ox, oy + skyCapDepth(o, ox)) && Math.random() < 0.35 && skyLandSnow(o, hit[1], f)) {
+        list[j] = skyFlakeNew(w, h, p, true, 1);
+        continue;
+      }
+      f.pass = o.key;
     }
     if (skyFlakeWrap(f, p, w, h)) {
       list[j] = skyFlakeNew(w, h, p, true, 1);
@@ -459,10 +463,7 @@ function skyFallDraw(g, sc, w, h, ds) {
     bright = 0.55 + 0.45 * skySmooth(-4, 20, sc.elev),
     sunlit = sc.elev > 2 && p.sunVis > 0.4;
   skyGusts(p, w, ds);
-  if (SKYS.t >= SKYS.shapesAt) {
-    SKYS.shapes = skyShapes();
-    SKYS.shapesAt = SKYS.t + 0.5;
-  }
+  skyShapesFresh(SKYS.t);
   skyDust(g, p, w, h, ds, sunlit);
   skyHail(g, p, w, h, ds, bright);
   skyRain(g, p, w, h, ds, bright, sunlit);

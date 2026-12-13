@@ -1,4 +1,4 @@
-/* The weather popup (decision D-65): the header's weather item opens it. What it is now, the details the entity gives, the next 7 days and the service's attribution; the daily forecast is subscribed to only while the popup is open. Any weather integration; entity text is drawn as text. */
+/* The weather popup (decisions D-65, D-68, D-71): the header's weather item opens it. What it is now, the details the entity gives, the next 7 days and the service's attribution; the daily forecast is subscribed to only while the popup is open. Any weather integration; entity text is drawn as text. */
 
 POPUP_DEFS["weather"] = function (id) {
   return {
@@ -114,19 +114,27 @@ function wxHours(list, now) {
     .slice(0, 24);
 }
 
-/* The sky of the popup: the header's sky, behind the whole popup (its own sky in sky.js, "pop"), pinned to the top of the popup while its content scrolls, as tall as the popup is. */
+/* The sky of the popup: the header's sky, behind the whole popup (its own sky in sky.js, "pop"), pinned to the top of the popup while its content scrolls, as tall as the popup is; what settles on its cards and falls off them is on a second pinned layer, above the content (decision D-71). */
 function wxPopupSky(sh) {
   var pin = mk("div", "wxpin"),
-    layer = mk("div", "hsky wxsky");
+    layer = mk("div", "wxsky"),
+    pinFront = mk("div", "wxpin wxfront"),
+    front = mk("div", "wxfrontl");
   pin.appendChild(layer);
+  pinFront.appendChild(front);
+  sh.insertBefore(pinFront, sh.firstChild);
   sh.insertBefore(pin, sh.firstChild);
   sh.classList.add("wxsheet");
   function size() {
-    layer.style.height = sh.clientHeight + "px";
+    layer.style.height = front.style.height = sh.clientHeight + "px";
   }
   size();
   var ro = typeof ResizeObserver === "function" ? new ResizeObserver(size) : null;
   if (ro) ro.observe(sh);
+  /* the cards move as the popup scrolls: their snow moves with them */
+  sh.addEventListener("scroll", function () {
+    if (SKYI.pop) SKYI.pop.s.shapesStale = true;
+  });
   return {
     layer: layer,
     show: function (m, elev) {
@@ -136,7 +144,7 @@ function wxPopupSky(sh) {
         return;
       }
       layer.classList.add("on");
-      skyShow(layer, { m: m, elev: elev }, { key: "pop", el: sh, sel: "", behind: true });
+      skyShow(layer, { m: m, elev: elev }, { key: "pop", el: sh, sel: ".wxhours, .wxdays, .wxgrid .gb, .sh-h .rnd", text: ".wxnt b", front: front });
     },
     stop: function () {
       if (ro) ro.disconnect();

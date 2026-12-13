@@ -461,22 +461,95 @@ function skyStrikes(g, w, h, ds, p) {
 function skyShapes() {
   var host = SKYS.host,
     out = [];
-  if (!host || !host.el || !host.sel) return out;
+  if (!host || !host.el) return out;
   var hr = host.el.getBoundingClientRect(),
     count = {};
-  [].forEach.call(host.el.querySelectorAll(host.sel), function (el) {
-    var r = el.getBoundingClientRect(),
-      cs = getComputedStyle(el);
-    if (r.width < 8 || r.height < 8 || cs.display === "none" || cs.visibility === "hidden") return;
-    var half = Math.min(r.width, r.height) / 2,
-      rad = cs.borderTopLeftRadius.indexOf("%") >= 0 ? half : Math.min(half, parseFloat(cs.borderTopLeftRadius) || 0),
-      /* what the control is, so a redrawn header finds the same control again (and not the one that slid into its place): its name, else its kind and which of that kind it is */
-      kind = String(el.className || "").split(" ")[0],
-      name = el.getAttribute("aria-label") || el.getAttribute("title");
-    count[kind] = (count[kind] || 0) + 1;
-    out.push({ el: el, key: name ? "n:" + name : kind + "#" + count[kind], cx: r.left - hr.left + r.width / 2, cy: r.top - hr.top + r.height / 2, w: r.width, h: r.height, r: Math.max(1, rad) });
-  });
+  if (host.sel)
+    [].forEach.call(host.el.querySelectorAll(host.sel), function (el) {
+      var r = el.getBoundingClientRect(),
+        cs = getComputedStyle(el);
+      /* what a popup has scrolled out of view is measured too: it keeps its snow (skysurface.js) */
+      if (r.width < 8 || r.height < 8 || cs.display === "none" || cs.visibility === "hidden") return;
+      var half = Math.min(r.width, r.height) / 2,
+        rad = cs.borderTopLeftRadius.indexOf("%") >= 0 ? half : Math.min(half, parseFloat(cs.borderTopLeftRadius) || 0),
+        /* what the control is, so a redrawn header finds the same control again (and not the one that slid into its place): its name, else its kind and which of that kind it is */
+        kind = String(el.className || "").split(" ")[0],
+        name = el.getAttribute("aria-label") || el.getAttribute("title");
+      count[kind] = (count[kind] || 0) + 1;
+      out.push({ el: el, key: name ? "n:" + name : kind + "#" + count[kind], cx: r.left - hr.left + r.width / 2, cy: r.top - hr.top + r.height / 2, w: r.width, h: r.height, r: Math.max(1, rad) });
+    });
+  if (host.text)
+    [].forEach.call(host.el.querySelectorAll(host.text), function (el, i) {
+      var o = skyTextShape(el, hr);
+      if (o) {
+        o.key = "t:" + (el.id || i);
+        out.push(o);
+      }
+    });
   return out;
+}
+
+/* Lines of text already measured, by their text, font, size and place. */
+var SKYTEXT = { keys: [], map: {} };
+
+/* A line of text as a shape snow can settle on (decision D-71): the text drawn in the element's own font on a canvas of its size, and for each pixel column the top and the bottom of its ink. Measured again only when the text, its font or its box changes. */
+function skyTextShape(el, hr) {
+  var text = el.textContent;
+  if (!text || !text.trim()) return null;
+  var range = document.createRange();
+  range.selectNodeContents(el);
+  var rr = range.getBoundingClientRect(),
+    cs = getComputedStyle(el);
+  if (rr.width < 4 || rr.height < 4 || cs.display === "none" || cs.visibility === "hidden") return null;
+  var font = cs.fontStyle + " " + cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily,
+    key = [text, font, cs.letterSpacing, Math.round(rr.width), Math.round(rr.height)].join("|"),
+    prof = SKYTEXT.map[key];
+  if (!prof) {
+    var W = Math.ceil(rr.width) + 4,
+      H = Math.ceil(rr.height) + 4,
+      cv = document.createElement("canvas"),
+      g;
+    cv.width = W;
+    cv.height = H;
+    g = cv.getContext("2d");
+    g.font = font;
+    if ("letterSpacing" in g && cs.letterSpacing !== "normal") g.letterSpacing = cs.letterSpacing;
+    var m = g.measureText(text),
+      asc = m.fontBoundingBoxAscent || m.actualBoundingBoxAscent || rr.height * 0.8,
+      desc = m.fontBoundingBoxDescent || m.actualBoundingBoxDescent || rr.height * 0.2,
+      base = 2 + (rr.height - (asc + desc)) / 2 + asc;
+    /* drawn as wide as the browser laid it out */
+    g.setTransform(m.width > 0 ? rr.width / m.width : 1, 0, 0, 1, 2, 0);
+    g.fillStyle = "#000";
+    g.fillText(text, 0, base);
+    var d = g.getImageData(0, 0, W, H).data,
+      top = new Float32Array(W),
+      bot = new Float32Array(W);
+    for (var x = 0; x < W; x++) {
+      top[x] = -1;
+      bot[x] = -1;
+      for (var y = 0; y < H; y++)
+        if (d[(y * W + x) * 4 + 3] > 110) {
+          if (top[x] < 0) top[x] = y;
+          bot[x] = y;
+        }
+    }
+    prof = SKYTEXT.map[key] = { w: W, top: top, bot: bot };
+    SKYTEXT.keys.push(key);
+    if (SKYTEXT.keys.length > 24) delete SKYTEXT.map[SKYTEXT.keys.shift()];
+  }
+  var x0 = rr.left - hr.left - 2,
+    y0 = rr.top - hr.top - 2;
+  return { el: el, text: prof, x0: x0, y0: y0, cx: x0 + prof.w / 2, cy: y0 + (rr.height + 4) / 2, w: prof.w, h: rr.height + 4, r: 1 };
+}
+
+/* The shapes, measured again every half second, or at once when the host says they moved (a popup that scrolls). */
+function skyShapesFresh(now) {
+  if (SKYS.shapesStale || now >= SKYS.shapesAt) {
+    SKYS.shapes = skyShapes();
+    SKYS.shapesAt = now + 0.5;
+    SKYS.shapesStale = false;
+  }
 }
 
 /* The height the sky is drawn at, at least (px). */
@@ -596,7 +669,7 @@ function skyStop(key) {
 }
 
 /* Shows a sky for a scene { m: the weather model (weather.js), elev: the sun's height } on a layer; it moves while it is shown and stands still with reduced motion.
-   o.key names the sky ("hdr" by default); o.el is its host element (the layer's parent by default) and o.sel the shapes in it that things land on (the header's buttons, chips and tiles by default, "" none); o.behind puts the front canvas inside the layer, behind the host's content, instead of above it. */
+   o.key names the sky ("hdr" by default); o.el is its host element (the layer's parent by default), o.sel the controls in it that things land on (the header's buttons, chips and tiles by default, "" none) and o.text the lines of text that snow settles on (the header's clock by default); o.front is where the canvas in front goes (the host by default). */
 function skyShow(layer, scene, o) {
   o = o || {};
   skyUse(skyInstance(o.key || "hdr"));
@@ -606,11 +679,11 @@ function skyShow(layer, scene, o) {
     layer.appendChild(cv);
   }
   var hd = o.el || layer.parentNode;
-  SKYS.host = { el: hd, sel: o.sel === undefined ? ".rnd, .hchip, .gb" : o.sel };
+  SKYS.host = { el: hd, sel: o.sel === undefined ? ".rnd, .hchip, .gb" : o.sel, text: o.text === undefined ? "#clk" : o.text };
   if (!SKYS.top || !SKYS.top.isConnected) {
     SKYS.top = document.createElement("canvas");
     SKYS.top.className = "hskytop";
-    (o.behind ? layer : hd).appendChild(SKYS.top);
+    (o.front || hd).appendChild(SKYS.top);
   }
   var p = skyScene(scene.m, scene.elev);
   SKYS.scene = { p: p, elev: scene.elev, m: scene.m };

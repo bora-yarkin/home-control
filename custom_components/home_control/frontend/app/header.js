@@ -249,6 +249,37 @@ function hdrSkyForecast(id) {
 }
 
 /* The header's backdrop is the sky over the house (sky.js): the weather entity's readings (weather.js), lit by the height of the sun as Home Assistant's sun says, else by the clock. A page with a room picture keeps the picture. Mine, in Appearance, turns it off. */
+/* The header's text on the sky is made of glass (decision D-71): two SVG filters, one for the big clock and title, one for the small date and label, that the stylesheet puts on them while the sky shows. From the letters' own shape each makes a rounded bevel, lit from the top left so its edges catch the light, a soft bright rim, a see-through body the sky shows through, and a shadow outside the letters that lifts them off the sky. Added to the page once. */
+function hdrGlass() {
+  if (document.getElementById("hcglass")) return;
+  function filter(id, o) {
+    return (
+      '<filter id="' + id + '" x="-10%" y="-25%" width="120%" height="150%" color-interpolation-filters="sRGB">' +
+      '<feGaussianBlur in="SourceAlpha" stdDeviation="' + o.shadow + '"/><feOffset dy="' + o.drop + '"/>' +
+      '<feComponentTransfer><feFuncA type="linear" slope="' + o.shade + '"/></feComponentTransfer>' +
+      '<feComposite in2="SourceAlpha" operator="out" result="shadow"/>' +
+      '<feFlood flood-color="#fff" flood-opacity="' + o.body + '"/><feComposite in2="SourceAlpha" operator="in" result="body"/>' +
+      '<feMorphology in="SourceAlpha" operator="erode" radius="' + o.rim + '" result="inner"/>' +
+      '<feComposite in="SourceAlpha" in2="inner" operator="out"/><feGaussianBlur stdDeviation="' + o.rim / 2 + '"/>' +
+      '<feComposite in2="SourceAlpha" operator="in" result="edge"/>' +
+      '<feFlood flood-color="#fff" flood-opacity="' + o.edge + '"/><feComposite in2="edge" operator="in" result="rim"/>' +
+      '<feGaussianBlur in="SourceAlpha" stdDeviation="' + o.bevel + '" result="bump"/>' +
+      '<feSpecularLighting in="bump" surfaceScale="' + o.depth + '" specularConstant="1" specularExponent="' + o.shine + '" lighting-color="#fff">' +
+      '<feDistantLight azimuth="225" elevation="40"/></feSpecularLighting>' +
+      '<feGaussianBlur stdDeviation="' + o.soft + '"/><feComposite in2="SourceAlpha" operator="in" result="light"/>' +
+      '<feMerge><feMergeNode in="shadow"/><feMergeNode in="body"/><feMergeNode in="rim"/><feMergeNode in="light"/></feMerge></filter>'
+    );
+  }
+  var defs = document.createElement("div");
+  defs.setAttribute("aria-hidden", "true");
+  defs.innerHTML =
+    '<svg width="0" height="0" style="position:absolute;width:0;height:0">' +
+    filter("hcglass", { shadow: 10, drop: 3, shade: 0.18, body: 0.5, rim: 1.6, edge: 0.85, bevel: 1.8, depth: 2.5, shine: 14, soft: 0.6 }) +
+    filter("hcglass-s", { shadow: 4, drop: 1, shade: 0.25, body: 0.9, rim: 0.7, edge: 0.6, bevel: 0.7, depth: 1.2, shine: 12, soft: 0.3 }) +
+    "</svg>";
+  document.body.appendChild(defs.firstChild);
+}
+
 function hdrSky() {
   var hd = document.querySelector(".hdr");
   if (!hd) return;
@@ -273,6 +304,7 @@ function hdrSky() {
     elev = sun && typeof sun.elevation === "number" ? sun.elevation : 55 * Math.sin((Math.PI * (hour - 6)) / 12);
   if (V_(w) === "clear-night") elev = Math.min(elev, -10);
   sky.classList.add("on");
+  hdrGlass();
   skyShow(sky, { m: m, elev: elev });
 }
 

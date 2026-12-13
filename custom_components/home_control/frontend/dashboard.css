@@ -1311,6 +1311,18 @@ body.hcomp .hdr .hstin{padding-top:8px}
 .wxsky canvas{position:absolute;inset:0 0 auto 0;width:100%;height:100%;display:block}
 .wxsky::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,12,20,.18),rgba(8,12,20,.45))}
 .wxsheet>*:not(.wxpin){position:relative;z-index:1}
+/* what settles on the popup's cards and falls off them: a second pinned layer above the content; the popup's header has no bar of its own on the sky */
+.wxpin.wxfront{z-index:2}
+.wxfrontl{position:absolute;left:0;right:0;top:0;border-radius:var(--r-xl) var(--r-xl) 0 0;overflow:hidden}
+.wxfrontl canvas{position:absolute;inset:0 0 auto 0;width:100%;height:100%;display:block}
+.wxsheet:has(.wxsky.on) .sh-t.pane{background:none!important;border-color:transparent!important;box-shadow:none!important}
 .wxsheet:has(.wxsky.on){--ink:#f5f7fa;--ink2:rgba(245,247,250,.8);color:var(--ink)}
 .wxsheet:has(.wxsky.on) .pane{background:rgba(10,14,24,.42)!important;border-color:rgba(255,255,255,.16)!important}
 .wxsheet:has(.wxsky.on) .wxnt,.wxsheet:has(.wxsky.on) .sep,.wxsheet:has(.wxsky.on) .wxsrc{text-shadow:0 1px 2px rgba(0,0,0,.4),0 1px 10px rgba(0,0,0,.35)}
+/* Liquid glass header text (decision D-71): on the sky the clock, the title, the date and the label are bolder and made of glass by the filters header.js adds (a see-through body, a rounded bevel that catches the light, a soft rim, a shadow outside the letters). Without a sky they are as before. */
+.hdr:has(.hsky.on) #clk,.hdr:has(.hsky.on) .title{color:#fff;text-shadow:none;filter:url(#hcglass)}
+.hdr:has(.hsky.on) #dt,.hdr:has(.hsky.on) .eyebrow{color:#fff;text-shadow:none;filter:url(#hcglass-s)}
+.hdr:has(.hsky.on) #clk{font-weight:500}
+.hdr:has(.hsky.on) .title{font-weight:700}
+.hdr:has(.hsky.on) #dt{font-weight:500}
+.hdr:has(.hsky.on) .eyebrow{font-weight:600}
