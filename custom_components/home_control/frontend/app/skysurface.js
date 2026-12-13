@@ -64,16 +64,16 @@ function skyCapRates(p, elev) {
   var sunHeat = skySmooth(2, 25, elev) * p.sunVis * (p.temp > -4 ? 1 : 0.25);
   return {
     accum: p.snow > 0 ? (0.6 + 2.2 * Math.min(p.snow, 3)) * (p.rain > 0 ? 0.5 : 1) : 0,
-    melt: 0.15 * Math.max(0, p.temp) + 0.35 * sunHeat + 0.12 * Math.min(p.rain, 5) + (p.temp > 0 ? 0.03 : 0),
+    melt: 0.08 * Math.max(0, p.temp) + 0.2 * sunHeat + 0.08 * Math.min(p.rain, 5) + (p.temp > 0 ? 0.02 : 0),
   };
 }
 
-/* How deep snow can lie on a control: as on a rail, up to about a third of its height; on a small round button, a low cap. */
+/* How deep snow can lie on a control: a few pixels (decision D-69), a little more on a bigger one. */
 function skyCapMax(o) {
-  return Math.min(13, 3 + o.h * 0.33, 1 + o.w * 0.15);
+  return Math.min(6, 2 + o.h * 0.12, 1 + o.w * 0.14);
 }
 
-/* Where snow can stay on a cap's columns (one a pixel): flat 1, falling to 0 where the edge curves down; and the most snow that can lie there, the shape a full pile takes: on a small round button a dome, on a long chip or tile a slab with a flat top and rounded ends (a superellipse between the two), a little uneven along it, differently on each control. */
+/* Where snow can stay on a cap's columns (one a pixel): flat 1, falling toward 0 as the edge curves down; and the most snow that can lie there, the shape a full pile takes: thickest in the middle, thinning toward and round the ends (a dome on a round button, a long low mound on a chip), a little uneven along it, differently on each control. */
 function skyCapShape(c) {
   var o = c.o,
     max = skyCapMax(o),
@@ -85,16 +85,17 @@ function skyCapShape(c) {
   if (!c.lim || c.lim.length !== c.n) c.lim = new Float32Array(c.n);
   for (i = 0; i < c.n; i++) {
     var t = skyTopAt(o, c.x0 + (i + 0.5) * c.dx);
-    c.stick[i] = t ? skySmooth(0.75, 0.12, t.slope) : 0;
-    /* a full pile ends where the top is still nearly flat, so its rounded end rests on the control instead of standing over the curve */
-    if (c.stick[i] > 0.6) {
+    /* snow holds a good way round the ends (it wraps round them, thinning), less the steeper it gets */
+    c.stick[i] = t ? skySmooth(1.8, 0.25, t.slope) : 0;
+    if (c.stick[i] > 0.12) {
       if (a < 0) a = i;
       b = i;
     }
   }
   var mid = (a + b) / 2,
     half = Math.max(1, (b - a) / 2 + 0.5),
-    pw = 2 + 6 * skyClamp((half - max * 2) / 40, 0, 1);
+    /* thickest in the middle: a dome on a round button, a long low mound on a chip */
+    pw = 2 + 1.5 * skyClamp((half - max * 2) / 40, 0, 1);
   for (i = 0; i < c.n; i++) {
     var u = a < 0 ? 1 : Math.abs(i - mid) / half;
     c.lim[i] = u >= 1 ? 0 : max * Math.pow(1 - Math.pow(u, pw), 1 / pw) * (0.9 + 0.2 * skyNoise(i * 0.1 + c.seed, 2.2));
@@ -249,7 +250,7 @@ function skyCapsStep(ds, p, elev) {
   });
 }
 
-/* The depth of a cap as it is drawn. Snow settles into the shape a full pile takes (a dome on a button, a slab with rounded ends on a chip), so the drawn snow is that shape, as deep as the snow that has landed fills it, plus a third of where the landed snow is deeper or thinner than that (smoothed over 11 px): a dusting first, then a growing dome, never a tent of single lumps. */
+/* The depth of a cap as it is drawn. Snow settles toward the shape a full pile takes (thickest in the middle), so the drawn snow is that shape, as deep as the snow that has landed fills it, plus most of where the landed snow is deeper or thinner than that (smoothed over 11 px): uneven, as landed snow is, but never a tent of single lumps. */
 function skyCapSmooth(c) {
   var n = c.n,
     out = c.sm && c.sm.length === n ? c.sm : (c.sm = new Float32Array(n)),
@@ -272,128 +273,102 @@ function skyCapSmooth(c) {
     full += c.lim[m];
   }
   var f = full > 0 ? Math.min(1, have / full) : 0;
-  for (var q = 0; q < n; q++) out[q] = Math.max(0, Math.min(c.lim[q] * 1.05, c.lim[q] * f + 0.35 * (out[q] - c.lim[q] * f)));
+  for (var q = 0; q < n; q++) out[q] = Math.max(0, Math.min(c.lim[q] * 1.15, c.lim[q] * f + 0.6 * (out[q] - c.lim[q] * f)));
   return out;
 }
 
-/* A cap drawn: a slab of snow along the control's top, a column a pixel each, white at its top shading to blue-grey down its front as deep snow does, a bright rim along its top, a soft shadow where it rests, a faint grain; at night it takes the night's blue, wet snow is greyer. Drawn into its own picture only when it has changed. */
+/* A number from 0 to 1 for a place in a cap: the same every time, so a grain keeps its place as the snow grows (no shimmer). */
+function skyHash(seed, i, k) {
+  var x = Math.sin(seed * 12.9898 + i * 78.233 + k * 37.719) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+/* A cap drawn, as fresh snow on a narrow top looks up close (decision D-69): fine grains, packed at the bottom and looser at the top so its edge is uneven, and here and there a fluffy clump of flakes sitting on it. The grains lie along the control's surface, out from it, so where the top curves down the snow follows the curve round, thinning. Bluish white, greyer when wet, dimmer at night; a grain or two sparkles in the sun. Drawn into its own picture only when it has changed. */
 function skyCapDraw(g, c, bright, wet, sunlit) {
   var o = c.o,
     hs = skyCapSmooth(c),
-    pts = [],
-    deep = 0,
-    sum = 0;
+    sum = 0,
+    deep = 0;
   for (var i = 0; i < c.n; i++) {
-    var x = c.x0 + (i + 0.5) * c.dx,
-      t = skyTopAt(o, x);
-    if (!t) continue;
-    pts.push([x, t.y, hs[i] < 0.3 ? 0 : hs[i], i]);
-    deep = Math.max(deep, hs[i]);
     sum += hs[i];
+    deep = Math.max(deep, hs[i]);
   }
-  if (pts.length < 2 || deep < 0.4) return;
+  if (deep < 0.3) return;
   var dpr = Math.min(window.devicePixelRatio || 1, 2),
     key = [Math.round(sum * 2), Math.round(bright * 20), Math.round(wet * 10), Math.round(o.cx), Math.round(o.cy), dpr].join(","),
-    top = o.cy - o.h / 2,
-    ix = o.cx - o.w / 2 - 4,
-    iy = top - skyCapMax(o) - 6,
-    iw = o.w + 8,
-    ih = skyCapMax(o) + Math.min(o.h, o.r) + 10;
+    pad = skyCapMax(o) + 6,
+    ix = o.cx - o.w / 2 - pad,
+    iy = o.cy - o.h / 2 - pad,
+    iw = o.w + 2 * pad,
+    ih = o.h / 2 + pad + 2;
   if (c.key2 !== key) {
     c.key2 = key;
     var cv = c.img || (c.img = document.createElement("canvas")),
-      cg;
+      cg,
+      S = skySprites(),
+      dim = 0.6 + 0.4 * bright,
+      clumps = [];
     cv.width = Math.ceil(iw * dpr);
     cv.height = Math.ceil(ih * dpr);
     cg = cv.getContext("2d");
     cg.setTransform(dpr, 0, 0, dpr, -ix * dpr, -iy * dpr);
-    /* the soft shadow where it rests: a wide faint band and a narrow darker line */
-    [
-      [3.2, 0.1],
-      [1.2, 0.26],
-    ].forEach(function (pass) {
-      cg.strokeStyle = "rgba(6,14,32," + pass[1] + ")";
-      cg.lineWidth = pass[0];
-      cg.beginPath();
-      var on = false;
-      pts.forEach(function (q) {
-        if (q[2] > 0.8) {
-          if (on) cg.lineTo(q[0], q[1] + 0.9);
-          else cg.moveTo(q[0], q[1] + 0.9);
-          on = true;
-        } else on = false;
-      });
-      cg.stroke();
-    });
-    /* a soft halo along the top, so the edge is not cut (only where there is snow) */
-    cg.strokeStyle = "rgba(255,255,255,0.22)";
-    cg.lineWidth = 2;
-    cg.beginPath();
-    var on = false;
-    pts.forEach(function (q) {
-      if (q[2] > 0.3) {
-        if (on) cg.lineTo(q[0], q[1] - q[2]);
-        else cg.moveTo(q[0], q[1] - q[2]);
-        on = true;
-      } else on = false;
-    });
-    cg.stroke();
-    /* the slab, column by column: its own depth decides how far down its front the shade reaches */
-    pts.forEach(function (q) {
-      if (q[2] <= 0) return;
-      var y0 = q[1] - q[2],
-        y1 = q[1] + 0.7,
-        deepK = skySmooth(1.5, 9, q[2]),
-        gr = cg.createLinearGradient(0, y0, 0, y1);
-      gr.addColorStop(0, "rgb(255,255,255)");
-      gr.addColorStop(0.22, "rgb(250,252,255)");
-      gr.addColorStop(0.65, skyRgb(skyMix([246, 249, 253], [226, 234, 245], deepK), 1));
-      gr.addColorStop(1, skyRgb(skyMix([236, 241, 249], [190, 204, 226], deepK), 1));
-      cg.fillStyle = gr;
-      cg.fillRect(q[0] - 0.55, y0, 1.1, y1 - y0);
-    });
-    /* the bright rim of its top, and a faint grain in its shaded front */
-    cg.strokeStyle = "rgba(255,255,255,0.95)";
-    cg.lineWidth = 0.9;
-    cg.beginPath();
-    on = false;
-    pts.forEach(function (q) {
-      if (q[2] > 0.3) {
-        if (on) cg.lineTo(q[0], q[1] - q[2] + 0.45);
-        else cg.moveTo(q[0], q[1] - q[2] + 0.45);
-        on = true;
-      } else on = false;
-    });
-    cg.stroke();
-    cg.fillStyle = "rgba(150,168,198,0.13)";
-    for (var k = 0; k < pts.length; k += 2) {
-      var q = pts[k];
-      if (q[2] < 2.5) continue;
-      var a = skyNoise(q[3] * 0.83 + c.seed, 6.1),
-        b = skyNoise(q[3] * 0.61 + c.seed, 8.3);
-      cg.fillRect(q[0] + (a - 0.5) * 1.6, q[1] - q[2] * (0.25 + 0.65 * b), 0.7, 0.7);
+    for (var j = 0; j < c.n; j++) {
+      var d = hs[j];
+      if (d < 0.3) continue;
+      var x = c.x0 + (j + 0.5) * c.dx,
+        t = skyTopAt(o, x);
+      if (!t) continue;
+      /* the surface's outward direction here: straight up on the flat top, turning outward round the ends */
+      var dxc = x - o.cx,
+        edge = Math.abs(dxc) - (o.w / 2 - o.r),
+        nx = 0,
+        ny = -1;
+      if (edge > 0) {
+        var len = Math.sqrt(edge * edge + Math.pow(o.cy - o.h / 2 + o.r - t.y, 2)) || 1;
+        nx = ((dxc > 0 ? 1 : -1) * edge) / len;
+        ny = -(o.cy - o.h / 2 + o.r - t.y) / len;
+      }
+      var n = Math.round(d * 3);
+      for (var k = 0; k < n; k++) {
+        var f = Math.pow(skyHash(c.seed, j, k), 0.8),
+          along = (skyHash(c.seed, j, k + 50) - 0.5) * 1.2,
+          r = 0.5 + skyHash(c.seed, j, k + 100) * 0.7 * (1 - f * 0.4),
+          a = (0.6 + skyHash(c.seed, j, k + 150) * 0.4) * (1 - f * 0.2) * dim,
+          px = x + nx * (f * d + 0.2) - ny * along,
+          py = t.y + ny * (f * d + 0.2) + nx * along,
+          tint = skyHash(c.seed, j, k + 200);
+        cg.fillStyle = "rgba(" + ((236 + tint * 19) | 0) + "," + ((243 + tint * 12) | 0) + ",255," + a + ")";
+        cg.beginPath();
+        cg.arc(px, py, r, 0, 6.2832);
+        cg.fill();
+      }
+      if (d > 1.5 && skyHash(c.seed, j, 999) < 0.12) clumps.push([x + nx * d, t.y + ny * d, 2.5 + d * 0.8, (skyHash(c.seed, j, 998) * 10) | 0]);
     }
-    cg.globalCompositeOperation = "source-atop";
-    if (bright < 1) {
-      cg.fillStyle = "rgba(160,178,212," + (1 - bright) * 0.45 + ")";
-      cg.fillRect(ix, iy, iw, ih);
-    }
+    clumps.forEach(function (q) {
+      cg.globalAlpha = 0.9 * dim;
+      cg.drawImage(S.flake[q[3]], q[0] - q[2] / 2, q[1] - q[2] * 0.35, q[2], q[2]);
+    });
+    cg.globalAlpha = 1;
     if (wet > 0) {
-      cg.fillStyle = "rgba(176,188,204," + 0.4 * wet + ")";
+      cg.globalCompositeOperation = "source-atop";
+      cg.fillStyle = "rgba(176,188,204," + 0.45 * wet + ")";
       cg.fillRect(ix, iy, iw, ih);
+      cg.globalCompositeOperation = "source-over";
     }
-    cg.globalCompositeOperation = "source-over";
     cg.setTransform(1, 0, 0, 1, 0, 0);
   }
   g.globalAlpha = 1 - 0.2 * wet;
   g.drawImage(c.img, ix, iy, iw, ih);
   g.globalAlpha = 1;
   if (sunlit && !wet)
-    for (var s2 = 0; s2 < pts.length; s2 += 3) {
-      var tw = Math.sin(SKYS.tt * 2.6 + pts[s2][3] * 1.7);
-      if (tw < 0.9 || pts[s2][2] < 1.5) continue;
+    for (var s2 = 0; s2 < c.n; s2 += 4) {
+      var tw = Math.sin(SKYS.tt * 2.6 + s2 * 1.7);
+      if (tw < 0.9 || hs[s2] < 1) continue;
+      var sx = c.x0 + (s2 + 0.5) * c.dx,
+        st = skyTopAt(o, sx);
+      if (!st) continue;
       g.fillStyle = "rgba(255,255,255," + (tw - 0.9) * 9 + ")";
-      g.fillRect(pts[s2][0] - 0.5, pts[s2][1] - pts[s2][2] + 0.6, 1, 1);
+      g.fillRect(sx - 0.5, st.y - hs[s2] * 0.8, 1, 1);
     }
 }
 

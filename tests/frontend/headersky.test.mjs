@@ -228,7 +228,7 @@ test("fresh snow settles: a single tall lump spreads into its neighbours, never 
   for (let i = 0; i < cap.n; i++) assert.ok(cap.h[i] <= cap.lim[i] + 1e-6);
 });
 
-test("the snow drawn is the shape a full pile takes, filled as far as the landed snow goes: a dome on a round button, a slab with rounded ends on a chip, never a spike of single lumps", () => {
+test("the snow drawn is the shape a full pile takes, filled as far as the landed snow goes: thickest in the middle and thinning round the ends, uneven, never a spike of single lumps", () => {
   const { s, chip, cap } = snowWorld();
   for (let i = 0; i < 60; i++) s.skyLandSnow(chip, 160 + s.Math.random() * 80, { s: 2.5 + s.Math.random() * 2.5 });
   const drawn = [...s.skyCapSmooth(cap)];
@@ -244,9 +244,11 @@ test("the snow drawn is the shape a full pile takes, filled as far as the landed
   const lim = [...round.lim];
   const top = lim.indexOf(Math.max(...lim));
   assert.ok(Math.abs(top - round.n / 2) < 6, "a round button's full pile is highest in its middle");
-  assert.ok(lim[Math.round(round.n / 2) + 8] < Math.max(...lim) * 0.8, "and rounds off: a dome");
-  const flat = cap.lim.slice(Math.round(cap.n * 0.3), Math.round(cap.n * 0.7));
-  assert.ok(Math.min(...flat) > Math.max(...cap.lim) * 0.75, "a chip's full pile is a slab, nearly as deep along its middle");
+  assert.ok(lim[Math.round(round.n / 2) + 14] < Math.max(...lim) * 0.7, "and rounds off: a dome");
+  assert.ok(lim[Math.round(round.n / 2) + 14] > 0, "that wraps a good way round the button");
+  const at = (f) => cap.lim[Math.round(cap.n * f)];
+  assert.ok(at(0.5) > at(0.25) && at(0.25) > at(0.08), "a chip's full pile is thickest in the middle, thinner toward its ends");
+  assert.ok(at(0.03) > 0, "and wraps round the curve of its ends");
 });
 
 test("a page opened while it has been snowing finds snow already lying, at random places; one opened when it was not finds the controls bare", () => {
