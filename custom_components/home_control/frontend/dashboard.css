@@ -513,6 +513,16 @@ body.editing .pg .pill.ed-t.ed-del.ed-h{padding-right:162px}
 .ed-del>.edtag{right:84px}
 .edgrip svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 .tile .edgrip,.gb .edgrip,.qa .edgrip{top:6px;right:6px;transform:none;width:32px;height:32px}
+/* An item with a grip is the grip's box: a widget that is not a card (repeated tiles, a Stack, a Security or Cameras card) would otherwise let its grip drift onto the middle of the section. */
+body.editing .pg .ed-t:has(>.edgrip){position:relative}
+/* A widget's grip is at its top right. A card keeps its content clear of it; a picture has it over its corner. */
+.wgt>.edgrip{top:6px;right:6px;transform:none;width:32px;height:32px}
+body.editing .pg .pane.wgt:not(.gb).ed-t:has(>.edgrip){padding-right:48px}
+/* A widget that holds other things (repeated tiles, a Stack, a Security or Cameras card) is framed like a card while editing, with its grip above what it holds. */
+body.editing .pg :is(.monrep,.stk,.cstack).ed-t{padding:6px;border-radius:var(--r-row)}
+body.editing .pg :is(.monrep,.stk,.cstack).ed-t:has(>.edgrip){padding-top:44px}
+/* Repeated tiles move among themselves: a tile's name stops before its grip. */
+body.editing .pg .monr:has(>.edgrip) .mrt{padding-right:34px}
 .ed-drag{position:relative;z-index:30;transition:none!important;box-shadow:0 14px 34px -10px rgba(0,0,0,.6)}
 .ed-add{border-style:dashed!important}
 .tile .edtag{top:auto;bottom:8px;transform:none;right:8px}

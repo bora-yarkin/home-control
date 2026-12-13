@@ -195,8 +195,8 @@ registerWidget("popup", {
     var rep = typeof repClean === "function" ? repClean(x.rep) : null;
     return rep ? { rep: rep } : {};
   },
-  draw: function (d) {
-    if (d.wx && d.wx.rep) return repTiles(d, secKey());
+  draw: function (d, x, ed) {
+    if (d.wx && d.wx.rep) return repTiles(d, secKey(), ed);
     var scope = secKey(),
       lit = function () {
         return popupItems(scope, d.wid).filter(function (x) {

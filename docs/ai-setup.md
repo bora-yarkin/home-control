@@ -135,7 +135,8 @@ Any device may also have `pop`: the popup it opens instead of its own, `"wpop:<p
 
 **A repeated popup** (`wx: {"rep": {...}}`) is a grid of tiles, one per entity whose id starts with `pre`, each opening the popup filled in with that entity. `rep`: `pre`
 (`domain.` and the start of the id), `has` (only entities that have this attribute), `ex` (entities left out), `nm` (an attribute that names a tile), `s1`, `s2` (two values a tile shows:
-`{at, f, u, dp}`), `bad`, `warn` (states that are a problem or a warning), `st` (stale after seconds), `att` (problems go to Attention). An entity whose id is another match's id plus
+`{at, f, u, dp}`), `bad`, `warn` (states that are a problem or a warning), `st` (stale after seconds), `att` (problems go to Attention), `ord` (entity ids in the order their tiles are
+shown; the others follow by name). An entity whose id is another match's id plus
 `_something` gets no tile of its own. Inside the popup a reading's `id` may be `"@"` (the tile's entity) or `"@<suffix>"` (the tile's entity id plus the suffix, such as `"@_cpu"`), and a note may write `{@}` or `{@_cpu}`.
 
 ### Readings

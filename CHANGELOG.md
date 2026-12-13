@@ -4,6 +4,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+Handles of the page editor (decision D-64).
+
+### Added
+
+- **Repeated tiles in your own order**: while editing a page, each tile of a repeated popup (a server, a drive) has a handle; drag it, or use the arrow keys on it. Tiles that appear later come after the ones you placed, by name.
+
+### Fixed
+
+- **A widget's handle was halfway down its right side**, over its values, its chart or a row of a list. Every widget now has its handle in its top-right corner, and a card keeps its content clear of it.
+- **A repeated popup, a Stack and a Security or Cameras card let their handle drift** onto the middle of their section, where it looked like a second handle of another widget. Their handle is now in their own top-right corner, above what they hold.
+- While editing, the frame of a repeated popup, a Stack and a Security or Cameras card has rounded corners like the cards around it, instead of square ones.
+
 ## [0.51.0] - 2026-12-12
 
 Phones, wall tablets and editing (decision D-63).

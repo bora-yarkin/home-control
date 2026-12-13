@@ -1281,7 +1281,8 @@ registerWidget("list", {
 
 /* ---- repeating (decision D-54) ----
    rep: pre (the start of the entity ids), has (only entities with this attribute), ex (entities left out), nm (an attribute that names a tile),
-   s1 and s2 (two readings shown on a tile: attribute paths with their format), bad and warn (states that are a problem or a warning), att. */
+   s1 and s2 (two readings shown on a tile: attribute paths with their format), bad and warn (states that are a problem or a warning), att,
+   ord (the order a person dragged the tiles into while editing; entities not in it follow by name). */
 var REPPRE = /^[a-z_]+\.[a-z0-9_]{0,60}$/;
 
 function repClean(r) {
@@ -1295,6 +1296,13 @@ function repClean(r) {
   if (typeof r.has === "string" && RDPATH.test(r.has)) o.has = r.has;
   var ex = strs(r.ex, ENTRE).slice(0, 40);
   if (ex.length) o.ex = ex;
+  /* only ids the repeat can still match: a changed start drops the old order */
+  var ord = strs(r.ord, ENTRE)
+    .filter(function (id) {
+      return id.indexOf(o.pre) === 0;
+    })
+    .slice(0, 60);
+  if (ord.length) o.ord = ord;
   if (typeof r.nm === "string" && RDPATH.test(r.nm)) o.nm = r.nm;
   ["s1", "s2"].forEach(function (k) {
     if (r[k] && typeof r[k] === "object" && typeof r[k].at === "string" && RDPATH.test(r[k].at)) {
@@ -1321,7 +1329,7 @@ function repClean(r) {
   return o;
 }
 
-/* The entities a repeat is for now, by name. Ids that are another entity's id plus a suffix are left out when that other entity matches too (sensor.x_cpu beside sensor.x), so only the main entities get tiles. */
+/* The entities a repeat is for now: those of its saved order first, in that order, then the others by name. Ids that are another entity's id plus a suffix are left out when that other entity matches too (sensor.x_cpu beside sensor.x), so only the main entities get tiles. */
 function repMatches(rep) {
   var h = H();
   if (!rep || !h || !h.states) return [];
@@ -1335,9 +1343,14 @@ function repMatches(rep) {
         return o !== id && id.indexOf(o + "_") === 0;
       });
     });
+  var ord = Array.isArray(rep.ord) ? rep.ord : [],
+    place = function (id) {
+      var i = ord.indexOf(id);
+      return i < 0 ? ord.length : i;
+    };
   return ids
     .sort(function (a, b) {
-      return repName(rep, a).localeCompare(repName(rep, b));
+      return place(a) - place(b) || repName(rep, a).localeCompare(repName(rep, b));
     })
     .slice(0, 60);
 }
@@ -1363,8 +1376,8 @@ function repCols(n, width) {
   return Math.ceil(n / rows);
 }
 
-/* The tiles of a repeating Popup widget: one per entity, each opening the popup filled in with it. */
-function repTiles(d, scope) {
+/* The tiles of a repeating Popup widget: one per entity, each opening the popup filled in with it. While the page is edited each tile has a grip, and the order it is dragged into is saved as `ord`. */
+function repTiles(d, scope, ed) {
   var rep = d.wx.rep,
     box = mk("div", "wgt w-m monrep"),
     grid = mk("div", "glance"),
@@ -1383,7 +1396,9 @@ function repTiles(d, scope) {
   reg(fit);
   function build() {
     var ids = repMatches(rep),
-      sig = ids.join(",");
+      sig = ids.join(","),
+      drawn = [],
+      tiles = [];
     if (sig === key) return;
     key = sig;
     grid.innerHTML = "";
@@ -1445,7 +1460,17 @@ function repTiles(d, scope) {
       up();
       reg(up);
       grid.appendChild(t);
+      tiles.push(t);
+      drawn.push(id);
     });
+    /* the drawn tiles move among themselves; a tile hidden by its show-only-when keeps its place in the order */
+    if (ed)
+      edSort(tiles, function (f, t) {
+        var full = ids.slice();
+        edReorder(full, drawn, f, t);
+        rep.ord = full;
+        uiChanged();
+      });
     fit();
   }
   reg(build);

@@ -202,6 +202,21 @@ test("a repeat finds the entities whose id starts the same way, leaves out their
   assert.equal(w.rdStatus({ id: "@_cpu", p: 30 }).k, "bad");
 });
 
+test("repeated tiles keep the order a person dragged them into; entities not in it follow by name, and the saved order is cleaned", () => {
+  const w = world();
+  assert.deepEqual(plain(w.repMatches({ pre: "sensor.lab_", ord: ["sensor.lab_gamma", "sensor.lab_alpha"] })), ["sensor.lab_gamma", "sensor.lab_alpha", "sensor.lab_beta"], "beta is not in the order, so it comes after it");
+  assert.deepEqual(plain(w.repMatches({ pre: "sensor.lab_", ord: ["sensor.lab_gone", "sensor.lab_beta"] })), ["sensor.lab_beta", "sensor.lab_alpha", "sensor.lab_gamma"], "an entity that no longer exists takes no place");
+  assert.deepEqual(plain(w.repMatches({ pre: "sensor.lab_", ex: ["sensor.lab_gamma"], ord: ["sensor.lab_gamma", "sensor.lab_beta"] })), ["sensor.lab_beta", "sensor.lab_alpha"], "an excluded entity stays out");
+  assert.deepEqual(
+    plain(w.repClean({ pre: "sensor.lab_", ord: ["sensor.lab_beta", "sensor.lab_beta", "sensor.other_x", "not an id", 5, "sensor.lab_alpha"] })),
+    { pre: "sensor.lab_", ord: ["sensor.lab_beta", "sensor.lab_alpha"] },
+    "only entity ids the repeat can match, once each"
+  );
+  assert.equal(w.repClean({ pre: "sensor.lab_", ord: Array.from({ length: 80 }, (_, i) => "sensor.lab_m" + i) }).ord.length, 60, "no longer than the tiles a repeat draws");
+  assert.equal("ord" in w.repClean({ pre: "sensor.lab_", ord: [] }), false, "an empty order is not saved");
+  assert.equal("ord" in w.repClean({ pre: "sensor.lab_" }), false, "a repeat that was never ordered is unchanged");
+});
+
 test("Attention gets the problems only of the widgets that ask for it, never of an entity hidden from the person, and nothing when the dashboard switches them off", () => {
   const w = world({ "sensor.lab_hidden": { state: "unreachable", last_updated: new Date(NOW).toISOString(), attributes: { friendly_name: "Hidden", kind: "vm" } } });
   const repeat = { kind: "widget", w: "popup", wid: "wlab", name: "Machines", wx: { rep: { pre: "sensor.lab_", has: "kind", bad: ["unreachable"], att: 1 } } };
