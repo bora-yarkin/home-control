@@ -2,7 +2,26 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semantic versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.52.0] - 2026-12-13
+
+Handles of the page editor (decision D-64); the weather popup (D-65, D-68); a sky that emulates the real weather (D-66 to D-72).
+
+### Added
+
+- **The weather popup**: tapping the header's weather item opens the weather as a weather app shows it: now (temperature, sky, today's high and low, feels like), the next 24 hours in a strip that scrolls sideways, the next 7 days with their rain or snow and their range of temperature, and the details your weather service gives (humidity, dew point, pressure, wind with its direction and gusts, cloud cover, UV index, visibility, ozone). The live weather sky runs behind the whole popup, its title sits on the sky without a bar, and snow settles on its cards and stays on them as you scroll. The header looks as before. Works with any weather integration.
+- **Repeated tiles in your own order**: while editing a page, each tile of a repeated popup (a server, a drive) has a handle; drag it, or use the arrow keys on it. Tiles that appear later come after the ones you placed, by name.
+
+### Changed
+
+- **The weather sky emulates the real weather.** It reads the weather service's numbers, not only its one-word condition: cloud cover (the sun shines through broken cloud and its rays break through the gaps; thick cloud hides it), the wind's strength and direction (clouds race and stretch, rain and snow slant and swirl in gusts, and a dry windy day has high wisps, blowing dust and dry leaves), this hour's rain or snow from the hourly forecast (how hard it falls), fog, mist and the temperature. Cloud and fog look clearly different. Snow is a dense fall of soft flakes; flakes that land on the header's buttons and chips stay there and pile up as fresh snow does on a narrow top (fine grains with a few fluffy clumps, thickest in the middle, uneven, wrapping round the ends), slide off where it is too steep, overflow a full pile and fall off its ends (now and then a chunk breaks off, more often as it melts, and may land on a control below), and melt slowly above freezing, also while it is still snowing. Snow also settles on the clock's digits, and falls off a digit when it changes. While the sky shows, the clock and the title are bolder and made of glass (the sky shows through them, their rounded edges catch the light); the date and the line above the title are glass too, lighter. Snow and drops belong to their control and go with it when a page has no such button. Raindrops run down the controls, hang from their lower edge and fall off as round drops. Hail bounces. The sky costs less than before: on a slow tablet heavy snow draws about twice as many frames a second, and it draws fewer particles when a frame takes too long.
+
+### Fixed
+
+- **Snow and rain stayed in the air where a header button had been** (the power button, on a page without one) for up to half a second, and the snow on the other buttons followed them late. They now go with their button, and move with it, in the same frame.
+- **In the weather popup the snow on the cards trailed behind them when scrolling.** It now scrolls with the cards, and the cards further down have their snow too.
+- **A widget's handle was halfway down its right side**, over its values, its chart or a row of a list. Every widget now has its handle in its top-right corner, and a card keeps its content clear of it.
+- **A repeated popup, a Stack and a Security or Cameras card let their handle drift** onto the middle of their section, where it looked like a second handle of another widget. Their handle is now in their own top-right corner, above what they hold.
+- While editing, the frame of a repeated popup, a Stack and a Security or Cameras card has rounded corners like the cards around it, instead of square ones.
 
 ## [0.51.0] - 2026-12-12
 

@@ -513,6 +513,16 @@ body.editing .pg .pill.ed-t.ed-del.ed-h{padding-right:162px}
 .ed-del>.edtag{right:84px}
 .edgrip svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 .tile .edgrip,.gb .edgrip,.qa .edgrip{top:6px;right:6px;transform:none;width:32px;height:32px}
+/* An item with a grip is the grip's box: a widget that is not a card (repeated tiles, a Stack, a Security or Cameras card) would otherwise let its grip drift onto the middle of the section. */
+body.editing .pg .ed-t:has(>.edgrip){position:relative}
+/* A widget's grip is at its top right. A card keeps its content clear of it; a picture has it over its corner. */
+.wgt>.edgrip{top:6px;right:6px;transform:none;width:32px;height:32px}
+body.editing .pg .pane.wgt:not(.gb).ed-t:has(>.edgrip){padding-right:48px}
+/* A widget that holds other things (repeated tiles, a Stack, a Security or Cameras card) is framed like a card while editing, with its grip above what it holds. */
+body.editing .pg :is(.monrep,.stk,.cstack).ed-t{padding:6px;border-radius:var(--r-row)}
+body.editing .pg :is(.monrep,.stk,.cstack).ed-t:has(>.edgrip){padding-top:44px}
+/* Repeated tiles move among themselves: a tile's name stops before its grip. */
+body.editing .pg .monr:has(>.edgrip) .mrt{padding-right:34px}
 .ed-drag{position:relative;z-index:30;transition:none!important;box-shadow:0 14px 34px -10px rgba(0,0,0,.6)}
 .ed-add{border-style:dashed!important}
 .tile .edtag{top:auto;bottom:8px;transform:none;right:8px}
@@ -1259,3 +1269,59 @@ body.hcomp .hdr .hstin{padding-top:8px}
 @media(max-width:480px){.dock:not(:has(>.di:nth-child(10))){left:8px;right:8px;transform:none;max-width:none;gap:0;padding:5px}
 .dock:not(:has(>.di:nth-child(10)))>.di{padding:8px 0;min-width:0;flex:1 1 0;font-size:12px}
 .dock:not(:has(>.di:nth-child(10)))>.di span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:-.02em}}
+/* The weather popup (decision D-65): now, the details as tiles, the next days as rows with their range on the week's, the service's attribution. */
+.wxnow{display:flex;align-items:center;gap:14px;padding:18px 18px 22px}
+.wxnt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.wxnt b{font-size:44px;font-weight:600;line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.wxnt .wxc{font-size:var(--fs-l);font-weight:500}
+.wxnt .wxs{font-size:var(--fs-s);color:var(--ink2)}
+.wxnow>.wxic{width:64px;height:64px;background:none;border:0}
+.wxnow>.wxic svg{width:52px;height:52px}
+.wxgrid{margin-bottom:var(--sp-l)}
+.wxgrid .gb{display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:74px}
+.wxsub{font-style:normal;font-size:var(--fs-xs);color:var(--ink2)}
+.wxdays{padding:2px 16px;margin-bottom:var(--sp);border-radius:var(--r-row)}
+.wxday{display:grid;grid-template-columns:minmax(52px,72px) 30px minmax(0,1fr) 34px minmax(64px,1.6fr) 34px;align-items:center;column-gap:10px;min-height:50px;border-top:1px solid var(--f-line);font-variant-numeric:tabular-nums}
+.wxday:first-child{border-top:0}
+.wxdn{font-weight:600}
+.wxdi .wxic{width:30px;height:30px;background:none;border:0}
+.wxdi .wxic svg{width:24px;height:24px}
+.wxdp{font-size:var(--fs-s);color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wxlo{color:var(--ink2);text-align:right}
+.wxhi{font-weight:600;text-align:right}
+.wxbar{position:relative;height:6px;border-radius:3px;background:var(--f-line2)}
+.wxbar i{position:absolute;top:0;bottom:0;border-radius:3px;background:var(--acc)}
+.wxsrc{font-size:var(--fs-xs);color:var(--ink2);padding:4px 4px 8px}
+.wxsrc:empty{display:none}
+@media(max-width:430px){.wxday{grid-template-columns:44px 26px minmax(0,1fr) 30px minmax(40px,1.2fr) 30px;column-gap:8px}}
+/* The weather popup's hours: a strip that scrolls sideways, an hour a column. */
+.wxhours{display:flex;gap:2px;overflow-x:auto;padding:10px 8px;margin-bottom:var(--sp-l);border-radius:var(--r-row);scrollbar-width:none;scroll-snap-type:x proximity;overscroll-behavior-x:contain}
+.wxhours::-webkit-scrollbar{display:none}
+.wxhours>.pill{flex:1}
+.wxh{flex:0 0 auto;min-width:54px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:2px;scroll-snap-align:start}
+.wxht{font-size:var(--fs-s);color:var(--ink2);white-space:nowrap}
+.wxhic .wxic{width:28px;height:28px;background:none;border:0}
+.wxhic .wxic svg{width:22px;height:22px}
+.wxh b{font-size:var(--fs-l);font-weight:600;font-variant-numeric:tabular-nums}
+.wxhp{font-size:var(--fs-xs);color:rgba(150,200,255,.95);min-height:1.3em}
+/* The weather popup's sky (decision D-65): the header's sky, pinned to the top of the popup while its content scrolls and behind all of it, darkened a little so the text on it reads; on it the text is light and the cards dark and see-through, so the weather shows around them. */
+.wxpin{position:sticky;top:-14px;height:0;margin:-14px -14px 0;z-index:0;pointer-events:none}
+.wxsky{position:absolute;left:0;right:0;top:0;opacity:0;transition:opacity 1s;border-radius:var(--r-xl) var(--r-xl) 0 0;overflow:hidden}
+.wxsky.on{opacity:1}
+.wxsky canvas{position:absolute;inset:0 0 auto 0;width:100%;height:100%;display:block}
+.wxsky::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,12,20,.18),rgba(8,12,20,.45))}
+.wxsheet>*:not(.wxpin):not(.wxfront){position:relative;z-index:1}
+/* what settles on the popup's cards and falls off them: a layer above the content and part of it, as tall as it, so it scrolls with the cards; the popup's header has no bar of its own on the sky */
+.wxfront{position:absolute;left:0;top:0;width:100%;z-index:2;pointer-events:none}
+.wxfront canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.wxsheet:has(.wxsky.on) .sh-t.pane{background:none!important;border-color:transparent!important;box-shadow:none!important}
+.wxsheet:has(.wxsky.on){--ink:#f5f7fa;--ink2:rgba(245,247,250,.8);color:var(--ink)}
+.wxsheet:has(.wxsky.on) .pane{background:rgba(10,14,24,.42)!important;border-color:rgba(255,255,255,.16)!important}
+.wxsheet:has(.wxsky.on) .wxnt,.wxsheet:has(.wxsky.on) .sep,.wxsheet:has(.wxsky.on) .wxsrc{text-shadow:0 1px 2px rgba(0,0,0,.4),0 1px 10px rgba(0,0,0,.35)}
+/* Liquid glass header text (decision D-71): on the sky the clock, the title, the date and the label are bolder and made of glass by the filters header.js adds (a see-through body, a rounded bevel that catches the light, a soft rim, a shadow outside the letters). Without a sky they are as before. */
+.hdr:has(.hsky.on) #clk,.hdr:has(.hsky.on) .title{color:#fff;text-shadow:none;filter:url(#hcglass)}
+.hdr:has(.hsky.on) #dt,.hdr:has(.hsky.on) .eyebrow{color:#fff;text-shadow:none;filter:url(#hcglass-s)}
+.hdr:has(.hsky.on) #clk{font-weight:500}
+.hdr:has(.hsky.on) .title{font-weight:700}
+.hdr:has(.hsky.on) #dt{font-weight:500}
+.hdr:has(.hsky.on) .eyebrow{font-weight:600}

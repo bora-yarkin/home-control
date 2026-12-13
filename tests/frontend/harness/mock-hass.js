@@ -320,6 +320,49 @@ export function makeHass(query, home = null) {
   // What the Siri and HomeKit page changes: the entities on the pretend HomeKit Bridge's list, and the entities of published live scenes.
   const sharing = { made: query.get("bridge") !== "none", published: {}, types: {}, tv: {}, exposed: new Set(Object.keys(states).filter((id) => id.startsWith("scene.")).slice(0, 2)) };
 
+  // Weather forecasts (weather/subscribe_forecast, decisions D-65 and D-66): invented from the entity's own readings, sent at once and again when the sky control calls
+  // hass.pushForecast(). hass.setHourPrecipitation(mm) sets this hour's amount, which the sky reads as how hard it falls.
+  const forecastSubs = new Set();
+  let hourPrecip = null;
+  function forecastFor(id, type) {
+    const s = states[id];
+    if (!s) return null;
+    const a = s.attributes || {};
+    const t0 = typeof a.temperature === "number" ? a.temperature : 12;
+    const wind = typeof a.wind_speed === "number" ? a.wind_speed : 9;
+    const now = new Date();
+    if (type === "hourly") {
+      const start = new Date(now);
+      start.setMinutes(0, 0, 0);
+      return Array.from({ length: 24 }, (_, i) => ({
+        datetime: new Date(start.getTime() + i * 3600000).toISOString(),
+        condition: i < 3 ? s.state : ["cloudy", "partlycloudy", "rainy", "sunny"][i % 4],
+        temperature: Math.round((t0 + 3 * Math.sin((i - 4) / 4)) * 10) / 10,
+        precipitation: i === 0 && hourPrecip !== null ? hourPrecip : i % 4 === 2 ? 0.8 : 0,
+        wind_speed: wind,
+        wind_bearing: typeof a.wind_bearing === "number" ? a.wind_bearing : 250,
+      }));
+    }
+    const conds = ["partlycloudy", "rainy", "cloudy", "snowy", "sunny", "pouring", "partlycloudy", "lightning-rainy", "fog", "sunny"];
+    const day = new Date(now);
+    day.setHours(0, 0, 0, 0);
+    return Array.from({ length: 10 }, (_, i) => {
+      const c = i === 0 ? s.state : conds[i];
+      const wet = /rain|pour|snow|lightning/.test(c);
+      return {
+        datetime: new Date(day.getTime() + i * 86400000).toISOString(),
+        condition: c,
+        temperature: Math.round(t0 + 4 + 3 * Math.sin(i / 2)),
+        templow: Math.round(t0 - 3 + 2 * Math.cos(i / 3)),
+        precipitation: wet ? Math.round((1 + (i % 3) * 2.3) * 10) / 10 : 0,
+        precipitation_probability: wet ? 40 + (i % 4) * 15 : i % 3 ? 10 : 0,
+        wind_speed: Math.round(wind + (i % 5) * 3),
+        wind_bearing: (200 + i * 30) % 360,
+        humidity: 60 + (i % 4) * 8,
+      };
+    });
+  }
+
   const connection = {
     addEventListener(name, fn) { (listeners[name] ||= []).push(fn); },
     subscribeEvents() { return Promise.resolve(() => {}); },
@@ -327,6 +370,13 @@ export function makeHass(query, home = null) {
       /* a template is answered with its text, {{ states('x') }} filled in */
       if (msg.type === "render_template") setTimeout(() => callback(/\{%\s*bad/.test(msg.template) ? { error: "TemplateSyntaxError", level: "ERROR" } : { result: msg.template.replace(/\{\{\s*states\('([^']+)'\)\s*\}\}/g, (all, id) => (states[id] ? states[id].state : "unknown")) }), 20);
       if (msg.type.startsWith("frontend/subscribe_")) callback({ value: stored[msg.type.includes("system") ? "system" : "user"][msg.key] });
+      if (msg.type === "weather/subscribe_forecast") {
+        if (!states[msg.entity_id] || !msg.entity_id.startsWith("weather.")) return Promise.reject({ code: "invalid_entity_id", message: "Weather entity not found" });
+        const sub = { msg, callback };
+        forecastSubs.add(sub);
+        setTimeout(() => forecastSubs.has(sub) && callback({ type: msg.forecast_type, forecast: forecastFor(msg.entity_id, msg.forecast_type) }), 30);
+        return Promise.resolve(() => forecastSubs.delete(sub));
+      }
       return Promise.resolve(() => {});
     },
     sendMessagePromise(msg) {
@@ -553,6 +603,17 @@ export function makeHass(query, home = null) {
         return Promise.resolve({ require_restart: false });
       }
       return Promise.resolve({});
+    },
+    // The forecasts again, to everyone subscribed (after the sky control changed a reading); how many subscriptions are open.
+    pushForecast() {
+      forecastSubs.forEach((sub) => sub.callback({ type: sub.msg.forecast_type, forecast: forecastFor(sub.msg.entity_id, sub.msg.forecast_type) }));
+    },
+    setHourPrecipitation(mm) {
+      hourPrecip = mm;
+      hass.pushForecast();
+    },
+    forecastSubscriptions() {
+      return forecastSubs.size;
     },
     // Sets a state (and merges attributes) in the harness's own states, so a later service call does not put the old one back.
     setState(id, state, attributes = {}) {

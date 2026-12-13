@@ -89,13 +89,14 @@ export async function launch(chrome) {
   return { send, evaluate, close };
 }
 
-/* The harness, opened at a width, with the Showcase page built. */
+/* The harness, opened at a width, with the Showcase page built and its start finished. `?home=0` leaves out a snapshot of the developer's own home (tests/frontend/harness/local/), which CI
+   never has, so a test sees the same invented home everywhere. The harness ends its start by going to the Showcase page: a test that goes to another page earlier is sent back there. */
 export async function open(browser, base, width, height) {
   await browser.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 600 });
-  await browser.send("Page.navigate", { url: `${base}/tests/frontend/harness/index.html` });
+  await browser.send("Page.navigate", { url: `${base}/tests/frontend/harness/index.html?home=0` });
   for (let i = 0; i < 300; i++) {
     await sleep(200);
-    const ready = await browser.evaluate("!!(window.BOOTED && window.UI && UI.rooms.some((r) => r.id === 'showcase') && window.auditSurfaces && window.go)").catch(() => false);
+    const ready = await browser.evaluate("!!(window.BOOTED && window.UI && UI.rooms.some((r) => r.id === 'showcase') && window.auditSurfaces && window.go && window.VIEW === 'showcase')").catch(() => false);
     if (ready) return;
   }
   assert.fail("the harness did not start");

@@ -226,43 +226,74 @@ function hdrBuild() {
     var el = mk("div", "hchip", "<span></span><span></span>");
     box.appendChild(el);
     if (it.k === "alerts") alertsTap(el);
+    if (it.k === "weather") weatherTap(el, it);
     HDRC.push({ it: it, el: el, ic: "", txt: "" });
   });
   hdrLive();
 }
 
-/* The weather entity's condition as the sky it paints: [what is in the sky, how strong]. */
-var HSKYW = {
-  sunny: ["clear", ""],
-  "clear-night": ["clear", ""],
-  partlycloudy: ["partly", ""],
-  cloudy: ["cloudy", ""],
-  exceptional: ["cloudy", "heavy"],
-  rainy: ["rain", ""],
-  pouring: ["rain", "heavy"],
-  "lightning-rainy": ["storm", "heavy"],
-  lightning: ["storm", ""],
-  snowy: ["snow", ""],
-  "snowy-rainy": ["snow", "heavy"],
-  hail: ["snow", "heavy"],
-  fog: ["fog", ""],
-  windy: ["clear", "fast"],
-  "windy-variant": ["partly", "fast"],
-};
+/* The hourly forecast of the sky's weather entity, kept while the sky shows it: this hour's amount says how hard it rains or snows (decision D-66). */
+var HSKYF = { id: "", stop: null, list: null };
 
-/* The header's backdrop is the sky over the house (sky.js): what the weather entity says, lit by the height of the sun as Home Assistant's sun says, else by the clock. A page with a room picture keeps the picture. Mine, in Appearance, turns it off. */
+function hdrSkyForecast(id) {
+  if (HSKYF.id === id) return HSKYF.list;
+  if (HSKYF.stop) HSKYF.stop();
+  HSKYF = { id: id, stop: null, list: null };
+  if (id && wxOffers(id, "hourly"))
+    HSKYF.stop = wxForecast(id, "hourly", function (list) {
+      if (HSKYF.id !== id) return;
+      HSKYF.list = list;
+      hdrSky();
+    });
+  return HSKYF.list;
+}
+
+/* The header's backdrop is the sky over the house (sky.js): the weather entity's readings (weather.js), lit by the height of the sun as Home Assistant's sun says, else by the clock. A page with a room picture keeps the picture. Mine, in Appearance, turns it off. */
+/* The header's text on the sky is made of glass (decision D-71): two SVG filters, one for the big clock and title, one for the small date and label, that the stylesheet puts on them while the sky shows. From the letters' own shape each makes a rounded bevel, lit from the top left so its edges catch the light, a soft bright rim, a see-through body the sky shows through, and a shadow outside the letters that lifts them off the sky. Added to the page once. */
+function hdrGlass() {
+  if (document.getElementById("hcglass")) return;
+  function filter(id, o) {
+    return (
+      '<filter id="' + id + '" x="-10%" y="-25%" width="120%" height="150%" color-interpolation-filters="sRGB">' +
+      '<feGaussianBlur in="SourceAlpha" stdDeviation="' + o.shadow + '"/><feOffset dy="' + o.drop + '"/>' +
+      '<feComponentTransfer><feFuncA type="linear" slope="' + o.shade + '"/></feComponentTransfer>' +
+      '<feComposite in2="SourceAlpha" operator="out" result="shadow"/>' +
+      '<feFlood flood-color="#fff" flood-opacity="' + o.body + '"/><feComposite in2="SourceAlpha" operator="in" result="body"/>' +
+      '<feMorphology in="SourceAlpha" operator="erode" radius="' + o.rim + '" result="inner"/>' +
+      '<feComposite in="SourceAlpha" in2="inner" operator="out"/><feGaussianBlur stdDeviation="' + o.rim / 2 + '"/>' +
+      '<feComposite in2="SourceAlpha" operator="in" result="edge"/>' +
+      '<feFlood flood-color="#fff" flood-opacity="' + o.edge + '"/><feComposite in2="edge" operator="in" result="rim"/>' +
+      '<feGaussianBlur in="SourceAlpha" stdDeviation="' + o.bevel + '" result="bump"/>' +
+      '<feSpecularLighting in="bump" surfaceScale="' + o.depth + '" specularConstant="1" specularExponent="' + o.shine + '" lighting-color="#fff">' +
+      '<feDistantLight azimuth="225" elevation="40"/></feSpecularLighting>' +
+      '<feGaussianBlur stdDeviation="' + o.soft + '"/><feComposite in2="SourceAlpha" operator="in" result="light"/>' +
+      '<feMerge><feMergeNode in="shadow"/><feMergeNode in="body"/><feMergeNode in="rim"/><feMergeNode in="light"/></feMerge></filter>'
+    );
+  }
+  var defs = document.createElement("div");
+  defs.setAttribute("aria-hidden", "true");
+  defs.innerHTML =
+    '<svg width="0" height="0" style="position:absolute;width:0;height:0">' +
+    filter("hcglass", { shadow: 10, drop: 3, shade: 0.18, body: 0.5, rim: 1.6, edge: 0.85, bevel: 1.8, depth: 2.5, shine: 14, soft: 0.6 }) +
+    filter("hcglass-s", { shadow: 4, drop: 1, shade: 0.25, body: 0.9, rim: 0.7, edge: 0.6, bevel: 0.7, depth: 1.2, shine: 12, soft: 0.3 }) +
+    "</svg>";
+  document.body.appendChild(defs.firstChild);
+}
+
 function hdrSky() {
   var hd = document.querySelector(".hdr");
   if (!hd) return;
   var sky = hd.querySelector(".hsky"),
     w = firstWeather(),
-    c = w && S(w) ? HSKYW[V_(w)] : null,
-    show = !!c && PREFS.sky !== false && ((UI && UI.meta) || {}).sky !== false && !document.body.classList.contains("rwall");
+    known = !!(w && S(w) && WXCOND[V_(w)]),
+    show = known && PREFS.sky !== false && ((UI && UI.meta) || {}).sky !== false && !document.body.classList.contains("rwall");
   if (!show) {
+    hdrSkyForecast("");
     if (sky) sky.classList.remove("on");
     skyStop();
     return;
   }
+  var m = wxModel(w, hdrSkyForecast(w), Date.now());
   if (!sky) {
     sky = mk("div", "hsky");
     hd.insertBefore(sky, hd.firstChild);
@@ -273,7 +304,8 @@ function hdrSky() {
     elev = sun && typeof sun.elevation === "number" ? sun.elevation : 55 * Math.sin((Math.PI * (hour - 6)) / 12);
   if (V_(w) === "clear-night") elev = Math.min(elev, -10);
   sky.classList.add("on");
-  skyShow(sky, { kind: c[0], heavy: c[1] === "heavy", fast: c[1] === "fast", elev: elev });
+  hdrGlass();
+  skyShow(sky, { m: m, elev: elev });
 }
 
 function hdrLive() {

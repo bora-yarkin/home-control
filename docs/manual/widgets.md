@@ -58,6 +58,8 @@ Choose the entity and the list (or object) to show. Each item is a row: choose w
 
 In a Popup's settings, *Repeat for many entities* asks you to pick one of the entities. The popup then becomes one tile for every entity whose id starts the same way (you can edit the start, keep only entities that have a certain attribute, and switch off single entities). Each tile shows the entity's name and state, and up to two values of it you choose; states you list are problems or warnings.
 
+The tiles are in order of name until you move them: while editing the page, drag a tile by its handle (or focus the handle and use the arrow keys). Entities that appear later come after the tiles you placed, by name.
+
 Build the popup's contents once. A widget inside it can read **This tile's entity**, or **A related entity**: one whose id is the tile's plus an ending, such as a machine's `_cpu` sensor. Every tile opens the popup filled in with its own entity.
 
 A Folder can be filled the same way: every switch, light, scene or script whose id starts with a text.
