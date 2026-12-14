@@ -8,6 +8,7 @@ import http from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { inflateSync } from "node:zlib";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp" };
@@ -102,3 +103,41 @@ export async function open(browser, base, width, height) {
   assert.fail("the harness did not start");
 }
 
+/* A screenshot of a part of the page (CSS px), read back pixel by pixel: `px(x, y)` is the darkest of red, green and blue at a pixel of the picture, which is `dpr` times the size of the part. A PNG of 8-bit RGB or RGBA, as Chrome makes, decoded with Node's zlib. */
+export async function screenshot(browser, clip) {
+  const shot = await browser.send("Page.captureScreenshot", { format: "png", clip: { ...clip, scale: 1 } });
+  const buf = Buffer.from(shot.data, "base64"),
+    idat = [];
+  let at = 8,
+    w = 0,
+    h = 0,
+    bpp = 4;
+  while (at < buf.length) {
+    const len = buf.readUInt32BE(at),
+      type = buf.toString("ascii", at + 4, at + 8),
+      body = buf.subarray(at + 8, at + 8 + len);
+    if (type === "IHDR") {
+      w = body.readUInt32BE(0);
+      h = body.readUInt32BE(4);
+      assert.equal(body[8], 8, "an 8-bit picture");
+      bpp = body[9] === 6 ? 4 : 3;
+    }
+    if (type === "IDAT") idat.push(body);
+    at += 12 + len;
+  }
+  const raw = inflateSync(Buffer.concat(idat)),
+    stride = w * bpp,
+    out = Buffer.alloc(stride * h);
+  for (let y = 0; y < h; y++) {
+    const filter = raw[y * (stride + 1)];
+    for (let x = 0; x < stride; x++) {
+      const a = x >= bpp ? out[y * stride + x - bpp] : 0,
+        b = y ? out[(y - 1) * stride + x] : 0,
+        c = x >= bpp && y ? out[(y - 1) * stride + x - bpp] : 0,
+        p = a + b - c;
+      const pred = filter === 1 ? a : filter === 2 ? b : filter === 3 ? (a + b) >> 1 : filter === 4 ? (Math.abs(p - a) <= Math.abs(p - b) && Math.abs(p - a) <= Math.abs(p - c) ? a : Math.abs(p - b) <= Math.abs(p - c) ? b : c) : 0;
+      out[y * stride + x] = (raw[y * (stride + 1) + 1 + x] + pred) & 255;
+    }
+  }
+  return { w, h, dpr: w / clip.width, px: (x, y) => Math.min(out[(y * w + x) * bpp], out[(y * w + x) * bpp + 1], out[(y * w + x) * bpp + 2]) };
+}

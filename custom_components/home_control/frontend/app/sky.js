@@ -546,34 +546,51 @@ function skyTextShape(el, hr) {
     key = [text, font, cs.letterSpacing, Math.round(rr.width), Math.round(rr.height)].join("|"),
     prof = SKYTEXT.map[key];
   if (!prof) {
-    var W = Math.ceil(rr.width) + 4,
+    /* drawn at twice the size, so the top of the ink is known to half a pixel: snow rests on it, not a pixel above it (D-73) */
+    var S = 2,
+      W = Math.ceil(rr.width) + 4,
       H = Math.ceil(rr.height) + 4,
       cv = document.createElement("canvas"),
       g;
-    cv.width = W;
-    cv.height = H;
+    cv.width = W * S;
+    cv.height = H * S;
     g = cv.getContext("2d");
-    g.font = font;
-    if ("letterSpacing" in g && cs.letterSpacing !== "normal") g.letterSpacing = cs.letterSpacing;
-    var m = g.measureText(text),
-      asc = m.fontBoundingBoxAscent || m.actualBoundingBoxAscent || rr.height * 0.8,
-      desc = m.fontBoundingBoxDescent || m.actualBoundingBoxDescent || rr.height * 0.2,
-      base = 2 + (rr.height - (asc + desc)) / 2 + asc;
-    /* drawn as wide as the browser laid it out */
-    g.setTransform(m.width > 0 ? rr.width / m.width : 1, 0, 0, 1, 2, 0);
+    g.setTransform(S, 0, 0, S, 0, 0);
     g.fillStyle = "#000";
-    g.fillText(text, 0, base);
-    var d = g.getImageData(0, 0, W, H).data,
+    /* each character where the browser put it, in its own font: the page's digits are tabular (each in a box of one width) and its letters spaced, which a canvas does not do, so a line drawn whole and stretched to width puts characters a few pixels left of where they are (D-73) */
+    var walk = document.createTreeWalker(el, 4),
+      one = document.createRange(),
+      node;
+    while ((node = walk.nextNode())) {
+      var ps = getComputedStyle(node.parentElement),
+        gap = parseFloat(ps.letterSpacing) || 0;
+      g.font = ps.fontStyle + " " + ps.fontWeight + " " + ps.fontSize + " " + ps.fontFamily;
+      for (var i = 0; i < node.data.length; ) {
+        var n = node.data.codePointAt(i) > 0xffff ? 2 : 1,
+          ch = node.data.substr(i, n);
+        one.setStart(node, i);
+        one.setEnd(node, i + n);
+        i += n;
+        var b = one.getBoundingClientRect();
+        if (!ch.trim() || b.width <= 0) continue;
+        var m = g.measureText(ch),
+          asc = m.fontBoundingBoxAscent || m.actualBoundingBoxAscent || b.height * 0.8,
+          desc = m.fontBoundingBoxDescent || m.actualBoundingBoxDescent || b.height * 0.2;
+        g.fillText(ch, b.left - rr.left + 2 + (b.width - gap - m.width) / 2, b.top - rr.top + 2 + (b.height - (asc + desc)) / 2 + asc);
+      }
+    }
+    var d = g.getImageData(0, 0, W * S, H * S).data,
       top = new Float32Array(W),
       bot = new Float32Array(W);
     for (var x = 0; x < W; x++) {
       top[x] = -1;
       bot[x] = -1;
-      for (var y = 0; y < H; y++)
-        if (d[(y * W + x) * 4 + 3] > 110) {
-          if (top[x] < 0) top[x] = y;
-          bot[x] = y;
-        }
+      for (var sx = x * S; sx < (x + 1) * S; sx++)
+        for (var y = 0; y < H * S; y++)
+          if (d[(y * W * S + sx) * 4 + 3] > 110) {
+            if (top[x] < 0 || y / S < top[x]) top[x] = y / S;
+            bot[x] = Math.max(bot[x], y / S);
+          }
     }
     prof = SKYTEXT.map[key] = { w: W, top: top, bot: bot };
     SKYTEXT.keys.push(key);

@@ -549,6 +549,19 @@ function skyCapDraw(g, c, bright, wet, sunlit) {
     cv.height = Math.ceil(ih * dpr);
     cg = cv.getContext("2d");
     cg.setTransform(dpr, 0, 0, dpr, -ix * dpr, -iy * dpr);
+    /* on a character the snow lies on its ink: a packed layer along its top, reaching into its soft edge, so no sky shows between the snow and the character (D-73); the grains lie on it */
+    if (o.text) {
+      cg.fillStyle = "rgb(238,244,255)";
+      for (var b0 = 0; b0 < c.n; b0++) {
+        var db = hs[b0];
+        if (db < 0.3) continue;
+        var bx = c.x0 + (b0 + 0.5) * c.dx,
+          bt = skyTopAt(o, bx);
+        if (!bt) continue;
+        var band = Math.min(db, 1.2);
+        cg.fillRect(bx - c.dx / 2, bt.y - band, c.dx, band + 1);
+      }
+    }
     for (var j = 0; j < c.n; j++) {
       var d = hs[j];
       if (d < 0.3) continue;

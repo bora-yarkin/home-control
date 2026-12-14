@@ -368,7 +368,7 @@ LANGS["tr"] = {
   "sky_alert": "Uyarı",
   "wx_title": "Hava durumu",
   "wx_details": "Ayrıntılar",
-  "wx_days": "Önümüzdeki 7 gün",
+  "wx_days": "Önümüzdeki 5 gün",
   "wx_hours": "Önümüzdeki 24 saat",
   "wx_now": "Şimdi",
   "wx_no_hourly": "Bu hava durumu hizmeti saatlik tahmin vermiyor.",

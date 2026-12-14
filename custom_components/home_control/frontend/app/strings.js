@@ -368,7 +368,7 @@ var EN = {
   "sky_alert": "Alert",
   "wx_title": "Weather",
   "wx_details": "Details",
-  "wx_days": "Next 7 days",
+  "wx_days": "Next 5 days",
   "wx_hours": "Next 24 hours",
   "wx_now": "Now",
   "wx_no_hourly": "This weather service gives no hourly forecast.",

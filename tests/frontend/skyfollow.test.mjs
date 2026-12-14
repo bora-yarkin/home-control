@@ -5,7 +5,7 @@
 // It needs Chrome (see helpers/browser.mjs): with no browser the test is skipped on a developer's machine and FAILS where CI is set. Run: node --test tests/frontend
 import assert from "node:assert/strict";
 import test from "node:test";
-import { findChrome, launch, serve, sleep } from "./helpers/browser.mjs";
+import { findChrome, launch, screenshot, serve, sleep } from "./helpers/browser.mjs";
 
 const chrome = findChrome();
 const SKIP = !chrome && !process.env.CI ? "no Chrome found (set CHROME_PATH)" : false;
@@ -121,4 +121,91 @@ test("in the weather popup the snow on the cards scrolls with them before the sk
     assert.ok(r.cvH >= r.content - 1, `the snow's canvas is as tall as the content (${r.cvH} of ${r.content})`);
     assert.ok(r.cardMoved > 100, "the popup scrolled");
     assert.equal(r.snowMoved, r.cardMoved, "the snow moved exactly as far as the cards, without being drawn again");
+  }));
+
+test("snow on the weather popup's temperature lies on its characters, with no sky between the snow and the ink", { timeout: 120000, skip: SKIP }, () =>
+  run(async (browser, base) => {
+    await snowing(browser, base, 1280, 800);
+    const r = await browser.evaluate(`(async () => {
+      const frame = () => new Promise((res) => requestAnimationFrame(res));
+      const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+      showPopup("weather:weather.showcase_home", true);
+      for (let i = 0; i < 150 && !(SKYI.pop && SKYI.pop.sf.caps.length > 3); i++) await wait(100);
+      await wait(600);
+      const el = document.querySelector(".wxnt b"), inst = SKYI.pop;
+      const cap = inst && inst.sf.caps.find((c) => c.o && c.o.el === el);
+      if (!cap) return { error: "no snow pile on the temperature" };
+      for (let i = 0; i < cap.n; i++) cap.h[i] = cap.lim[i];
+      await frame(); await frame();
+      inst.s.still = true;
+      await frame();
+      /* for each column the pile is deep on: the canvas just above where the ink starts (a quarter pixel up) must be snow */
+      const o = cap.o, cv = inst.s.top, dpr = cv.width / cv.clientWidth, cr = cv.getBoundingClientRect(), hr = inst.s.host.el.getBoundingClientRect(), g = cv.getContext("2d");
+      const open = [];
+      let cols = 0;
+      for (let i = 0; i < o.text.w; i++) {
+        const j = Math.floor((o.x0 + i + 0.5 - cap.x0) / cap.dx);
+        if (o.text.top[i] < 0 || j < 1 || j >= cap.n - 1 || Math.min(cap.h[j - 1], cap.h[j], cap.h[j + 1]) < 1) continue;
+        const x = Math.floor((hr.left + o.x0 + i + 0.5 - cr.left) * dpr), y = Math.floor((hr.top + o.y0 + o.text.top[i] - 0.25 - cr.top) * dpr);
+        cols++;
+        if (g.getImageData(x, y, 1, 1).data[3] < 120) open.push(i);
+      }
+      return { cols, open, text: el.textContent };
+    })()`);
+    assert.equal(r.error, undefined, r.error);
+    assert.ok(r.cols > 20, `the pile covers the characters (${r.cols} columns of ${r.text})`);
+    assert.ok(r.open.length <= r.cols * 0.03, `sky shows under the snow in ${r.open.length} of ${r.cols} columns (${r.open.join(", ")})`);
+  }));
+
+test("snow on text lies over each character where the browser draws it (the clock's tabular digits, the popup's temperature), not a few pixels to its left", { timeout: 120000, skip: SKIP }, () =>
+  run(async (browser, base) => {
+    await browser.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 2, mobile: false });
+    await snowing(browser, base, 1280, 800);
+    await browser.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 2, mobile: false });
+    await sleep(500);
+    /* the runs of ink of a line of text: in its shape (where snow can lie), and in a screenshot of the page with no sky, no glass and a black ground */
+    const runs = (on) => {
+      const r = [];
+      let s = -1;
+      on.forEach((v, i) => {
+        if (v && s < 0) s = i;
+        if (!v && s >= 0) r.push([s, i - 1]), (s = -1);
+      });
+      if (s >= 0) r.push([s, on.length - 1]);
+      return r;
+    };
+    for (const sel of ["#clk", ".wxnt b"]) {
+      const r = await browser.evaluate(`(async () => {
+        const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+        const sel = ${JSON.stringify(sel)}, pop = sel !== "#clk";
+        if (pop) {
+          showPopup("weather:weather.showcase_home", true);
+          for (let i = 0; i < 100 && !(SKYI.pop && SKYI.pop.s.shapes.some((s) => s.text)); i++) await wait(100);
+        }
+        const inst = pop ? SKYI.pop : SKYI.hdr, el = document.querySelector(sel);
+        inst.s.shapesStale = true;
+        await wait(300);
+        const o = inst && inst.s.shapes.find((s) => s.el === el);
+        if (!o) return { error: "no shape for " + sel };
+        const hr = inst.s.host.el.getBoundingClientRect();
+        inst.s.still = true;
+        document.querySelectorAll(".hsky, .hskytop, .wxpin, .wxfront").forEach((c) => (c.style.visibility = "hidden"));
+        for (let e = el; e && e !== document.body; e = e.parentElement) Object.assign(e.style, { background: "#000", filter: "none", textShadow: "none" });
+        return { text: el.textContent, x: hr.left + o.x0, y: hr.top + o.y0, h: o.h, shape: [...o.text.top].map((t) => t >= 0) };
+      })()`);
+      assert.equal(r.error, undefined, r.error);
+      await sleep(200);
+      const clip = { x: Math.floor(r.x), y: Math.floor(r.y), width: r.shape.length, height: Math.ceil(r.h) };
+      const im = await screenshot(browser, clip);
+      const drawn = r.shape.map((_, i) => {
+        const px = Math.round((r.x + i + 0.5 - clip.x) * im.dpr);
+        for (let y = 0; y < im.h; y++) if (px < im.w && im.px(px, y) > 128) return true;
+        return false;
+      });
+      const a = runs(r.shape),
+        b = runs(drawn);
+      assert.equal(a.length, b.length, `${sel} "${r.text}": a run of ink for each character (shape ${JSON.stringify(a)}, drawn ${JSON.stringify(b)})`);
+      a.forEach((run, k) => assert.ok(Math.abs(run[0] - b[k][0]) <= 1 && Math.abs(run[1] - b[k][1]) <= 1, `${sel} "${r.text}": character ${k + 1} lies at ${run} in the shape and is drawn at ${b[k]}`));
+      if (sel === "#clk") await browser.evaluate(`(() => { document.querySelectorAll(".hsky, .hskytop").forEach((c) => (c.style.visibility = "")); SKYI.hdr.s.still = false; })()`);
+    }
   }));
