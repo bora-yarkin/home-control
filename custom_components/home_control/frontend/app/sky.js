@@ -37,7 +37,7 @@ var SKYP = (function () {
 
 /* The state of one sky. The engine can draw several (the header's, the weather popup's): each has its own state, its particles (skyfall.js), what lies on its controls (skysurface.js) and its clouds (skyclouds.js), and skyUse makes one of them the one SKYS, SKYF, SKYSF and SKYCS name while it is drawn. */
 function skyNewState() {
-  return { host: null, cv: null, top: null, last: 0, lastTop: 0, t: 0, tt: 0, dt: 0, scene: null, w: 0, h: 0, stage: 0, q: 1, cost: 0, stars: [], shoot: null, shootAt: 5, strikes: [], strikeAt: 2, sheet: null, flash: 0, shapes: [], shapesAt: 0, still: false };
+  return { host: null, cv: null, top: null, last: 0, lastTop: 0, t: 0, tt: 0, dt: 0, cloudsIn: 0, scene: null, w: 0, h: 0, stage: 0, q: 1, cost: 0, stars: [], shoot: null, shootAt: 5, strikes: [], strikeAt: 2, sheet: null, flash: 0, shapes: [], shapesAt: 0, still: false };
 }
 
 /* The skies shown now, by name ("hdr" the header's, "pop" the weather popup's), and the one loop that draws them. */
@@ -74,19 +74,69 @@ function skyWatch(hd) {
     st.resize = new ResizeObserver(stale);
     st.resize.observe(hd);
   }
+  /* what moves by an animation or a transition changes no element: a popup's content rises 10 px into place as it opens (.sheet>div:last-child>*, "rise"). While anything in the host moves its place or size, the controls are measured every frame (skyMoving, D-75). Fades, colours, endless shimmers and the sky's own layers do not move controls. */
+  var moving = new Map(),
+    shifts = /transform|translate|scale|top|left|right|bottom|inset|margin|padding|height|width/;
+  function own(el) {
+    return !el || el.nodeType !== 1 || (el.closest && el.closest(".hsky, .hskytop, .wxpin, .wxfront"));
+  }
+  function begin(e) {
+    var el = e.target;
+    if (own(el)) return;
+    if (e.type === "transitionrun" ? !shifts.test(e.propertyName) : getComputedStyle(el).animationIterationCount === "infinite") return;
+    moving.set(el, (moving.get(el) || 0) + 1);
+    stale();
+  }
+  function end(e) {
+    var n = moving.get(e.target);
+    if (n === undefined) return;
+    if (n > 1) moving.set(e.target, n - 1);
+    else moving.delete(e.target);
+    stale();
+  }
+  st.moving = moving;
+  st.movers = [
+    ["animationstart", begin],
+    ["transitionrun", begin],
+    ["animationend", end],
+    ["animationcancel", end],
+    ["transitionend", end],
+    ["transitioncancel", end],
+  ];
+  st.movers.forEach(function (m) {
+    hd.addEventListener(m[0], m[1]);
+  });
+}
+
+/* Whether something in the host is moving now; an element that left the page mid-way no longer counts. */
+function skyMoving() {
+  var m = SKYS.moving;
+  if (!m || !m.size) return false;
+  m.forEach(function (n, el) {
+    if (!el.isConnected) m.delete(el);
+  });
+  return m.size > 0;
 }
 
 function skyUnwatch() {
   if (SKYS.watch) SKYS.watch.disconnect();
   if (SKYS.resize) SKYS.resize.disconnect();
+  if (SKYS.movers && SKYS.watchEl)
+    SKYS.movers.forEach(function (m) {
+      SKYS.watchEl.removeEventListener(m[0], m[1]);
+    });
+  SKYS.movers = SKYS.moving = null;
   SKYS.watch = SKYS.resize = SKYS.watchEl = null;
 }
 
 function skyInstance(key) {
   if (SKYI[key]) return SKYI[key];
   /* another sky (the weather popup's) shows the header's weather: it starts with the clouds the header has made (decision D-73) */
-  var cs = key !== "hdr" && SKYI.hdr ? skyCloudsCopy(SKYI.hdr.cs) : {};
-  return (SKYI[key] = { key: key, s: skyNewState(), f: skyFallState(), sf: skySurfaceState(), cs: cs });
+  var cs = key !== "hdr" && SKYI.hdr ? skyCloudsCopy(SKYI.hdr.cs) : {},
+    s = skyNewState();
+  /* clouds the header has brought in are in from the first frame (D-75) */
+  if (Object.keys(cs).length && SKYI.hdr.s.cloudsIn >= 1) s.cloudsIn = 1;
+  return (SKYI[key] = { key: key, s: s, f: skyFallState(), sf: skySurfaceState(), cs: cs });
 }
 
 function skyUse(inst) {

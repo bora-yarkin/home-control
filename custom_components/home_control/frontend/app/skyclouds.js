@@ -122,24 +122,53 @@ function skyCloudJob(L, z, sig) {
   return { cv: cv, id: cv.getContext("2d").createImageData(L.tw, L.th), row: 0, z: z, sig: sig };
 }
 
-/* The strips of a layer: the one shown, the one being made, and how far the new one has faded in. With reduced motion a strip is made at once. */
+/* The strips of a layer: the one shown, the one being made, and how far the new one has faded in. A new strip is made when the weather or the light changes, or now and then so the clouds change shape, never while one is still fading in (it snapped the one before to full). The first strips of a sky are made three times as fast and shown at full strength as soon as they are made; the sky brings them in together (skyCloudsIn, decision D-75). A layer that appears later fades in from nothing. With reduced motion a strip is made at once. */
 function skyCloudLayer(name, p, elev, budget) {
   var L = SKYCL[name],
     S = SKYCS[name] || (SKYCS[name] = { cur: null, next: null, fade: 0, ox: Math.random() * L.tw, z: Math.random() * 40, at: 0 }),
-    sig = skyCloudSig(L, p, elev);
-  if (!S.next && (!S.cur || S.cur.sig !== sig || SKYS.t - S.at > 28)) {
+    sig = skyCloudSig(L, p, elev),
+    first = !S.cur && !S.done && !(SKYS.cloudsIn >= 1);
+  if (!S.next && !S.done && (!S.cur || S.cur.sig !== sig || SKYS.t - S.at > 28)) {
     if (S.cur && S.cur.sig === sig) S.z += 0.35;
     S.next = skyCloudJob(L, S.z, sig);
     S.at = SKYS.t;
   }
-  /* a finished strip fades in over the one shown (the first one fades in from nothing) */
-  if (S.next && skyCloudWork(L, S.next, p, elev, SKYS.still ? Infinity : budget * SKYS.q)) {
-    if (S.done) S.cur = S.done;
-    S.done = S.next;
+  if (S.next && skyCloudWork(L, S.next, p, elev, SKYS.still ? Infinity : first ? budget * 3 : budget * SKYS.q)) {
+    if (first) S.cur = S.next;
+    else {
+      S.done = S.next;
+      S.fade = SKYS.still ? 1 : 0;
+    }
     S.next = null;
-    S.fade = SKYS.still ? 1 : 0;
   }
   return S;
+}
+
+/* The layers the weather has: high wisps, two rows of heaps, the overcast sheet, fog banks. */
+function skyCloudWanted(p) {
+  var a = skyCloudAmounts(p),
+    out = [];
+  if (p.wisps > 0.01) out.push("cirrus");
+  if (a.heaps > 0.01) out.push("far", "near");
+  if (a.sheet > 0.01) out.push("sheet");
+  if (p.fog > 0.01) out.push("fog");
+  return out;
+}
+
+/* How much heaps and overcast sheet the sky has (fog hides the clouds above it). */
+function skyCloudAmounts(p) {
+  return { heaps: skySmooth(0.02, 0.12, p.cloud) * (1 - 0.92 * p.fog), sheet: skySmooth(0.62, 0.92, p.cloud) * (1 - 0.92 * p.fog) };
+}
+
+/* How far a sky's clouds have come in (0 to 1): nothing until every layer the weather has is made, then all of them together over half a second, so a page that opens shows its clouds at once instead of one layer after another (decision D-75). Once in, they stay in. */
+function skyCloudsIn(want, ds) {
+  if (!(SKYS.cloudsIn >= 1)) {
+    var ready = want.every(function (n) {
+      return SKYCS[n] && (SKYCS[n].cur || SKYCS[n].done);
+    });
+    SKYS.cloudsIn = ready ? (SKYS.still ? 1 : Math.min(1, (SKYS.cloudsIn || 0) + ds / 0.5)) : 0;
+  }
+  return SKYS.cloudsIn;
 }
 
 /* Draws one layer at its alpha, moved by the wind (`ox` in strip pixels) and stretched by it, repeated across the width. */
@@ -192,24 +221,25 @@ function skyCloudBig(part, dw, band) {
 /* The clouds: high wisps, two rows of heaps, and the overcast sheet, each as much as the weather has; where the sun hides behind cloud the cloud glows. */
 function skyCloudsDraw(g, sc, w, h, ds, sun) {
   var p = sc.p,
-    /* fog hides the clouds above it */
-    heaps = skySmooth(0.02, 0.12, p.cloud) * (1 - 0.92 * p.fog),
-    sheet = skySmooth(0.62, 0.92, p.cloud) * (1 - 0.92 * p.fog),
-    budget = 9000;
-  if (p.wisps > 0.01) skyCloudLayer("cirrus", p, sc.elev, budget / 3);
-  if (heaps > 0.01) {
-    skyCloudLayer("far", p, sc.elev, budget / 3);
-    skyCloudLayer("near", p, sc.elev, budget / 3);
-  }
-  if (sheet > 0.01) skyCloudLayer("sheet", p, sc.elev, budget / 3);
-  var stretch = 1 + p.wind / 26;
-  skyCloudPaint(g, "cirrus", p.wisps * 0.6, w, h, ds, p, 1 + p.wind / 22);
-  skyCloudPaint(g, "sheet", sheet, w, h, ds, p, stretch);
-  skyCloudPaint(g, "far", heaps * 0.85, w, h, ds, p, stretch);
-  skyCloudPaint(g, "near", heaps, w, h, ds, p, stretch);
+    a = skyCloudAmounts(p),
+    heaps = a.heaps,
+    sheet = a.sheet,
+    budget = 9000,
+    want = skyCloudWanted(p);
+  /* the fog banks are made here too (drawn in skyFogDraw), so they come in with the clouds */
+  want.forEach(function (n) {
+    skyCloudLayer(n, p, sc.elev, n === "fog" ? 3000 : budget / 3);
+  });
+  var into = skyCloudsIn(want, ds),
+    stretch = 1 + p.wind / 26;
+  if (into <= 0) return;
+  skyCloudPaint(g, "cirrus", p.wisps * 0.6 * into, w, h, ds, p, 1 + p.wind / 22);
+  skyCloudPaint(g, "sheet", sheet * into, w, h, ds, p, stretch);
+  skyCloudPaint(g, "far", heaps * 0.85 * into, w, h, ds, p, stretch);
+  skyCloudPaint(g, "near", heaps * into, w, h, ds, p, stretch);
   /* the sun behind cloud: a brighter patch, no disc */
   var up = skySmooth(-4, 6, sc.elev),
-    hidden = up * (1 - p.sunVis) * skySmooth(0.4, 0.8, p.cloud) * (1 - 0.6 * p.fog);
+    hidden = up * (1 - p.sunVis) * skySmooth(0.4, 0.8, p.cloud) * (1 - 0.6 * p.fog) * into;
   if (hidden > 0.02) {
     var gl = g.createRadialGradient(sun.x, sun.y, 0, sun.x, sun.y, sun.hs * 1.4),
       c = skyMix([255, 250, 235], [255, 214, 170], 1 - skySmooth(3, 25, sc.elev));
@@ -238,9 +268,9 @@ function skyFogDraw(g, sc, w, h, ds, sun) {
   veil.addColorStop(1, skyRgb(c1, 0.82 * f));
   g.fillStyle = veil;
   g.fillRect(0, 0, w, h);
-  skyCloudLayer("fog", p, sc.elev, 3000);
+  /* its banks are made with the clouds (skyCloudsDraw) and come in with them */
   var calm = Object.assign({}, p, { windPx: 6 + p.windPx * 0.5 });
-  skyCloudPaint(g, "fog", 0.85 * f, w, h, ds, calm, 1.3);
+  skyCloudPaint(g, "fog", 0.85 * f * (SKYS.cloudsIn || 0), w, h, ds, calm, 1.3);
   var up = skySmooth(-4, 6, sc.elev) * (1 - 0.7 * skySmooth(0.5, 0.95, p.cloud));
   if (up > 0.02) {
     var r0 = Math.max(9, sun.hs * 0.1),
