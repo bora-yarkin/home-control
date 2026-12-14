@@ -379,6 +379,9 @@ test("a line of text is a shape snow settles on: each letter's top holds its own
   assert.equal(s.skyInside(text, 106, 50), true, "inside a letter");
   assert.equal(s.skyInside(text, 113, 50), false, "not between letters");
   assert.equal(s.skyTopAt(text, 113), null);
+  /* a column of the shape is the pixel from its left edge to the next: x 111 to 112 is the first letter's last, x 101 to 102 lies before it */
+  assert.equal(s.skyTopAt(text, 111.5).y, 44, "the middle of the first letter's last column is its top");
+  assert.equal(s.skyTopAt(text, 101.5), null, "the middle of the column before the letter is not on it");
   assert.ok(cap.lim[6] > 0 && cap.lim[13] === 0 && cap.lim[20] > 0, "each letter holds snow, the gap none");
   assert.ok(cap.lim[6] > cap.lim[3], "thickest in the middle of each letter");
   for (let i = 0; i < 300; i++) s.skyLandSnow(text, 100 + Math.random() * 30, { s: 3 });

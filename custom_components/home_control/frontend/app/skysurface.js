@@ -12,8 +12,9 @@ var SKYSF = skySurfaceState();
 /* ---- the shapes (rounded rectangles: a chip is a stadium, a round button a circle) ---- */
 
 /* A shape is a rounded rectangle (a button, chip, tile, card) or a line of text (o.text: for each pixel column the top and bottom of its letters' ink, -1 where there is none), such as the clock, whose letters snow settles on. */
+/* The column of a text shape at x: column i is the pixel from x0 + i to x0 + i + 1 (D-73); -1 where there is no ink. */
 function skyTextAt(o, x) {
-  var i = Math.round(x - o.x0);
+  var i = Math.floor(x - o.x0);
   return i >= 0 && i < o.text.w && o.text.top[i] >= 0 ? i : -1;
 }
 

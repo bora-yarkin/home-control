@@ -202,10 +202,11 @@ test("snow on text lies over each character where the browser draws it (the cloc
         for (let y = 0; y < im.h; y++) if (px < im.w && im.px(px, y) > 128) return true;
         return false;
       });
-      const a = runs(r.shape),
-        b = runs(drawn);
-      assert.equal(a.length, b.length, `${sel} "${r.text}": a run of ink for each character (shape ${JSON.stringify(a)}, drawn ${JSON.stringify(b)})`);
-      a.forEach((run, k) => assert.ok(Math.abs(run[0] - b[k][0]) <= 1 && Math.abs(run[1] - b[k][1]) <= 1, `${sel} "${r.text}": character ${k + 1} lies at ${run} in the shape and is drawn at ${b[k]}`));
+      /* every column with ink in the shape has drawn ink within a pixel of it, and the other way round: a character placed a few pixels off fails on both of its edges (two neighbours a pixel apart may merge into one run, as Linux's fonts draw them) */
+      const near = (on, i) => on[i] || on[i - 1] || on[i + 1];
+      const stray = r.shape.map((v, i) => (v && !near(drawn, i)) || (drawn[i] && !near(r.shape, i))).flatMap((v, i) => (v ? [i] : []));
+      assert.ok(drawn.some(Boolean) && r.shape.some(Boolean), `${sel}: ink in both`);
+      assert.deepEqual(stray, [], `${sel} "${r.text}": ink in one and not within a pixel in the other at columns ${stray} (shape ${JSON.stringify(runs(r.shape))}, drawn ${JSON.stringify(runs(drawn))})`);
       if (sel === "#clk") await browser.evaluate(`(() => { document.querySelectorAll(".hsky, .hskytop").forEach((c) => (c.style.visibility = "")); SKYI.hdr.s.still = false; })()`);
     }
   }));
