@@ -2,6 +2,14 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semantic versioning](https://semver.org/).
 
+## [0.52.2] - 2026-12-14
+
+The header's sky when the dashboard opens (decision D-75).
+
+### Fixed
+
+- **The header's sky built up in steps when the dashboard opened**: each layer of cloud appeared on its own and faded in over five seconds, and then jumped to full strength while a second copy of it faded in on top. The first clouds are now made three times as fast and come in together, all layers at once, within about half a second (about a second on a slow tablet). Fog banks come in with them.
+
 ## [0.52.1] - 2026-12-14
 
 The weather popup after the owner's first look at 0.52.0 (decisions D-73, D-74).

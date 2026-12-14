@@ -526,3 +526,53 @@ test("a sky that starts over (the weather popup's) has no snow on its controls a
   s.skyCapsSync(p, -10);
   assert.equal(sum(s.SKYSF.caps[0]), 0, "the popup: its snow starts from nothing");
 });
+
+/* The cloud strips of a sky made without a screen: a canvas that only holds its pixels. */
+function cloudWorld() {
+  const s = skyFns();
+  s.document.createElement = () => ({ width: 0, height: 0, getContext: () => ({ createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {} }) });
+  s.skyUse(s.skyInstance("hdr"));
+  s.SKYS.t = 0;
+  s.SKYS.q = 1;
+  return s;
+}
+
+test("a sky's first clouds come in together, once every layer the weather has is made, each at full strength: not one layer after another, each fading in over seconds and then snapping to full", () => {
+  const s = cloudWorld();
+  const p = s.skyScene(model({ cond: "cloudy", cloud: 0.85, wind: 8 }), 25);
+  const want = s.skyCloudWanted(p);
+  assert.ok(want.length >= 3, `an overcast windy sky has several layers (${want})`);
+  let frame = 0,
+    shown = -1,
+    into = 0;
+  for (; frame < 300 && into < 1; frame++) {
+    for (const n of want) s.skyCloudLayer(n, p, 25, 3000);
+    into = s.skyCloudsIn(want, 0.032);
+    if (into > 0 && shown < 0) {
+      shown = frame;
+      for (const n of want) assert.ok(s.SKYCS[n].cur, `${n} is made when the clouds start to show`);
+    }
+  }
+  assert.ok(shown > 0, "no cloud shows while the first ones are being made");
+  assert.ok((frame - shown) * 0.032 <= 0.7, `then they come in together, in about half a second (${((frame - shown) * 0.032).toFixed(2)} s)`);
+  assert.ok(shown <= 12, `and soon: the first strips are made faster than later ones (${shown} frames)`);
+  for (const n of want) {
+    const S = s.SKYCS[n];
+    assert.ok(S.cur && !S.done && !S.next, `${n}: its first strip is the one shown, at full strength, and no second one is made at once`);
+  }
+});
+
+test("a cloud layer that appears later (the weather changed) fades in from nothing, and a strip fading in is not replaced half-way, which snapped the one before it to full", () => {
+  const s = cloudWorld();
+  s.SKYS.cloudsIn = 1;
+  const p = s.skyScene(model({ cond: "cloudy", cloud: 0.85, wind: 8 }), 25);
+  let S;
+  for (let i = 0; i < 100 && !(S && (S.done || S.cur)); i++) S = s.skyCloudLayer("near", p, 25, 3000);
+  assert.ok(S.done && !S.cur && S.fade === 0, "the new layer fades in from nothing");
+  const strip = S.done;
+  for (let i = 0; i < 60; i++) {
+    s.skyCloudLayer("near", p, 25, 3000);
+    assert.equal(S.next, null, `nothing new is made while it fades in (frame ${i})`);
+    assert.ok(S.done === strip && !S.cur, `and it is not snapped to full by a newer strip (frame ${i})`);
+  }
+});

@@ -37,7 +37,7 @@ var SKYP = (function () {
 
 /* The state of one sky. The engine can draw several (the header's, the weather popup's): each has its own state, its particles (skyfall.js), what lies on its controls (skysurface.js) and its clouds (skyclouds.js), and skyUse makes one of them the one SKYS, SKYF, SKYSF and SKYCS name while it is drawn. */
 function skyNewState() {
-  return { host: null, cv: null, top: null, last: 0, lastTop: 0, t: 0, tt: 0, dt: 0, scene: null, w: 0, h: 0, stage: 0, q: 1, cost: 0, stars: [], shoot: null, shootAt: 5, strikes: [], strikeAt: 2, sheet: null, flash: 0, shapes: [], shapesAt: 0, still: false };
+  return { host: null, cv: null, top: null, last: 0, lastTop: 0, t: 0, tt: 0, dt: 0, cloudsIn: 0, scene: null, w: 0, h: 0, stage: 0, q: 1, cost: 0, stars: [], shoot: null, shootAt: 5, strikes: [], strikeAt: 2, sheet: null, flash: 0, shapes: [], shapesAt: 0, still: false };
 }
 
 /* The skies shown now, by name ("hdr" the header's, "pop" the weather popup's), and the one loop that draws them. */
@@ -85,8 +85,11 @@ function skyUnwatch() {
 function skyInstance(key) {
   if (SKYI[key]) return SKYI[key];
   /* another sky (the weather popup's) shows the header's weather: it starts with the clouds the header has made (decision D-73) */
-  var cs = key !== "hdr" && SKYI.hdr ? skyCloudsCopy(SKYI.hdr.cs) : {};
-  return (SKYI[key] = { key: key, s: skyNewState(), f: skyFallState(), sf: skySurfaceState(), cs: cs });
+  var cs = key !== "hdr" && SKYI.hdr ? skyCloudsCopy(SKYI.hdr.cs) : {},
+    s = skyNewState();
+  /* clouds the header has brought in are in from the first frame (D-75) */
+  if (Object.keys(cs).length && SKYI.hdr.s.cloudsIn >= 1) s.cloudsIn = 1;
+  return (SKYI[key] = { key: key, s: s, f: skyFallState(), sf: skySurfaceState(), cs: cs });
 }
 
 function skyUse(inst) {
