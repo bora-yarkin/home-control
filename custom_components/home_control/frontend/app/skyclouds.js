@@ -79,6 +79,17 @@ function skyCloudPixel(L, x, y, z, p, light) {
   return [a, col[0], col[1], col[2]];
 }
 
+/* The clouds another sky has made, for a new sky of the same weather (the weather popup's, over the header's): its newest strips, shown at once where the other sky has them, so the new sky is whole from its first frame instead of making each strip a few rows a frame and fading it in (decision D-73). The strips are only read; each sky keeps its own state and makes its own next strips. */
+function skyCloudsCopy(from) {
+  var out = {};
+  Object.keys(from || {}).forEach(function (name) {
+    var S = from[name],
+      strip = S && (S.done || S.cur);
+    if (strip) out[name] = { cur: strip, next: null, done: null, fade: 1, ox: S.ox, z: S.z, at: 0 };
+  });
+  return out;
+}
+
 /* Makes up to `budget` pixels of a strip that is being made; true when it is done. */
 function skyCloudWork(L, job, p, elev, budget) {
   var d = job.id.data,

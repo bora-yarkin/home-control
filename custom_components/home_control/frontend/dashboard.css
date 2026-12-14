@@ -1295,7 +1295,8 @@ body.hcomp .hdr .hstin{padding-top:8px}
 .wxsrc:empty{display:none}
 @media(max-width:430px){.wxday{grid-template-columns:44px 26px minmax(0,1fr) 30px minmax(40px,1.2fr) 30px;column-gap:8px}}
 /* The weather popup's hours: a strip that scrolls sideways, an hour a column. */
-.wxhours{display:flex;gap:2px;overflow-x:auto;padding:10px 8px;margin-bottom:var(--sp-l);border-radius:var(--r-row);scrollbar-width:none;scroll-snap-type:x proximity;overscroll-behavior-x:contain}
+/* the space above the hours is the line kept under them for rain or snow (.wxhp and the gap before it) plus the padding below, so the hours sit in the middle (D-73) */
+.wxhours{display:flex;gap:2px;overflow-x:auto;padding:calc(14px + 1.3 * var(--fs-xs)) 8px 10px;margin-bottom:var(--sp-l);border-radius:var(--r-row);scrollbar-width:none;scroll-snap-type:x proximity;overscroll-behavior-x:contain}
 .wxhours::-webkit-scrollbar{display:none}
 .wxhours>.pill{flex:1}
 .wxh{flex:0 0 auto;min-width:54px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:2px;scroll-snap-align:start}
@@ -1315,6 +1316,8 @@ body.hcomp .hdr .hstin{padding-top:8px}
 .wxfront{position:absolute;left:0;top:0;width:100%;z-index:2;pointer-events:none}
 .wxfront canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .wxsheet:has(.wxsky.on) .sh-t.pane{background:none!important;border-color:transparent!important;box-shadow:none!important}
+/* with no bar around it the title is set further from the popup's rounded top edge (D-73) */
+.wxsheet:has(.wxsky.on) .sh-h{padding-top:12px}
 .wxsheet:has(.wxsky.on){--ink:#f5f7fa;--ink2:rgba(245,247,250,.8);color:var(--ink)}
 .wxsheet:has(.wxsky.on) .pane{background:rgba(10,14,24,.42)!important;border-color:rgba(255,255,255,.16)!important}
 .wxsheet:has(.wxsky.on) .wxnt,.wxsheet:has(.wxsky.on) .sep,.wxsheet:has(.wxsky.on) .wxsrc{text-shadow:0 1px 2px rgba(0,0,0,.4),0 1px 10px rgba(0,0,0,.35)}

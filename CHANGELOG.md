@@ -2,6 +2,22 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semantic versioning](https://semver.org/).
 
+## [0.52.1] - 2026-12-14
+
+The weather popup after the owner's first look at 0.52.0 (decisions D-73, D-74).
+
+### Changed
+
+- **Next 5 days**: the days are today and the five after it, six rows.
+- The strip of the next 24 hours has as much space above the hours as below them, so it looks centred; the amount of rain or snow, when an hour has one, sits under its temperature as before.
+- The popup's title sits further from its top edge, now that it has no bar around it.
+- **Snow in the weather popup starts over each time it opens**: none at first, then what falls on it while it is open. Before, it opened with what would have settled since the snow began. The round icon by its title collects snow too.
+
+### Fixed
+
+- **The weather popup's sky built up in steps as it opened**, cloud layer after cloud layer, and opening it was slow on a tablet: the popup made its clouds from scratch a few rows a frame and faded each in over five seconds. It now starts with the clouds the header's sky has already made, whole from its first frame.
+- **Snow on the clock's digits sat a few pixels to their left**, and the snow on the weather popup's temperature floated a pixel above the minus with a dark line between them. Snow on text is now placed over each character where the browser draws it and rests on its ink.
+
 ## [0.52.0] - 2026-12-13
 
 Handles of the page editor (decision D-64); the weather popup (D-65, D-68); a sky that emulates the real weather (D-66 to D-72).

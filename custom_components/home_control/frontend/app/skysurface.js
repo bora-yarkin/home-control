@@ -12,8 +12,9 @@ var SKYSF = skySurfaceState();
 /* ---- the shapes (rounded rectangles: a chip is a stadium, a round button a circle) ---- */
 
 /* A shape is a rounded rectangle (a button, chip, tile, card) or a line of text (o.text: for each pixel column the top and bottom of its letters' ink, -1 where there is none), such as the clock, whose letters snow settles on. */
+/* The column of a text shape at x: column i is the pixel from x0 + i to x0 + i + 1 (D-73); -1 where there is no ink. */
 function skyTextAt(o, x) {
-  var i = Math.round(x - o.x0);
+  var i = Math.floor(x - o.x0);
   return i >= 0 && i < o.text.w && o.text.top[i] >= 0 ? i : -1;
 }
 
@@ -151,11 +152,12 @@ function skyCapDeposit(c, i, size) {
 }
 
 /* A new cap for a shape. If it has been snowing a while when the page opens, the snow that would lie there by now is dropped on it as flakes at random places. */
-function skyCapNew(o, p, elev, now) {
+function skyCapNew(o, p, elev, now, fresh) {
   var n = Math.max(2, Math.round(o.w)),
     c = { el: o.el, key: o.key, o: o, n: n, h: new Float32Array(n), stick: new Float32Array(n), seed: Math.random() * 50 };
   skyCapShape(c);
-  if (p.snow > 0) {
+  /* a page opened while it snows shows what would have settled since the snow began; a sky that starts over (the weather popup's, each time it opens: D-74) starts from nothing */
+  if (p.snow > 0 && !fresh) {
     var r = skyCapRates(p, elev),
       mins = p.since ? Math.max(0, (now - p.since) / 60000) : 3,
       want = Math.max(0, r.accum - r.melt) * Math.min(mins, 240) * o.w * 0.5,
@@ -212,7 +214,7 @@ function skyCapsSync(p, elev) {
   });
   var now = Date.now();
   shapes.forEach(function (o, i) {
-    if (!taken[i]) keep.push(skyCapNew(o, p, elev, now));
+    if (!taken[i]) keep.push(skyCapNew(o, p, elev, now, !!(SKYS.host && SKYS.host.fresh)));
   });
   SKYSF.caps = keep;
   /* drops, their splashes and fresh flakes on a control move with it, and go with it */
@@ -549,6 +551,19 @@ function skyCapDraw(g, c, bright, wet, sunlit) {
     cv.height = Math.ceil(ih * dpr);
     cg = cv.getContext("2d");
     cg.setTransform(dpr, 0, 0, dpr, -ix * dpr, -iy * dpr);
+    /* on a character the snow lies on its ink: a packed layer along its top, reaching into its soft edge, so no sky shows between the snow and the character (D-73); the grains lie on it */
+    if (o.text) {
+      cg.fillStyle = "rgb(238,244,255)";
+      for (var b0 = 0; b0 < c.n; b0++) {
+        var db = hs[b0];
+        if (db < 0.3) continue;
+        var bx = c.x0 + (b0 + 0.5) * c.dx,
+          bt = skyTopAt(o, bx);
+        if (!bt) continue;
+        var band = Math.min(db, 1.2);
+        cg.fillRect(bx - c.dx / 2, bt.y - band, c.dx, band + 1);
+      }
+    }
     for (var j = 0; j < c.n; j++) {
       var d = hs[j];
       if (d < 0.3) continue;
