@@ -2,7 +2,7 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semantic versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.52.1] - 2026-12-14
 
 The weather popup after the owner's first look at 0.52.0 (decisions D-73, D-74).
 
