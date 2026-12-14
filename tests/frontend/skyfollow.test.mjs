@@ -92,8 +92,16 @@ test("in the weather popup the snow on the cards scrolls with them before the sk
       await wait(600);
       if (!SKYI.pop) return { error: "the popup's sky did not start or stopped: " + t1 + " then " + state() };
       const sh = document.querySelector(".sheet"), cv = SKYI.pop.s.top, days = sh.querySelector(".wxdays");
+      /* the piles filled, then two draws of what lies on the cards: counted, not assumed from two frames (on a slow machine a frame can pass without the sky drawing, and the popup's piles start empty) */
+      let draws = 0;
+      const drawTop = window.skyDrawTop;
+      window.skyDrawTop = function () {
+        draws++;
+        return drawTop.apply(this, arguments);
+      };
       for (const c of SKYI.pop.sf.caps) c.h.set(c.lim);
-      await frame(); await frame();
+      for (let i = 0; i < 60 && draws < 2; i++) await frame();
+      window.skyDrawTop = drawTop;
       /* the lowest card, below the fold: its snow is drawn on the canvas, at its top */
       const low = [...sh.querySelectorAll(".wxgrid .gb")].pop(), dpr = cv.width / cv.clientWidth;
       const lowTop = low.getBoundingClientRect().top - cv.getBoundingClientRect().top, lowLeft = low.getBoundingClientRect().left - cv.getBoundingClientRect().left;
@@ -104,8 +112,15 @@ test("in the weather popup the snow on the cards scrolls with them before the sk
       const shapes = SKYI.pop.s.shapes || [], cap = SKYI.pop.sf.caps.find((c) => c.o && c.o.el === low), all = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data;
       let lit = 0;
       for (let i = 3; i < all.length; i += 4) if (all[i] > 60) lit++;
-      const seen = { caps: SKYI.pop.sf.caps.length, shapes: shapes.length, cap: cap ? { drawn: shapes.indexOf(cap.o) >= 0, deep: Math.max(...cap.h), lim: Math.max(...cap.lim), cy: Math.round(cap.o.cy), w: Math.round(cap.o.w) } : null,
-        lowTop: Math.round(lowTop), lowLeft: Math.round(lowLeft), canvas: [cv.width, cv.height], dpr, skyH: SKYI.pop.s.h, lit, q: SKYI.pop.s.q };
+      /* where snow is in the card's columns, if not at its top */
+      const band = cv.getContext("2d").getImageData(Math.round(lowLeft * dpr), 0, Math.round(low.offsetWidth * dpr), cv.height).data, rows = [];
+      for (let y = 0; y < cv.height; y++) {
+        let n = 0;
+        for (let x = 0; x < Math.round(low.offsetWidth * dpr); x++) if (band[(y * Math.round(low.offsetWidth * dpr) + x) * 4 + 3] > 60) n++;
+        if (n > 20) rows.push(y);
+      }
+      const seen = { draws, caps: SKYI.pop.sf.caps.length, shapes: shapes.length, cap: cap ? { drawn: shapes.indexOf(cap.o) >= 0, deep: Math.max(...cap.h), lim: Math.max(...cap.lim), cy: Math.round(cap.o.cy), h: Math.round(cap.o.h), w: Math.round(cap.o.w) } : null,
+        lowTop: Math.round(lowTop), lowH: low.offsetHeight, lowLeft: Math.round(lowLeft), canvas: [cv.width, cv.height], dpr, skyH: SKYI.pop.s.h, lit, q: SKYI.pop.s.q, snowRowsInCardColumns: rows.length ? [rows[0], rows[rows.length - 1], rows.length] : [] };
       const below = low.getBoundingClientRect().top > sh.getBoundingClientRect().bottom;
       /* no more drawing: scroll, and see what moved */
       SKYI.pop.s.still = true;
