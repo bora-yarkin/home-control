@@ -729,7 +729,7 @@ function skyStop(key) {
 }
 
 /* Shows a sky for a scene { m: the weather model (weather.js), elev: the sun's height } on a layer; it moves while it is shown and stands still with reduced motion.
-   o.key names the sky ("hdr" by default); o.el is its host element (the layer's parent by default), o.sel the controls in it that things land on (the header's buttons, chips and tiles by default, "" none) and o.text the lines of text that snow settles on (the header's clock by default); o.front is the box the canvas of what lies on the controls goes in (the host by default); o.scroll says the host scrolls and o.front is inside its content, as tall as it is made (a popup): what lies on the cards is drawn there and scrolls with them. */
+   o.key names the sky ("hdr" by default); o.el is its host element (the layer's parent by default), o.sel the controls in it that things land on (the header's buttons, chips and tiles by default, "" none) and o.text the lines of text that snow settles on (the header's clock by default); o.front is the box the canvas of what lies on the controls goes in (the host by default); o.scroll says the host scrolls and o.front is inside its content, as tall as it is made (a popup): what lies on the cards is drawn there and scrolls with them; o.fresh says the snow on its controls starts from nothing instead of from what would have settled since the snow began (the weather popup, each time it opens: D-74). */
 function skyShow(layer, scene, o) {
   o = o || {};
   skyUse(skyInstance(o.key || "hdr"));
@@ -739,7 +739,7 @@ function skyShow(layer, scene, o) {
     layer.appendChild(cv);
   }
   var hd = o.el || layer.parentNode;
-  SKYS.host = { el: hd, sel: o.sel === undefined ? ".rnd, .hchip, .gb" : o.sel, text: o.text === undefined ? "#clk" : o.text, scroll: !!o.scroll };
+  SKYS.host = { el: hd, sel: o.sel === undefined ? ".rnd, .hchip, .gb" : o.sel, text: o.text === undefined ? "#clk" : o.text, scroll: !!o.scroll, fresh: !!o.fresh };
   skyWatch(hd);
   if (!SKYS.top || !SKYS.top.isConnected) {
     SKYS.top = document.createElement("canvas");

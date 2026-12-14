@@ -209,3 +209,43 @@ test("snow on text lies over each character where the browser draws it (the cloc
       if (sel === "#clk") await browser.evaluate(`(() => { document.querySelectorAll(".hsky, .hskytop").forEach((c) => (c.style.visibility = "")); SKYI.hdr.s.still = false; })()`);
     }
   }));
+
+test("the weather popup's title icon collects snow, and a popup closed and opened again starts its snow over", { timeout: 120000, skip: SKIP }, () =>
+  run(async (browser, base) => {
+    await snowing(browser, base, 1280, 800);
+    const r = await browser.evaluate(`(async () => {
+      const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+      const frame = () => new Promise((res) => requestAnimationFrame(res));
+      /* what each new pile holds the moment it is made, before any flake lands on it */
+      const made = [], make = window.skyCapNew;
+      window.skyCapNew = function () {
+        const c = make.apply(this, arguments);
+        made.push(c.h.reduce((a, b) => a + b, 0));
+        return c;
+      };
+      const open = async () => {
+        made.length = 0;
+        showPopup("weather:weather.showcase_home", true);
+        for (let i = 0; i < 150 && !(SKYI.pop && SKYI.pop.sf.caps.length > 3); i++) await wait(100);
+        await frame();
+        return made.slice();
+      };
+      const first = await open();
+      const icon = document.querySelector(".wxsheet .sh-t .ic");
+      const onIcon = !!SKYI.pop.sf.caps.find((c) => c.o && c.o.el === icon);
+      for (const c of SKYI.pop.sf.caps) c.h.set(c.lim);
+      closeSheet();
+      for (let i = 0; i < 50 && SKYI.pop; i++) await wait(100);
+      const gone = !SKYI.pop;
+      const again = await open();
+      /* the header's sky, for comparison: a page opened during this snowfall shows what has settled since it began */
+      const header = SKYI.hdr.sf.caps.map((c) => c.h.reduce((a, b) => a + b, 0));
+      window.skyCapNew = make;
+      return { first, again, onIcon, gone, header };
+    })()`);
+    assert.ok(r.onIcon, "the round icon by the title has a pile of its own");
+    assert.ok(r.first.length > 3 && r.first.every((v) => v === 0), `the popup's piles start with no snow (${r.first.map((v) => v.toFixed(0))})`);
+    assert.ok(r.gone, "closing the popup ends its sky");
+    assert.ok(r.again.length > 3 && r.again.every((v) => v === 0), `opened again, its piles start over (${r.again.map((v) => v.toFixed(0))})`);
+    assert.ok(r.header.some((v) => v > 0), "the header's own snow is kept");
+  }));

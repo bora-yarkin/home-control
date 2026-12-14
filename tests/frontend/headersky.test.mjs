@@ -504,3 +504,22 @@ test("the weather popup's sky starts with the clouds the header's sky has made: 
   delete s.SKYI.hdr;
   assert.deepEqual(Object.keys(s.skyInstance("pop").cs), [], "without the header's sky the popup makes its own");
 });
+
+test("a sky that starts over (the weather popup's) has no snow on its controls at first, while a page opened during a snowfall shows what has settled since it began", () => {
+  const { s } = snowWorld(5);
+  const p = s.skyScene(model({ cond: "snowy", cloud: 0.9, snow: 1, temp: -3, since: Date.now() - 90 * 60000 }), -10);
+  const chip = { cx: 200, cy: 50, w: 100, h: 28, r: 14, el: {}, key: "n:chip" };
+  const sum = (c) => c.h.reduce((a, b) => a + b, 0);
+  s.SKYS.host = { el: {}, fresh: false };
+  s.SKYS.shapes = [chip];
+  s.SKYSF.caps = [];
+  s.SKYSF.shapes = null;
+  s.skyCapsSync(p, -10);
+  assert.ok(sum(s.SKYSF.caps[0]) > 20, "the header: snow that would have settled in an hour and a half");
+  s.SKYS.host = { el: {}, fresh: true };
+  s.SKYS.shapes = [{ ...chip, el: {} }];
+  s.SKYSF.caps = [];
+  s.SKYSF.shapes = null;
+  s.skyCapsSync(p, -10);
+  assert.equal(sum(s.SKYSF.caps[0]), 0, "the popup: its snow starts from nothing");
+});

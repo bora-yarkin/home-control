@@ -151,11 +151,12 @@ function skyCapDeposit(c, i, size) {
 }
 
 /* A new cap for a shape. If it has been snowing a while when the page opens, the snow that would lie there by now is dropped on it as flakes at random places. */
-function skyCapNew(o, p, elev, now) {
+function skyCapNew(o, p, elev, now, fresh) {
   var n = Math.max(2, Math.round(o.w)),
     c = { el: o.el, key: o.key, o: o, n: n, h: new Float32Array(n), stick: new Float32Array(n), seed: Math.random() * 50 };
   skyCapShape(c);
-  if (p.snow > 0) {
+  /* a page opened while it snows shows what would have settled since the snow began; a sky that starts over (the weather popup's, each time it opens: D-74) starts from nothing */
+  if (p.snow > 0 && !fresh) {
     var r = skyCapRates(p, elev),
       mins = p.since ? Math.max(0, (now - p.since) / 60000) : 3,
       want = Math.max(0, r.accum - r.melt) * Math.min(mins, 240) * o.w * 0.5,
@@ -212,7 +213,7 @@ function skyCapsSync(p, elev) {
   });
   var now = Date.now();
   shapes.forEach(function (o, i) {
-    if (!taken[i]) keep.push(skyCapNew(o, p, elev, now));
+    if (!taken[i]) keep.push(skyCapNew(o, p, elev, now, !!(SKYS.host && SKYS.host.fresh)));
   });
   SKYSF.caps = keep;
   /* drops, their splashes and fresh flakes on a control move with it, and go with it */

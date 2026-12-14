@@ -4,13 +4,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
-The weather popup after the owner's first look at 0.52.0 (decision D-73).
+The weather popup after the owner's first look at 0.52.0 (decisions D-73, D-74).
 
 ### Changed
 
 - **Next 5 days**: the days are today and the five after it, six rows.
 - The strip of the next 24 hours has as much space above the hours as below them, so it looks centred; the amount of rain or snow, when an hour has one, sits under its temperature as before.
 - The popup's title sits further from its top edge, now that it has no bar around it.
+- **Snow in the weather popup starts over each time it opens**: none at first, then what falls on it while it is open. Before, it opened with what would have settled since the snow began. The round icon by its title collects snow too.
 
 ### Fixed
 

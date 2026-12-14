@@ -142,7 +142,8 @@ function wxPopupSky(sh) {
         return;
       }
       layer.classList.add("on");
-      skyShow(layer, { m: m, elev: elev }, { key: "pop", el: sh, sel: ".wxhours, .wxdays, .wxgrid .gb, .sh-h .rnd", text: ".wxnt b", front: front, scroll: true });
+      /* snow settles on the cards, the round buttons and the icon by the title, and the temperature; each opening starts with none (D-74) */
+      skyShow(layer, { m: m, elev: elev }, { key: "pop", el: sh, sel: ".wxhours, .wxdays, .wxgrid .gb, .sh-h .rnd, .sh-t .ic", text: ".wxnt b", front: front, scroll: true, fresh: true });
     },
     stop: function () {
       if (ro) ro.disconnect();
