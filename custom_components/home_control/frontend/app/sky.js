@@ -74,11 +74,58 @@ function skyWatch(hd) {
     st.resize = new ResizeObserver(stale);
     st.resize.observe(hd);
   }
+  /* what moves by an animation or a transition changes no element: a popup's content rises 10 px into place as it opens (.sheet>div:last-child>*, "rise"). While anything in the host moves its place or size, the controls are measured every frame (skyMoving, D-75). Fades, colours, endless shimmers and the sky's own layers do not move controls. */
+  var moving = new Map(),
+    shifts = /transform|translate|scale|top|left|right|bottom|inset|margin|padding|height|width/;
+  function own(el) {
+    return !el || el.nodeType !== 1 || (el.closest && el.closest(".hsky, .hskytop, .wxpin, .wxfront"));
+  }
+  function begin(e) {
+    var el = e.target;
+    if (own(el)) return;
+    if (e.type === "transitionrun" ? !shifts.test(e.propertyName) : getComputedStyle(el).animationIterationCount === "infinite") return;
+    moving.set(el, (moving.get(el) || 0) + 1);
+    stale();
+  }
+  function end(e) {
+    var n = moving.get(e.target);
+    if (n === undefined) return;
+    if (n > 1) moving.set(e.target, n - 1);
+    else moving.delete(e.target);
+    stale();
+  }
+  st.moving = moving;
+  st.movers = [
+    ["animationstart", begin],
+    ["transitionrun", begin],
+    ["animationend", end],
+    ["animationcancel", end],
+    ["transitionend", end],
+    ["transitioncancel", end],
+  ];
+  st.movers.forEach(function (m) {
+    hd.addEventListener(m[0], m[1]);
+  });
+}
+
+/* Whether something in the host is moving now; an element that left the page mid-way no longer counts. */
+function skyMoving() {
+  var m = SKYS.moving;
+  if (!m || !m.size) return false;
+  m.forEach(function (n, el) {
+    if (!el.isConnected) m.delete(el);
+  });
+  return m.size > 0;
 }
 
 function skyUnwatch() {
   if (SKYS.watch) SKYS.watch.disconnect();
   if (SKYS.resize) SKYS.resize.disconnect();
+  if (SKYS.movers && SKYS.watchEl)
+    SKYS.movers.forEach(function (m) {
+      SKYS.watchEl.removeEventListener(m[0], m[1]);
+    });
+  SKYS.movers = SKYS.moving = null;
   SKYS.watch = SKYS.resize = SKYS.watchEl = null;
 }
 

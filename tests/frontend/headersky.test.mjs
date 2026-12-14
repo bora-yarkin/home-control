@@ -440,7 +440,7 @@ test("the sky measures its controls again as soon as its host changes (a button 
     }
   };
   s.skyUse(s.skyInstance("hdr"));
-  const host = {};
+  const host = { addEventListener() {}, removeEventListener() {} };
   s.skyWatch(host);
   const w = watchers[0];
   assert.ok(w && w.on && w.el === host && w.opts.subtree && w.opts.childList && w.opts.characterData, "the whole host is watched");
@@ -575,4 +575,33 @@ test("a cloud layer that appears later (the weather changed) fades in from nothi
     assert.equal(S.next, null, `nothing new is made while it fades in (frame ${i})`);
     assert.ok(S.done === strip && !S.cur, `and it is not snapped to full by a newer strip (frame ${i})`);
   }
+});
+
+test("while something in the host moves by an animation or a transition (a popup's content rising into place), its controls are measured again every frame; a fade, a colour or an endless shimmer does not count, and what leaves the page stops counting", () => {
+  const s = skyFns();
+  const on = {};
+  const host = { addEventListener: (type, fn) => (on[type] = fn), removeEventListener: (type) => delete on[type] };
+  s.getComputedStyle = (el) => ({ animationIterationCount: el.endless ? "infinite" : "1" });
+  s.skyUse(s.skyInstance("hdr"));
+  s.skyWatch(host);
+  const card = { nodeType: 1, isConnected: true, closest: () => null },
+    shimmer = { nodeType: 1, isConnected: true, closest: () => null, endless: true },
+    layer = { nodeType: 1, isConnected: true, closest: (sel) => (/wxpin/.test(sel) ? {} : null) };
+  assert.ok(on.animationstart && on.animationend && on.transitionrun && on.transitionend, "animations and transitions in the host are listened to");
+  on.animationstart({ type: "animationstart", target: card, animationName: "rise" });
+  assert.equal(s.skyMoving(), true, "a card rising into place moves");
+  on.animationend({ type: "animationend", target: card, animationName: "rise" });
+  assert.equal(s.skyMoving(), false, "and stops when its animation ends");
+  assert.equal(s.SKYS.shapesStale, true, "where it ended is measured");
+  on.animationstart({ type: "animationstart", target: shimmer, animationName: "slsh" });
+  on.transitionrun({ type: "transitionrun", target: card, propertyName: "opacity" });
+  on.transitionrun({ type: "transitionrun", target: card, propertyName: "background-color" });
+  on.animationstart({ type: "animationstart", target: layer, animationName: "fade" });
+  assert.equal(s.skyMoving(), false, "an endless shimmer, a fade, a colour and the sky's own layer do not move controls");
+  on.transitionrun({ type: "transitionrun", target: card, propertyName: "transform" });
+  assert.equal(s.skyMoving(), true, "a transform does");
+  card.isConnected = false;
+  assert.equal(s.skyMoving(), false, "a card that left the page mid-way no longer counts");
+  s.skyUnwatch();
+  assert.equal(on.animationstart, undefined, "nothing is listened to once the sky stops");
 });

@@ -265,3 +265,26 @@ test("the weather popup's title icon collects snow, and a popup closed and opene
     assert.ok(r.again.length > 3 && r.again.every((v) => v === 0), `opened again, its piles start over (${r.again.map((v) => v.toFixed(0))})`);
     assert.ok(r.header.some((v) => v > 0), "the header's own snow is kept");
   }));
+
+test("while the weather popup's content rises into place as it opens, the snow's idea of where each card is follows the card every frame", { timeout: 120000, skip: SKIP }, () =>
+  run(async (browser, base) => {
+    await snowing(browser, base, 1280, 800);
+    const r = await browser.evaluate(`(async () => {
+      const t0 = performance.now(), off = [];
+      showPopup("weather:weather.showcase_home", true);
+      const sh = document.querySelector(".sheet");
+      /* after the sky has drawn in a frame: the card's top where the browser has it, against the shape the snow uses */
+      const drawTop = window.skyDrawTop;
+      window.skyDrawTop = function () {
+        const out = drawTop.apply(this, arguments);
+        const low = [...sh.querySelectorAll(".wxgrid .gb")].pop(), o = SKYI.pop && low && SKYI.pop.s.shapes.find((x) => x.el === low);
+        if (o) off.push(Math.round(Math.abs(low.getBoundingClientRect().top - sh.getBoundingClientRect().top - (o.cy - o.h / 2)) * 10) / 10);
+        return out;
+      };
+      await new Promise((res) => setTimeout(res, 600));
+      window.skyDrawTop = drawTop;
+      return { off, frames: off.length };
+    })()`);
+    assert.ok(r.frames > 5, `the sky drew while the popup opened (${r.frames} frames)`);
+    assert.ok(Math.max(...r.off) <= 2, `the card's shape is within 2 px of the card in every frame (${r.off.join(", ")})`);
+  }));

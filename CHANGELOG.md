@@ -4,11 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [0.52.2] - 2026-12-14
 
-The header's sky when the dashboard opens (decision D-75).
+The header's sky when the dashboard opens, and the snow in the weather popup as it opens (decisions D-75, D-76).
 
 ### Fixed
 
 - **The header's sky built up in steps when the dashboard opened**: each layer of cloud appeared on its own and faded in over five seconds, and then jumped to full strength while a second copy of it faded in on top. The first clouds are now made three times as fast and come in together, all layers at once, within about half a second (about a second on a slow tablet). Fog banks come in with them.
+- **Snow sat up to 10 pixels below the weather popup's cards while it opened**: the popup's content rises into place as it opens, and the snow did not follow it until it next measured the cards (half a second, longer on a slow tablet). While anything in the header or a popup moves by an animation, the snow now follows it every frame.
 
 ## [0.52.1] - 2026-12-14
 

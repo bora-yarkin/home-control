@@ -874,6 +874,7 @@ function skyDrawTop(ds) {
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.clearRect(0, 0, cv.width, cv.height);
   /* a host that changed or moved (a button hidden, a popup scrolled) is measured again before its snow is drawn, and the snow is drawn from where the host's corner is on the canvas, in the same frame */
+  if (skyMoving()) SKYS.shapesStale = true;
   if (SKYS.shapesStale) skyShapesFresh(SKYS.t);
   var hr = host && host.el ? host.el.getBoundingClientRect() : null,
     cr = cv.getBoundingClientRect();
