@@ -170,13 +170,14 @@ test("the popup shows only the details the entity gives, in its own units, wind 
   assert.equal(plain(tr.wxDetails("weather.home"))[1][1], "9,5 km");
 });
 
-test("the next days start today, are at most 7, and each low-to-high bar lies inside the week's range", () => {
+test("the next days are today and the 7 after it, at most 8, and each low-to-high bar lies inside the week's range", () => {
   const w = popupWorld(w1("sunny"));
   const day = (i, hi, lo) => ({ datetime: new Date(Date.UTC(2030, 0, 9 + i, 12)).toISOString(), temperature: hi, templow: lo, condition: "sunny" });
   const list = [day(0, 9, 1), day(1, 10, 2), day(2, 7, -3), day(3, 12, 4), day(4, 8, 0), day(5, 11, 3), day(6, 6, 6), day(7, 9, 1), day(8, 9, 1), day(9, 9, 1)];
   const days = plain(w.wxDays(list, Date.UTC(2030, 0, 10, 8)));
-  assert.equal(days.length, 7, "yesterday is left out, at most seven");
+  assert.equal(days.length, 8, "yesterday is left out; today and seven more");
   assert.equal(days[0].hi, 10);
+  assert.equal(days[7].t, Date.UTC(2030, 0, 17, 12), "the last is a week after today");
   for (const d of days) assert.ok(d.from >= 0 && d.to <= 1 && d.from <= d.to);
   assert.equal(days.find((d) => d.lo === -3).from, 0, "the coldest low starts the range");
   assert.equal(days.find((d) => d.hi === 12).to, 1, "the warmest high ends it");

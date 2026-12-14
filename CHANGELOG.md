@@ -2,6 +2,19 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+The weather popup after the owner's first look at 0.52.0 (decision D-73).
+
+### Changed
+
+- **The next 7 days are today and the seven days after it**, eight rows when your weather service gives that many. Home Assistant's met.no integration gives six (today and five more), so with it the popup shows six.
+- The strip of the next 24 hours has as much space above the hours as below them, so it looks centred; the amount of rain or snow, when an hour has one, sits under its temperature as before.
+
+### Fixed
+
+- **The weather popup's sky built up in steps as it opened**, cloud layer after cloud layer, and opening it was slow on a tablet: the popup made its clouds from scratch a few rows a frame and faded each in over five seconds. It now starts with the clouds the header's sky has already made, whole from its first frame.
+
 ## [0.52.0] - 2026-12-13
 
 Handles of the page editor (decision D-64); the weather popup (D-65, D-68); a sky that emulates the real weather (D-66 to D-72).

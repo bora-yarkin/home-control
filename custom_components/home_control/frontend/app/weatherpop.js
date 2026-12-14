@@ -71,7 +71,7 @@ function wxDetails(id) {
   return out;
 }
 
-/* The next days of a daily forecast, from today: at most 7, each with its low and high placed on the week's range (0 to 1). */
+/* The next days of a daily forecast: today and the 7 after it (8 at most, as many as the service gives), each with its low and high placed on the week's range (0 to 1). */
 function wxDays(list, now) {
   var start = new Date(now === undefined ? Date.now() : now);
   start.setHours(0, 0, 0, 0);
@@ -80,7 +80,7 @@ function wxDays(list, now) {
       var t = f && Date.parse(f.datetime);
       return isFinite(t) && t >= start.getTime() - 3600000 && wxNum(f.temperature) !== null;
     })
-    .slice(0, 7)
+    .slice(0, 8)
     .map(function (f) {
       var hi = wxNum(f.temperature),
         lo = wxNum(f.templow);

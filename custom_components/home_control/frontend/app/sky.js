@@ -83,7 +83,10 @@ function skyUnwatch() {
 }
 
 function skyInstance(key) {
-  return SKYI[key] || (SKYI[key] = { key: key, s: skyNewState(), f: skyFallState(), sf: skySurfaceState(), cs: {} });
+  if (SKYI[key]) return SKYI[key];
+  /* another sky (the weather popup's) shows the header's weather: it starts with the clouds the header has made (decision D-73) */
+  var cs = key !== "hdr" && SKYI.hdr ? skyCloudsCopy(SKYI.hdr.cs) : {};
+  return (SKYI[key] = { key: key, s: skyNewState(), f: skyFallState(), sf: skySurfaceState(), cs: cs });
 }
 
 function skyUse(inst) {

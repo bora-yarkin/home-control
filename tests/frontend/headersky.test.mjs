@@ -474,3 +474,33 @@ test("a splash belongs to the control it splashed on: it moves with it and goes 
   assert.equal(s.SKYSF.bursts.length, 1, "the hidden control's splash is gone with it");
   assert.ok(s.SKYSF.bursts[0].parts.every((q) => Math.abs(q.x - 230) < 1e-9), "the chip's splash moved with the chip");
 });
+
+test("the weather popup's sky starts with the clouds the header's sky has made: shown at once, not made again a few rows a frame and faded in", () => {
+  const s = skyFns();
+  const p = s.skyScene(model({ cond: "cloudy", cloud: 0.7 }), 20);
+  const hdr = s.skyInstance("hdr");
+  const near = { cv: {}, sig: s.skyCloudSig(s.SKYCL.near, p, 20) },
+    older = { cv: {}, sig: "older" },
+    far = { cv: {}, sig: s.skyCloudSig(s.SKYCL.far, p, 20) };
+  hdr.cs.near = { cur: older, done: near, next: { row: 3 }, fade: 0.4, ox: 33, z: 7, at: 50 };
+  hdr.cs.far = { cur: far, done: null, next: null, fade: 1, ox: 10, z: 2, at: 12 };
+  const pop = s.skyInstance("pop");
+  assert.equal(pop.cs.near.cur, near, "the header's newest strip is shown");
+  assert.equal(pop.cs.near.fade, 1, "at once, not faded in");
+  assert.equal(pop.cs.near.done, null);
+  assert.equal(pop.cs.near.next, null, "the strip the header is still making stays the header's");
+  assert.equal(pop.cs.near.ox, 33, "the clouds are where the header's are");
+  assert.equal(pop.cs.far.cur, far);
+  assert.notEqual(pop.cs.near, hdr.cs.near, "each sky moves its own clouds");
+  assert.equal(hdr.cs.near.cur, older, "the header's sky is left as it was");
+  s.skyUse(pop);
+  s.SKYS.t = 0;
+  s.SKYS.q = 1;
+  const S = s.skyCloudLayer("near", p, 20, 3000);
+  assert.equal(S.next, null, "nothing is made again for the same weather");
+  assert.equal(S.cur, near);
+  assert.deepEqual(Object.keys(s.skyInstance("pop").cs).sort(), ["far", "near"], "the same sky asked for again is the one there is");
+  delete s.SKYI.pop;
+  delete s.SKYI.hdr;
+  assert.deepEqual(Object.keys(s.skyInstance("pop").cs), [], "without the header's sky the popup makes its own");
+});
