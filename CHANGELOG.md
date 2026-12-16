@@ -6,7 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ### Changed
 
-- **A catalogue of effects can hold 128 effects** (it was 64): a plus integration's catalogue and an imported effects file. Govee Ultimate's lights have 99, its own effects and Govee's scenes.
+- **A catalogue of effects can hold 256 effects** (it was 64): a plus integration's catalogue and an imported effects file. Govee Ultimate's lights have 177: its own effects and Govee's scenes for the H60A6, and the H612F strip's scenes.
+
+### Added
+
+- **An effect in a catalogue can be for some models only** (`models`): two models whose effects share a name, such as Govee's Aurora on a ceiling light and on a strip, each get their own picture, colours and variants. A device with no model is matched by its model id.
 
 ## [0.52.2] - 2026-12-14
 

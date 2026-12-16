@@ -127,6 +127,28 @@ class MistakeTests(unittest.TestCase):
         raw["effects"].append({"id": "Aurora"})
         self.assertProblem(c.parse(raw), "effects[2].id", "twice")
 
+    def test_one_name_may_have_an_entry_per_model(self):
+        raw = copy.deepcopy(GOOD)
+        raw["effects"][0]["models"] = ["H6159"]
+        raw["effects"].append({"id": "Aurora", "models": [" H612F "], "palette": ["#00ff80"]})
+        cat = c.parse(raw)
+        self.assertEqual(cat.problems, ())
+        self.assertEqual([(e.id, e.models) for e in cat.effects if e.id == "Aurora"], [("Aurora", ("H6159",)), ("Aurora", ("H612F",))])
+
+    def test_entries_of_one_name_must_be_for_different_lights(self):
+        for first, second in ((["H6159"], ["H6159", "H612F"]), (None, ["H612F"]), (["H612F"], None)):
+            with self.subTest(first=first, second=second):
+                raw = copy.deepcopy(GOOD)
+                if first is not None:
+                    raw["effects"][0]["models"] = first
+                raw["effects"].append({"id": "Aurora", **({"models": second} if second is not None else {})})
+                self.assertProblem(c.parse(raw), "effects[2].id", "twice")
+
+    def test_models_must_name_models(self):
+        self.assertProblem(with_effect(models=[]), "effects[0].models", "at least one")
+        self.assertProblem(with_effect(models=[""]), "effects[0].models[0]", "model")
+        self.assertProblem(with_effect(models="H6159"), "effects[0].models")
+
     def test_numbers_are_checked_against_their_ranges(self):
         for key, value in (
             ("brightness", 0),
@@ -176,7 +198,7 @@ class MistakeTests(unittest.TestCase):
     def test_the_effects_list_is_needed_and_limited(self):
         self.assertProblem(bad(effects=KeyError), "effects", "missing")
         self.assertProblem(bad(effects=[]), "effects", "at least one")
-        self.assertProblem(bad(effects=[{"id": f"e{i}"} for i in range(129)]), "effects", "at most 128")
+        self.assertProblem(bad(effects=[{"id": f"e{i}"} for i in range(257)]), "effects", "at most 256")
 
 
 class PartTests(unittest.TestCase):

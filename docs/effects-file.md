@@ -60,7 +60,7 @@ effect with a colour or a speed (a "plus" integration, like Hue Plus); for any o
 | `name` | yes | What the file is called in Settings (1 to 64 characters). |
 | `lights` | yes | Which lights the effects are for. At least one of the three below; a light that matches any one is included. |
 | `groups` | no | Up to 12 groups, shown in this order. Each has an `id` (lower case letters, digits and `_`, starting with a letter) and a `label`. |
-| `effects` | yes | 1 to 128 effects. |
+| `effects` | yes | 1 to 256 effects. |
 
 `lights` holds:
 
@@ -85,6 +85,7 @@ effect with a colour or a speed (a "plus" integration, like Hue Plus); for any o
 | `speed_range` | no | `[slowest, fastest]`, each 0 to 1, slowest less than fastest: the part of the light's own speed scale that the 12 speed steps cover. This is the calibration. |
 | `default_label` | no | What the effect's own first tile is called (default `Default`). |
 | `variants` | no | Up to 8 colour variants, each with an `id`, a `label` and a `colour`: `{"hs": [hue 0-360, saturation 0-100]}` or `{"k": kelvin 1000-20000}`. |
+| `models` | no | The device models the entry is for, as Home Assistant shows them (the model, or the model id when the device has no model). Without it, the entry is for every light of the file. One effect name can have an entry for each model, when two models list effects of the same name that look different; two entries of one name may not be for the same model. |
 
 A field that is not in these tables is an **error**, not ignored, so a typo (`speeed`) is found at once.
 

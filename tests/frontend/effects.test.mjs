@@ -41,8 +41,10 @@ function page(sources = [HUE, FILE]) {
     "light.govee_a": { platform: "govee", device_id: "d3" },
     "light.model_match": { platform: "other", device_id: "d4" },
     "light.stranger": { platform: "other", device_id: "d5" },
+    "light.govee_b": { platform: "govee", device_id: "d6" },
+    "light.govee_c": { platform: "govee", device_id: "d7" },
   };
-  const devices = { d1: { model: "LCT" }, d2: {}, d3: { model: "H6001" }, d4: { model: "H6159" }, d5: { model: "X" } };
+  const devices = { d1: { model: "LCT" }, d2: {}, d3: { model: "H6001" }, d4: { model: "H6159" }, d5: { model: "X" }, d6: { model: null, model_id: "H60A6" }, d7: { model: "H7000" } };
   const sandbox = { _T: (k) => ({ fx_more: "More", no_effect: "No effect", default: "Default" })[k] || k, H: () => ({ entities, devices }), HA: {}, mk() {}, pill() {}, toast() {} };
   vm.createContext(sandbox);
   vm.runInContext(readFileSync(new URL("effects.js", APP), "utf8"), sandbox);
@@ -80,6 +82,26 @@ test("with lights in hand the catalogue for those lights wins; otherwise any cat
   assert.equal(p.lpFxCat("candle").label, "Taper", "the first catalogue that is for the light and lists it");
   p.FX.lights = ["light.govee_a"];
   assert.equal(p.lpFxCat("candle").label, "Taper", "none is for this light: the first that lists the effect");
+});
+
+test("an entry that names models is for those models: one name can have an entry per model", () => {
+  const govee = {
+    id: "govee_ultimate",
+    kind: "provider",
+    lights: { platforms: ["govee"] },
+    groups: [{ id: "natural", label: "Natural" }],
+    effects: [
+      { id: "Aurora", label: "Aurora", group: "natural", models: ["H60A6"], art: "<svg/>" },
+      { id: "Aurora", label: "Aurora", group: "natural", models: ["H6001"], palette: ["#00ff80"] },
+    ],
+  };
+  const p = page([govee]);
+  p.FX.lights = ["light.govee_a"]; // device model H6001
+  assert.deepEqual(plain(p.lpFxCat("Aurora").pal), ["#00ff80"]);
+  p.FX.lights = ["light.govee_b"]; // model_id H60A6, no model
+  assert.equal(p.lpFxCat("Aurora").art, "<svg/>", "the model id counts when the device has no model");
+  p.FX.lights = ["light.govee_c"]; // a model neither entry is for
+  assert.equal(p.lpFxCat("Aurora").art, "<svg/>", "with no entry for the light, any entry that lists the effect");
 });
 
 test("effects are grouped in the order the catalogues list their groups, and the rest come last under More", () => {

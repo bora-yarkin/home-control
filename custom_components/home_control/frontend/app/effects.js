@@ -18,20 +18,39 @@ function fxLoad(done) {
   });
 }
 
+/* The model texts of a light's device: the model Home Assistant shows, and the model id an integration may give instead. */
+function fxModels(id) {
+  var e = (H().entities || {})[id] || {},
+    d = e.device_id ? (H().devices || {})[e.device_id] : null;
+  return d ? [d.model, d.model_id].filter(Boolean) : [];
+}
+
 /* Whether a catalogue is for this light: its entity is named, or its integration, or its device's model. */
 function fxMatches(src, id) {
   var w = src.lights || {},
-    e = (H().entities || {})[id] || {},
-    d = e.device_id ? (H().devices || {})[e.device_id] : null;
+    e = (H().entities || {})[id] || {};
   return (
     (w.entities || []).indexOf(id) >= 0 ||
     (w.platforms || []).indexOf(e.platform) >= 0 ||
-    (!!d && !!d.model && (w.models || []).indexOf(d.model) >= 0)
+    fxModels(id).some(function (m) {
+      return (w.models || []).indexOf(m) >= 0;
+    })
   );
 }
 
-/* The catalogue entry of an effect: from a catalogue that is for one of the lights in hand (FX.lights, set by the page that shows effects),
- else from any catalogue that lists it. */
+/* Whether a catalogue entry is for one of these lights: an entry that names models is for those models only (one name can then have an entry
+ per model); one that names none is for every light of its catalogue. */
+function fxForLights(fx, lights) {
+  if (!fx.models || !fx.models.length) return true;
+  return lights.some(function (id) {
+    return fxModels(id).some(function (m) {
+      return fx.models.indexOf(m) >= 0;
+    });
+  });
+}
+
+/* The catalogue entry of an effect: from a catalogue that is for one of the lights in hand (FX.lights, set by the page that shows effects), the
+ entry for those lights' models; else from any catalogue that lists it. */
 function fxFind(name) {
   var hit = null;
   [true, false].forEach(function (needLight) {
@@ -39,7 +58,7 @@ function fxFind(name) {
     FX.sources.forEach(function (src) {
       if (hit || (needLight && !FX.lights.some(function (id) { return fxMatches(src, id); }))) return;
       (src.effects || []).forEach(function (fx, i) {
-        if (!hit && fx.id === name) hit = { src: src, fx: fx, rank: i };
+        if (!hit && fx.id === name && (!needLight || fxForLights(fx, FX.lights))) hit = { src: src, fx: fx, rank: i };
       });
     });
   });
