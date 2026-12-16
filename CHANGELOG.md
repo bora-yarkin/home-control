@@ -11,6 +11,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 ### Added
 
 - **An effect in a catalogue can be for some models only** (`models`): two models whose effects share a name, such as Govee's Aurora on a ceiling light and on a strip, each get their own picture, colours and variants. A device with no model is matched by its model id.
+- **An effect in a catalogue can play only as it is** (`fixed`): the light panel then offers no Create tile, colour or speed for it, for a light's built-in scenes that cannot be recoloured.
 
 ## [0.52.2] - 2026-12-14
 

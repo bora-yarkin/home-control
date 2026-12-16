@@ -149,6 +149,14 @@ class MistakeTests(unittest.TestCase):
         self.assertProblem(with_effect(models=[""]), "effects[0].models[0]", "model")
         self.assertProblem(with_effect(models="H6159"), "effects[0].models")
 
+    def test_an_effect_may_play_only_as_it_is(self):
+        fixed = with_effect(fixed=True, variants=KeyError)
+        self.assertEqual(fixed.problems, ())
+        self.assertTrue(fixed.effects[0].fixed)
+        self.assertFalse(with_effect().effects[0].fixed)
+        self.assertProblem(with_effect(fixed="yes"), "effects[0].fixed", "true or false")
+        self.assertProblem(with_effect(fixed=True), "effects[0].variants", "no variants")
+
     def test_numbers_are_checked_against_their_ranges(self):
         for key, value in (
             ("brightness", 0),

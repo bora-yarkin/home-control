@@ -48,6 +48,7 @@ EFFECT_KEYS = {
     "default_label",
     "art",
     "models",
+    "fixed",
 }
 VARIANT_KEYS = {"id", "label", "colour"}
 COLOUR_KEYS = {"hs", "k"}
@@ -79,6 +80,8 @@ class Effect:
     # The device models (as Home Assistant shows them) the entry is for; none: every light the catalogue is for. Lets two models whose
     # effects share a name each have their own entry.
     models: tuple[str, ...] = ()
+    # The effect plays only as it is: no colour or speed of its own can be made from it (a light's built-in scene, for one).
+    fixed: bool = False
 
 
 @dataclass(frozen=True)
@@ -285,9 +288,14 @@ def _effect(problems: _Problems, where: str, item: Any, groups: set[str], allow_
         else:
             art = item["art"].strip()
     models = _models(problems, f"{where}.models", item["models"]) if "models" in item else ()
+    fixed = item.get("fixed", False)
+    if type(fixed) is not bool:
+        problems.add(f"{where}.fixed", "must be true or false")
+    if fixed and variants:
+        problems.add(f"{where}.variants", "an effect that plays only as it is has no variants")
     if len(problems.found) > before or not isinstance(eid, str) or label is None:
         return None
-    return Effect(eid, label, group, icon, palette, hue, brightness, speed, speed_range, variants, default_label, art, models)
+    return Effect(eid, label, group, icon, palette, hue, brightness, speed, speed_range, variants, default_label, art, models, fixed)
 
 
 def _models(problems: _Problems, where: str, raw: Any) -> tuple[str, ...]:

@@ -66,7 +66,8 @@ function fxFind(name) {
 }
 
 /* The effect as the panel reads it: null when no catalogue knows it. cat is the group (null: "more"), pal the preview colours, bri and spd the
- defaults, rng the part of the light's own speed scale the speed steps cover, v the colour variants [id, label, colour]. */
+ defaults, rng the part of the light's own speed scale the speed steps cover, v the colour variants [id, label, colour], fixed whether it plays only
+ as it is. */
 function lpFxCat(name) {
   var f = fxFind(name);
   if (!f) return null;
@@ -87,6 +88,7 @@ function lpFxCat(name) {
       return [v.id, v.label, v.colour];
     }),
     art: f.fx.art || "",
+    fixed: !!f.fx.fixed,
     src: f.src,
     rank: f.rank,
   };

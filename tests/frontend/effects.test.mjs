@@ -72,6 +72,7 @@ test("an effect is read as the panel uses it: group, defaults, calibration and c
   assert.deepEqual(c.v, [["orange", "Orange", { hs: [30, 100] }]]);
   assert.deepEqual(plain(p.lpFxCat("underwater")).rng, [0.2, 0.5]);
   assert.equal(p.lpFxCat("underwater").def, "Blue");
+  assert.equal(p.lpFxCat("candle").fixed, false, "an effect can be varied unless its entry says it plays only as it is");
   assert.equal(p.lpFxCat("not an effect"), null, "an effect no catalogue knows");
 });
 
@@ -92,12 +93,13 @@ test("an entry that names models is for those models: one name can have an entry
     groups: [{ id: "natural", label: "Natural" }],
     effects: [
       { id: "Aurora", label: "Aurora", group: "natural", models: ["H60A6"], art: "<svg/>" },
-      { id: "Aurora", label: "Aurora", group: "natural", models: ["H6001"], palette: ["#00ff80"] },
+      { id: "Aurora", label: "Aurora", group: "natural", models: ["H6001"], palette: ["#00ff80"], fixed: true },
     ],
   };
   const p = page([govee]);
   p.FX.lights = ["light.govee_a"]; // device model H6001
   assert.deepEqual(plain(p.lpFxCat("Aurora").pal), ["#00ff80"]);
+  assert.equal(p.lpFxCat("Aurora").fixed, true, "that model's entry plays only as it is");
   p.FX.lights = ["light.govee_b"]; // model_id H60A6, no model
   assert.equal(p.lpFxCat("Aurora").art, "<svg/>", "the model id counts when the device has no model");
   p.FX.lights = ["light.govee_c"]; // a model neither entry is for

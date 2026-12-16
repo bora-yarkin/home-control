@@ -86,6 +86,7 @@ effect with a colour or a speed (a "plus" integration, like Hue Plus); for any o
 | `default_label` | no | What the effect's own first tile is called (default `Default`). |
 | `variants` | no | Up to 8 colour variants, each with an `id`, a `label` and a `colour`: `{"hs": [hue 0-360, saturation 0-100]}` or `{"k": kelvin 1000-20000}`. |
 | `models` | no | The device models the entry is for, as Home Assistant shows them (the model, or the model id when the device has no model). Without it, the entry is for every light of the file. One effect name can have an entry for each model, when two models list effects of the same name that look different; two entries of one name may not be for the same model. |
+| `fixed` | no | `true` when the effect plays only as it is, such as a light's built-in scene: the light panel offers no colour or speed of its own for it. It then has no `variants`. |
 
 A field that is not in these tables is an **error**, not ignored, so a typo (`speeed`) is found at once.
 

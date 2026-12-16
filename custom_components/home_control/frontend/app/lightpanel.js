@@ -1469,12 +1469,14 @@ function lpFxRunning(S, effect) {
   });
 }
 
-/* Whether a colour or speed variant of an effect can be played on what is selected: one of its lights has the effect and a plus integration that is given colour and speed with it. Home Assistant's light entity takes neither. */
+/* Whether a colour or speed variant of an effect can be played on what is selected: one of its lights has the effect and a plus integration that is given colour and speed with it, and the effect is not one that plays only as it is. Home Assistant's light entity takes neither. */
 function lpFxCanVary(S, effect) {
-  var src = (lpFxCat(effect) || {}).src;
+  var cat = lpFxCat(effect) || {},
+    src = cat.src;
   return !!(
     src &&
     src.set_effect &&
+    !cat.fixed &&
     lpFxOwners(S.target().cmd.map(lpFxLight)).some(function (e) {
       var list = A(e).effect_list;
       return Array.isArray(list) && list.indexOf(effect) >= 0 && fxMatches(src, e);
@@ -1521,9 +1523,10 @@ function lpFxRun(S, id, draft) {
       : [],
     bri = name === "off" || keep ? 0 : lpFxBri(name, st),
     /* A colour or a speed with an effect is the plus integration's to play (Home Assistant's light entity takes neither): the lights it owns, one by one. */
-    src = (lpFxCat(name) || {}).src,
+    cat = lpFxCat(name) || {},
+    src = cat.src,
     ours =
-      src && src.set_effect && (st.hs || st.k || step)
+      src && src.set_effect && !cat.fixed && (st.hs || st.k || step)
         ? lpFxOwners(lights).filter(function (e) {
             return fxMatches(src, e);
           })
