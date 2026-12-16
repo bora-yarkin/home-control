@@ -176,7 +176,7 @@ class MistakeTests(unittest.TestCase):
     def test_the_effects_list_is_needed_and_limited(self):
         self.assertProblem(bad(effects=KeyError), "effects", "missing")
         self.assertProblem(bad(effects=[]), "effects", "at least one")
-        self.assertProblem(bad(effects=[{"id": f"e{i}"} for i in range(65)]), "effects", "at most 64")
+        self.assertProblem(bad(effects=[{"id": f"e{i}"} for i in range(129)]), "effects", "at most 128")
 
 
 class PartTests(unittest.TestCase):

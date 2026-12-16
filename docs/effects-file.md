@@ -60,7 +60,7 @@ effect with a colour or a speed (a "plus" integration, like Hue Plus); for any o
 | `name` | yes | What the file is called in Settings (1 to 64 characters). |
 | `lights` | yes | Which lights the effects are for. At least one of the three below; a light that matches any one is included. |
 | `groups` | no | Up to 12 groups, shown in this order. Each has an `id` (lower case letters, digits and `_`, starting with a letter) and a `label`. |
-| `effects` | yes | 1 to 64 effects. |
+| `effects` | yes | 1 to 128 effects. |
 
 `lights` holds:
 

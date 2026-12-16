@@ -2,6 +2,12 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **A catalogue of effects can hold 128 effects** (it was 64): a plus integration's catalogue and an imported effects file. Govee Ultimate's lights have 99, its own effects and Govee's scenes.
+
 ## [0.52.2] - 2026-12-14
 
 The header's sky when the dashboard opens, and the snow in the weather popup as it opens (decisions D-75, D-76).
