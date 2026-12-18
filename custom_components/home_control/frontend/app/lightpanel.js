@@ -2729,10 +2729,12 @@ function lpTray(S) {
 }
 
 /* The light made of zones that the style button is for: the selected one, or the one whose zone is selected, when a plugin offers styles for it (Hue Plus's). */
+/* The light whose plugin style the style button opens: the light selected, or the light whose own light is selected (a zone of a gradient strip, the ring of Govee's ceiling light). Only a single light has a style, not a group of the dashboard or a lights master. */
 function lpStyleNode(S) {
-  var n = S.target(),
-    z = n.zones ? n : n.parent && n.parent.zones ? n.parent : null;
-  return z && pluginStyle(z.cmd[0]) ? z : null;
+  var n = S.target();
+  return [n, n.parent].filter(function (x) {
+    return x && x.cmd.length === 1 && x.cmd[0] === x.key && !!pluginStyle(x.key);
+  })[0] || null;
 }
 
 /* The brightness button with the slider that rises from it. 'o' has pct(), lit(), live(v), commit(v), stage() and, to show the number in another way than as a percent of the slider, fmt(v).  Pressing it opens the slider smoothly: held, the slider follows the finger and closes when it is let go; tapped, it stays open until something else is tapped. The light popup and the Spotify sync popup both use it. `o` says what it controls: pct() the brightness now, lit() whether it is on (the button is bright), live(v) while the finger moves, commit(v) when it is let go, and stage() the element that gets the class bri-open while the slider is open, so the rest of that popup can be dimmed. */

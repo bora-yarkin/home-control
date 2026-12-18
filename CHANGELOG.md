@@ -19,6 +19,7 @@ Larger effects catalogues, entries per light model, and effects that play only a
 
 - **A light's tile in the light panel grew wider than the others** when its effect's name was long; the name is now cut short with "…".
 - **A tile showed the average brightness of a light's parts instead of the light's own**: a light made of zones (a gradient strip) and a light that plays effects its own lights do not list (Govee's ceiling light, a group of its centre panel and its ring) count as one light, at the brightness they were set to. Such a group plays its effects, with their colours and speeds, itself.
+- **A plus integration's style button showed only on a light made of zones**: it now shows on any single light its style is for, and while one of that light's own lights is selected (Govee's ring painter on the ceiling light, its centre or its ring).
 
 ## [0.52.2] - 2026-12-14
 

@@ -28,7 +28,7 @@ var PLUGIN_DEVICE_KINDS = [];
 /* What plays on a light that the light itself does not say (Hue's Spotify sync): { plays(id): { entity, label, pct } or null }. */
 var PLUGIN_PLAYBACK = [];
 
-/* A style a light panel offers for some lights (Hue's gradient styles): { applies(id), icon(id): svg markup, popup(body, id), blends(id) (optional: whether the zones are drawn blended into a line, the default) }. */
+/* A style a light panel offers for some lights and their own lights (Hue's gradient styles, Govee's ring): { applies(id), icon(id): svg markup, popup(body, id), blends(id) (optional: whether the zones are drawn blended into a line, the default) }. */
 var PLUGIN_STYLES = [];
 
 /* Lights a plugin says stand for other lights (Hue's rooms and zones): a function of a light id that says whether it does. */

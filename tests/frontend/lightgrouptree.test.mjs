@@ -414,3 +414,20 @@ test("a light made of zones shows its own brightness on its tile, not the averag
 test("a tile keeps its width whatever its lines say: a long effect name is cut, not widening the tile", () => {
   assert.match(readFileSync(new URL("../dashboard.css", APP), "utf8"), /\.lp-tile\{[^}]*flex:0 0 98px;min-width:0;/);
 });
+
+test("the style button opens the style of the light selected or of the light its selected part belongs to, never of a group or a master", () => {
+  const styled = { "light.ceiling": 1, "light.strip": 1 };
+  const sandbox = { pluginStyle: (id) => (styled[id] ? {} : null) };
+  vm.createContext(sandbox);
+  vm.runInContext(fn("lpStyleNode"), sandbox);
+  const node = (key, cmd, parent) => ({ key, cmd: cmd || [key], parent: parent || null });
+  const ceiling = node("light.ceiling");
+  const master = node("m:room", ["light.ceiling", "light.lamp"]);
+  const at = (n) => sandbox.lpStyleNode({ target: () => n });
+  assert.equal(at(ceiling), ceiling, "a group of its own lights (no zones) has its style");
+  assert.equal(at(node("light.ring", null, ceiling)), ceiling, "its ring opens the ceiling light's style");
+  assert.equal(at(node("light.lamp", null, master)), null);
+  assert.equal(at(master), null, "a master is no single light, though its first light has a style");
+  const strip = node("light.strip");
+  assert.equal(at(node("light.strip_zone_1", null, strip)), strip, "a zone of a gradient strip opens the strip's style, as before");
+});
