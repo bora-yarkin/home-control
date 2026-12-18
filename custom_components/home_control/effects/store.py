@@ -45,6 +45,7 @@ def _source(
     groups: tuple[Group, ...],
     effects: tuple[Effect, ...],
     set_effect: str | None = None,
+    set_effect_colors: int = 0,
 ) -> dict[str, Any]:
     return {
         "id": identity,
@@ -55,6 +56,8 @@ def _source(
         "effects": [_effect_json(e) for e in effects],
         # The plus integration's service that starts an effect with a colour and a speed (the effects page calls it); a file has none.
         **({"set_effect": set_effect} if set_effect else {}),
+        # How many colours that service takes for an effect's own (the colour page then shows a marker for each); none: one colour.
+        **({"set_effect_colors": set_effect_colors} if set_effect and set_effect_colors else {}),
     }
 
 
@@ -98,6 +101,7 @@ class EffectsStore:
                     provider.groups,
                     provider.catalogue,
                     provider.set_effect,
+                    provider.set_effect_colors,
                 )
             )
         for identity, raw in self.files.items():

@@ -162,24 +162,33 @@ function mscDynamic(it) {
   return it.kind === "live" || (it.kind === "plugin" && !!pluginSceneKind(it.id).dynamic(it.id));
 }
 
-/* Starts it (or stops it, when it plays and can be stopped), on the lights of the master. A still scene that is on is switched off by tapping it again: it has nothing to stop, so the lights go off. */
+/* Starts it (or stops it, when it plays and can be stopped), on the lights of the master; the master's lights it leaves out play its effect (app/scenefx.js). A still scene that is on is switched off by tapping it again: it has nothing to stop, so the lights go off. */
 function mscPlay(S, it) {
+  var place = S.root.cmd;
   if (it.kind === "entity") {
-    liveStopOn(S.root.cmd);
-    return call("scene", "turn_on", { entity_id: it.id });
+    liveStopOn(place);
+    call("scene", "turn_on", { entity_id: it.id });
+    return sfxFollow(it.id, it.name, sfxEntityLights(it.id), place);
   }
-  if (it.kind === "auto") return autoScenePlay(it.sc, S.root.cmd);
-  if (it.kind === "live") return liveToggle(it.sc);
-  if (!mscDynamic(it) && mscActive(it)) return call("light", "turn_off", { entity_id: S.root.cmd });
-  if (it.kind === "classic") return runScene(it.sc);
+  if (it.kind === "auto") return autoScenePlay(it.sc, place);
+  if (it.kind === "live") {
+    var wasOn = !!liveRun(it.sc);
+    liveToggle(it.sc);
+    var p = wasOn ? null : livePayload(it.sc);
+    if (p && p.ids.length) sfxFollow(it.sc.id, it.sc.name, p.ids, place);
+    return;
+  }
+  if (!mscDynamic(it) && mscActive(it)) return call("light", "turn_off", { entity_id: place });
+  if (it.kind === "classic") return runScene(it.sc, null, place);
   var kind = pluginSceneKind(it.id);
   if (kind.dynamic(it.id)) {
-    if (kind.active(it.id)) kind.toggle(it.id);
-    else kind.start(it.id);
+    if (kind.active(it.id)) return kind.toggle(it.id);
+    kind.start(it.id);
   } else {
-    liveStopOn(S.root.cmd);
+    liveStopOn(place);
     call("scene", "turn_on", { entity_id: it.id });
   }
+  sfxFollow(it.id, it.name, sfxEntityLights(it.id), place);
 }
 
 /* Opens the page that edits it, over the panel: the panel comes back when it is left, on this page. */
@@ -224,6 +233,12 @@ function mscMore(S, it, ref, redraw) {
         redraw();
       },
     });
+  list.push({
+    label: _T("scene_effect"),
+    fn: function () {
+      sfxChoose(it.kind === "plugin" || it.kind === "entity" ? it.id : it.sc.id, it.name, S.root.cmd, redraw);
+    },
+  });
   if (it.kind === "plugin" ? kind && kind.remove : it.kind !== "entity")
     list.push({
       label: _T("delete_scene"),

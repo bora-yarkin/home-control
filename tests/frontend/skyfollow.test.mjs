@@ -196,6 +196,8 @@ test("snow on text lies over each character where the browser draws it (the cloc
         if (pop) {
           showPopup("weather:weather.showcase_home", true);
           for (let i = 0; i < 100 && !(SKYI.pop && SKYI.pop.s.shapes.some((s) => s.text)); i++) await wait(100);
+          /* the popup slides and scales in: measured while it moves, the text is drawn a few pixels from where its shape was taken (the sky's own endless animations are left running) */
+          await Promise.all(document.getAnimations().filter((a) => a.effect && a.effect.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => {})));
         }
         const inst = pop ? SKYI.pop : SKYI.hdr, el = document.querySelector(sel);
         inst.s.shapesStale = true;

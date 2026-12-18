@@ -77,7 +77,7 @@ effect with a colour or a speed (a "plus" integration, like Hue Plus); for any o
 | `id` | yes | The effect's name **exactly as the light lists it**, such as `Aurora` or `Rainbow Chase` (1 to 64 characters). |
 | `label` | no | What to show. Defaults to `id`. |
 | `group` | no | One of the group ids above. Effects with no group are shown under **More**. |
-| `palette` | no | 1 to 5 colours as `#rrggbb`. Drawn as the effect's picture. |
+| `palette` | no | 1 to 5 colours as `#rrggbb`. Drawn as the effect's picture. In a plus integration's catalogue whose `set_effect` takes several colours (`set_effect_colors`, see `docs/plugin-api.md`), these are the effect's own colours that the colours chosen take the place of, in order. |
 | `icon` | no | The name of one of the dashboard's icons. |
 | `hue` | no | 0 to 360. Turns the picture to a colour variant. |
 | `brightness` | no | 1 to 100: the brightness the effect starts with. Left as it is when not given. |

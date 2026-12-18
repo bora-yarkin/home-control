@@ -149,8 +149,29 @@ async def test_a_plus_integrations_catalogue_is_offered_only_while_it_is_loaded(
     assert [(s["id"], s["kind"], s["lights"]) for s in sources] == [("hue_plus", "provider", {"platforms": ["hue_plus"]})]
     assert sources[0]["effects"][0]["id"] == "underwater"
     assert sources[0]["set_effect"] == "set_effect", "the service the effects page calls for a colour or a speed"
+    assert "set_effect_colors" not in sources[0], "one colour unless the declaration says it takes more"
+    entry.runtime_data.providers.declared["hue_plus"] = providers_module.parse("hue_plus", {**raw, "set_effect_colors": 5})
+    sources = (await ask(client, "effects"))["result"]["sources"]
+    assert sources[0]["set_effect_colors"] == 5, "the colour page shows a marker for each colour it takes"
     hass.config.components.remove("hue_plus")
     assert (await ask(client, "effects"))["result"]["sources"] == []
+
+
+@pytest.mark.parametrize("count", [1, 6, "5", 2.5])
+def test_a_number_of_effect_colours_outside_two_to_five_is_refused(count):
+    from custom_components.home_control.live import providers as providers_module
+
+    with pytest.raises(vol.Invalid):
+        providers_module.parse("hue_plus", {**HUE_DECLARATION, "set_effect": "set_effect", "set_effect_colors": count})
+
+
+def test_effect_colours_count_only_with_a_service_that_takes_them():
+    from custom_components.home_control.live import providers as providers_module
+
+    assert providers_module.parse("hue_plus", {**HUE_DECLARATION, "set_effect_colors": 3}).set_effect_colors == 0
+    assert (
+        providers_module.parse("hue_plus", {**HUE_DECLARATION, "set_effect": "set_effect", "set_effect_colors": 3}).set_effect_colors == 3
+    )
 
 
 @pytest.mark.parametrize(

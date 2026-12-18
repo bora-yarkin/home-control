@@ -90,7 +90,7 @@ Every device has `kind`, `id` (the entity, or `""`), `name`, `icon`.
 | `cscene` | `""` | `sid`: a scene of `data.scenes` |
 | `scenes` | `""` | A collection: `spage` (`["page:home"]`, `["page:<room id>"]`, `["area:<id>"]`), `stag`, `xtag` (tags in, tags out) |
 | `appliance` | `""` | `aid` (new id), `ap`: `{type, slots, extra}` (see below) |
-| `remote` | `""` | `rid`, `rm`: `{cols, btns}`: best built in the dashboard |
+| `remote` | `""` | `rid`, `rm`: `{cols, btns}`: best built in the dashboard. A button on a `switch.*` (`a: {t: "ent", e}`) can have `st: 1`: it shows the switch's state |
 | `widget` | `""` | `w`, `wid`, `wx`, `sz` |
 
 `links` holds at most 12 entities.
@@ -192,6 +192,8 @@ chosen by hand: any other `wid` and `wx: {"mm": 1, "mn": "Evening", "ml": [light
 Optional `tags`: lower-case words.
 
 An **auto scene** has no `acts`; it has `"auto": {"colors": [{"h": 30, "s": 80, "b": 60}, {"k": 2700, "b": 40}]}` (up to 10).
+
+`cfg.sfx` (optional) chooses a scene's effect (decision D-78): `{"<scene id or scene entity id>": "<effect name>"}`, `""` for none, or a list of up to four names of which each light plays the first it lists; a scene not listed plays the effect its name contains.
 
 A **live scene** needs an area with positions; let the owner make areas and live scenes in the dashboard.
 

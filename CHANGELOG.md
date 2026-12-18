@@ -2,6 +2,28 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+## [0.54.0] - 2026-12-19
+
+Scenes bring their effect, several colours for an effect, one Effects row per group, and remote buttons that show a switch's state.
+
+### Changed
+
+- **The Effects page has one row for each group**, with the effects of the group side by side, each followed by the versions of it that were kept (its colours and speed). An effect no longer has a row of its own with a Create tile: change an effect with its pencil, then Save it, Apply it once, or keep what was applied once as a new effect with the plus under the pencil.
+- **The pencil of an effect shows only where a colour or speed chosen for it can be played**: not on an effect that plays only as it is, nor on lights whose integration takes neither.
+
+### Fixed
+
+- **An effect started in chosen colours on several lights skipped the ones that cannot take colours**: with no light picked, the Govee strip started nothing while the ceiling light took the colours. Each light now gets what it can play: the colours where its catalogue entry for that model takes them, the effect as it is elsewhere. A picked light, or a marker for several, still gets it alone.
+
+### Added
+
+- **A remote button can show the state of the switch it toggles** (Show its state, in the button's settings; off unless chosen): it is lit while the switch is on and says its state under the label. After a press it says *Turning on…* or *Turning off…* until the switch gets there, for two minutes at most. With a template switch a single button can toggle a whole setup and show whether it is on.
+- **Several colours for an effect** where its plus integration takes them (`set_effect_colors` in its declaration, see `docs/plugin-api.md`): the colour page of the effect has a marker for each of the effect's own colours, like the Hue app's gradient picker. Drag a marker to change that colour, add one (up to as many as the integration takes) or remove the one picked; the effect plays in them when the finger is lifted, and its tile is drawn in them. Govee Ultimate takes five; Hue effects keep one colour, because the bridge takes one.
+- **A scene brings its effect** (decision D-78): when a scene plays on a lights master or a page, the lights there that it leaves out play the effect its name contains, if they list it. Hue's *Arctic aurora* in a room with a Govee strip starts the strip's Aurora: whole words, any case or accent, the longest match, the effect's name or its label. An auto scene sets every light, so the lights that list its effect play that, in the scene's colours where their integration takes colours for it (Govee's strip flows in Arctic's blues), and the others get its colours. The scene's three dots in a master choose another effect or none, kept for everyone; the saved settings can also give a list, of which each light plays the first it has.
+- **A classic scene can run a Hue scene** (or another integration's): the Add list has a section of them for the scene's room, and the scene starts as its tile does, with the speed and brightness saved for it. A Hue scene added before as an entity starts that way too.
+
 ## [0.53.0] - 2026-12-18
 
 Larger effects catalogues, entries per light model, and effects that play only as they are (for Govee Ultimate's scenes).

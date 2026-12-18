@@ -583,6 +583,7 @@ def test_what_home_control_carries_for_hue_plus_is_a_valid_declaration_that_says
     assert provider.lights["hue_plus"].parent == "_zone_[0-9]+$" and provider.lights["hue"].rate == 8.0
     assert provider.effects == {"candle", "fire", "sparkle", "glisten", "opal", "prism", "underwater", "cosmos", "sunbeam", "enchant"}
     assert provider.play_effect == "play_effect" and provider.set_effect == "set_effect"
+    assert provider.set_effect_colors == 0, "the bridge takes one colour with an effect"
     assert provider.replaces == ("hue",)
     assert (provider.separate_zones.service, provider.separate_zones.light_field, provider.separate_zones.data) == (
         "set_style",

@@ -70,22 +70,26 @@ test("a master and a section keep as many scenes as can be made", () => {
   assert.match(read("scenes.js"), /a\.length >= SCENE_MAX/);
 });
 
-test("an effect offers its Create tile only where colour and speed are actually sent", () => {
-  const cat = {
-    candle: { src: { set_effect: "set_effect", platforms: ["hue"] } },
-    fromfile: { src: {} },
-    builtin: { fixed: true, src: { set_effect: "set_effect", platforms: ["hue"] } },
+test("an effect offers its settings only where colour and speed are actually sent", () => {
+  const hue = {
+    set_effect: "set_effect",
+    lights: { platforms: ["hue"] },
+    effects: [{ id: "candle" }, { id: "builtin", fixed: true }],
   };
+  const cat = { candle: { src: hue }, fromfile: { src: { lights: { platforms: ["hue"] }, effects: [{ id: "fromfile" }] } }, builtin: { src: hue } };
   const states = { "light.hue": { effect_list: ["candle", "fromfile", "unknown", "builtin"] }, "light.govee": { effect_list: ["candle", "fromfile"] } };
+  const entities = { "light.hue": { platform: "hue" }, "light.govee": { platform: "govee" } };
   const ctx = vm.createContext({
     lpFxCat: (n) => cat[n] || null,
     zoneMembers: () => [],
     lightMembers: () => [],
     lpFxLight: (x) => x,
     A: (id) => states[id] || {},
-    fxMatches: (src, e) => e === "light.hue",
+    H: () => ({ entities, devices: {} }),
     Array,
   });
+  for (const name of ["fxModels", "fxMatches", "fxForLights", "fxVaries"])
+    vm.runInContext(piece("effects.js", `function ${name}(`, "\n}\n") + "\n}\n", ctx);
   vm.runInContext(piece("lightpanel.js", "function lpFxCanVary(S, effect)", "/* Starts a variant"), ctx);
   const on = (...ids) => ({ target: () => ({ cmd: ids }) });
   assert.equal(ctx.lpFxCanVary(on("light.hue"), "candle"), true);
@@ -98,7 +102,7 @@ test("an effect offers its Create tile only where colour and speed are actually 
   ctx.zoneMembers = (id) => (id === "light.zoned" ? ["light.zoned_1"] : []);
   ctx.lightMembers = (id) => (id === "light.zoned" ? ["light.zoned_1"] : id === "light.pair" ? ["light.hue", "light.zoned"] : []);
   assert.deepEqual([...ctx.lpFxOwners(["light.pair", "light.zoned"])], ["light.hue", "light.zoned"]);
-  assert.match(read("lightpanel.js"), /a\.el\.style\.display = lpFxCanVary\(S, a\.effect\) \? "" : "none";/);
+  assert.match(read("lightpanel.js"), /t\.pen\.style\.display = lpFxCanVary\(S, t\.effect\) \? "" : "none";/);
 });
 
 test("an effect chosen in a scene editor is sent with the light's own brightness", () => {
@@ -128,6 +132,73 @@ test("an effect chosen in a scene editor is sent with the light's own brightness
     { entity_id: "light.a", effect: "candle", brightness: 128 },
     { entity_id: ["light.a"], effect: "candle", brightness_pct: 26 },
   ]);
+});
+
+function runCtx(cat, calls) {
+  const states = { "light.a": { effect_list: ["neon"] } };
+  const ctx = vm.createContext({
+    lpFxEffectOf: (id) => id,
+    lpFxLight: (x) => x,
+    lpFxLook: () => ({}),
+    lpFxCat: () => cat,
+    lpFxBri: () => 0,
+    lpFxBridgeSpeed: (n, step) => step / 12,
+    lpFxOwners: (ids) => ids,
+    fxVaries: (src, name, e) => !!src && !!src.set_effect && !cat.fixed && e !== "light.strip",
+    lpFxSaveMore() {},
+    liveStopOn() {},
+    LPFXRUN: {},
+    LPFXTMP: {},
+    FX: {},
+    A: (id) => states[id] || {},
+    V_: () => "on",
+    call: (domain, service, data) => calls.push([domain, service, JSON.parse(JSON.stringify(data))]),
+    Array,
+    JSON,
+  });
+  vm.runInContext(piece("lightpanel.js", "function lpFxRun(S, id, draft)", "/* The effects page of the live scene maker"), ctx);
+  vm.runInContext(piece("lightpanel.js", "function lpFxHasColour(st)", "/* The brightness a look runs at"), ctx);
+  return ctx;
+}
+
+test("several colours for an effect's own go to a plus integration that takes them, in order, as rgb_colors", () => {
+  const calls = [];
+  const src = { id: "govee_ultimate", set_effect: "set_effect" };
+  const ctx = runCtx({ src, multi: 2 }, calls);
+  const S = { target: () => ({ cmd: ["light.a"] }) };
+  ctx.lpFxRun(S, "neon", { cols: [{ c: "#ff0000" }, { c: "#ffd9a0", k: 2700 }, { c: "#00ff00" }], speed: 6 });
+  assert.deepEqual(calls, [
+    ["govee_ultimate", "set_effect", { lights: ["light.a"], effect: "neon", rgb_colors: [[255, 0, 0], [255, 217, 160]], speed: 0.5 }],
+  ], "no more colours than it takes; a white goes as the colour it was picked as");
+});
+
+test("an integration that takes one colour is never sent a list", () => {
+  const calls = [];
+  const ctx = runCtx({ src: { id: "hue_plus", set_effect: "set_effect" }, multi: 0 }, calls);
+  const S = { target: () => ({ cmd: ["light.a"] }) };
+  ctx.lpFxRun(S, "neon", { hs: [30, 100], cols: [{ c: "#ff0000" }] });
+  assert.deepEqual(calls, [["hue_plus", "set_effect", { lights: ["light.a"], effect: "neon", hs_color: [30, 100] }]]);
+});
+
+test("an effect that plays only as it is is started as it is, whatever colours were kept for it", () => {
+  const calls = [];
+  const ctx = runCtx({ src: { id: "govee_ultimate", set_effect: "set_effect" }, multi: 5, fixed: true }, calls);
+  ctx.lpFxRun({ target: () => ({ cmd: ["light.a"] }) }, "neon", { cols: [{ c: "#ff0000" }] });
+  assert.deepEqual(calls, [["light", "turn_on", { entity_id: ["light.a"], effect: "neon" }]]);
+});
+
+test("with no light picked, the lights that cannot take the colours start the effect as it is", () => {
+  const calls = [];
+  const ctx = runCtx({ src: { id: "govee_ultimate", set_effect: "set_effect" }, multi: 5 }, calls);
+  ctx.A = (id) => ({ effect_list: ["neon"] });
+  ctx.lpFxRun({ target: () => ({ cmd: ["light.a", "light.strip"] }) }, "neon", { cols: [{ c: "#ff0000" }] });
+  assert.deepEqual(calls, [
+    ["govee_ultimate", "set_effect", { lights: ["light.a"], effect: "neon", rgb_colors: [[255, 0, 0]] }],
+    ["light", "turn_on", { entity_id: ["light.strip"], effect: "neon" }],
+  ]);
+  calls.length = 0;
+  ctx.lpFxRun({ target: () => ({ cmd: ["light.a"] }) }, "neon", { cols: [{ c: "#ff0000" }] });
+  assert.equal(calls.length, 1, "a light picked alone: only it");
 });
 
 test("a tile is synced when a sync plays on every light of it that is on", () => {

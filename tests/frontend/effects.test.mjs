@@ -140,6 +140,44 @@ test("a picture: the catalogue's own, else its palette as a gradient, else a pla
   assert.match(p.lpFxArt("off"), /currentColor/);
 });
 
+test("an effect takes several colours for its own only from a plus integration that says so, and never one that plays only as it is", () => {
+  const multi = { ...HUE, set_effect_colors: 5, effects: [...HUE.effects, { id: "builtin", label: "Built in", group: "wavy", fixed: true }] };
+  assert.equal(page([multi, FILE]).lpFxCat("candle").multi, 5);
+  assert.equal(page([multi, FILE]).lpFxCat("builtin").multi, 0, "it plays only as it is");
+  assert.equal(page().lpFxCat("candle").multi, 0, "Hue Plus sends one colour");
+  assert.equal(page([{ ...FILE, set_effect_colors: 5 }]).lpFxCat("Aurora").multi, 0, "a file has nothing to send them with");
+});
+
+test("one effect name can take colours on one light of an integration and only play as it is on another, by model", () => {
+  const govee = {
+    id: "govee_ultimate",
+    set_effect: "set_effect",
+    lights: { platforms: ["govee"] },
+    effects: [
+      { id: "Aurora", models: ["H60A6"] },
+      { id: "Aurora", models: ["H7000"], fixed: true },
+    ],
+  };
+  const p = page([govee]);
+  assert.equal(p.fxVaries(govee, "Aurora", "light.govee_b"), true, "the ceiling light (model id H60A6) recolours it");
+  assert.equal(p.fxVaries(govee, "Aurora", "light.govee_c"), false, "the strip plays it as it is");
+  assert.equal(p.fxVaries(govee, "Aurora", "light.stranger"), false, "not the integration's light");
+  assert.equal(p.fxVaries({ ...govee, set_effect: undefined }, "Aurora", "light.govee_b"), false, "nothing to send it with");
+});
+
+test("a look of several colours is drawn in them: the effect's own colours in its picture are swapped, the first for the first", () => {
+  const p = page();
+  const art = "<svg viewBox='0 0 100 100'><rect fill='#FFD27A'/><rect fill='#ff8a1e'/><rect fill='#123456'/></svg>";
+  const swapped = p.fxSwapColours(art, ["#ffd27a", "#ff8a1e"], [{ c: "#0000ff" }]);
+  assert.equal(swapped, "<svg viewBox='0 0 100 100'><rect fill='#0000ff'/><rect fill='#0000ff'/><rect fill='#123456'/></svg>", "one colour takes both; one not its own stays");
+  assert.equal(p.fxSwapColours(art, ["#ffd27a", "#ff8a1e"], [{ c: "#0000ff" }, { c: "#00ff00" }]).match(/#[0-9a-f]{6}/gi).join(), "#0000ff,#00ff00,#123456");
+  assert.equal(p.fxSwapColours(art, ["#ffd27a"], [{ c: "red" }]), art, "only colours of the form #rrggbb are put in");
+  assert.match(p.lpFxArt("underwater", [{ c: "#ff0000" }]), /stop-color='#86ecff'/, "a picture whose palette is not known keeps its colours");
+  const aurora = p.lpFxArt("Aurora", [{ c: "#ff0000" }, { c: "#00ff00" }]);
+  assert.match(aurora, /#ff0000/);
+  assert.doesNotMatch(aurora, /#86ecff/);
+});
+
 test("two pictures on one page never share an id, so one cannot take the other's gradient", () => {
   const p = page();
   const ids = (svg) => [...svg.matchAll(/id='([^']+)'/g)].map((m) => m[1]);

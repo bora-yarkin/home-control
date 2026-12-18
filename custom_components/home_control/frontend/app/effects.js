@@ -49,6 +49,17 @@ function fxForLights(fx, lights) {
   });
 }
 
+/* Whether a plus integration's catalogue plays this effect on this light with a colour and a speed of its own (set_effect): the light is the
+ catalogue's, and its entry of that name for the light's model is not one that plays only as it is. Two lights of one integration can differ (Govee's
+ ceiling light recolours its Aurora; its strip only starts the strip's own). */
+function fxVaries(src, name, id) {
+  if (!src || !src.set_effect || !fxMatches(src, id)) return false;
+  var entry = (src.effects || []).filter(function (fx) {
+    return fx.id === name && fxForLights(fx, [id]);
+  })[0];
+  return !!entry && !entry.fixed;
+}
+
 /* The catalogue entry of an effect: from a catalogue that is for one of the lights in hand (FX.lights, set by the page that shows effects), the
  entry for those lights' models; else from any catalogue that lists it. */
 function fxFind(name) {
@@ -65,9 +76,9 @@ function fxFind(name) {
   return hit;
 }
 
-/* The effect as the panel reads it: null when no catalogue knows it. cat is the group (null: "more"), pal the preview colours, bri and spd the
- defaults, rng the part of the light's own speed scale the speed steps cover, v the colour variants [id, label, colour], fixed whether it plays only
- as it is. */
+/* The effect as the panel reads it: null when no catalogue knows it. cat is the group (null: "more"), pal the preview colours (the effect's own),
+ bri and spd the defaults, rng the part of the light's own speed scale the speed steps cover, v the colour variants [id, label, colour], fixed whether
+ it plays only as it is, multi how many colours its plus integration takes for the effect's own (0: one colour). */
 function lpFxCat(name) {
   var f = fxFind(name);
   if (!f) return null;
@@ -89,6 +100,7 @@ function lpFxCat(name) {
     }),
     art: f.fx.art || "",
     fixed: !!f.fx.fixed,
+    multi: !f.fx.fixed && f.src.set_effect ? f.src.set_effect_colors || 0 : 0,
     src: f.src,
     rank: f.rank,
   };
@@ -205,17 +217,39 @@ function fxPaletteArt(palette) {
   );
 }
 
-/* The picture of an effect: the catalogue's own, else its palette, else a plain one. */
-function lpFxArt(name) {
+/* "#rrggbb" in an effect's picture with its own colours swapped for those of a look made of several (cols: [{ c: "#rrggbb" }]), the first for the
+ first colour of its palette and so on, as its plus integration paints them; other colours stay. */
+function fxSwapColours(text, pal, cols) {
+  if (!cols || !cols.length || !pal.length) return text;
+  var to = {};
+  pal.forEach(function (c, i) {
+    var mine = String(c).toLowerCase(),
+      col = cols[i % cols.length].c;
+    if (/^#[0-9a-f]{6}$/.test(mine) && /^#[0-9a-f]{6}$/.test(col)) to[mine] = col;
+  });
+  return text.replace(/#[0-9a-fA-F]{6}\b/g, function (c) {
+    return to[c.toLowerCase()] || c;
+  });
+}
+
+/* The picture of an effect: the catalogue's own, else its palette, else a plain one; `cols` the colours of a look made of several. */
+function lpFxArt(name, cols) {
   var n = ++FX_ART_N;
   if (name === "off")
     return "<svg viewBox='0 0 100 100'><circle cx='50' cy='50' r='22' fill='none' stroke='currentColor' stroke-width='5' opacity='.6'/><path d='M34 66L66 34' stroke='currentColor' stroke-width='5' stroke-linecap='round' opacity='.6'/></svg>";
   var c = lpFxCat(name);
   if (c && c.art) {
-    var own = fxSvg(c.art, "fx" + n);
+    var own = fxSvg(fxSwapColours(c.art, c.pal, cols), "fx" + n);
     if (own) return own;
   }
-  if (c && c.pal.length) return fxPaletteArt(c.pal);
+  if (c && c.pal.length)
+    return fxPaletteArt(
+      cols && cols.length
+        ? cols.map(function (x) {
+            return x.c;
+          })
+        : c.pal
+    );
   return fxPaletteArt(["#ffffff", "#8a8fff", "#1c1f4a"]);
 }
 

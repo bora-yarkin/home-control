@@ -254,6 +254,8 @@ function cleanRemote(r) {
     var label = typeof x.l === "string" ? x.l.slice(0, 24) : "",
       btn = { a: a, i: iconOk(x.i) ? x.i : x.i === "" && label ? "" : "info", l: label, s: s, h: h };
     if (x.q) btn.q = 1;
+    /* shows the state of the switch it toggles (app/remote.js, rmShowsState) */
+    if (x.st && a.t === "ent" && a.e.split(".")[0] === "switch") btn.st = 1;
     if (typeof x.k === "string" && /^(red|green|yellow|blue|#[0-9a-f]{6})$/.test(x.k)) btn.k = x.k;
     out.btns.push(btn);
   });

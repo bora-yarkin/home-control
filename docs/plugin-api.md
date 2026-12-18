@@ -16,6 +16,7 @@ imported in either direction: the integration declares itself in a file and prov
   "effects": ["aurora"],
   "play_effect": "play_effect",
   "set_effect": "set_effect",
+  "set_effect_colors": 5,
   "menu": { "url": "/govee_plus_static/menu.js" },
   "replaces": [],
   "separate_zones": {"service": "set_style", "field": "light", "data": {"style": "segmented"}},
@@ -27,7 +28,8 @@ imported in either direction: the integration declares itself in a file and prov
 |---|---|
 | `lights` | Which entity registry platforms are this brand's, how many commands per second their hub takes (`rate`, shared by a `group`), whether their own effects can be played through your service (`effects`), and how to cut the unique id of a part of a light (a gradient segment) to get the light's (`parent`). |
 | `effects`, `play_effect` | The ids of the effects that can be played *with a colour*, and your service (`entity_id`, `effect`, `xy`, `brightness`, `speed`) that plays one. Live scenes use it. |
-| `set_effect` | Your service (`lights`, `effect`, `hs_color` or `kelvin`, `speed`) that starts an effect with a colour and a speed. The effects page uses it. |
+| `set_effect` | Your service (`lights`, `effect`, `hs_color` or `kelvin`, `speed`) that starts an effect with a colour and a speed. The effects page uses it, for the lights whose catalogue entry for that effect (by their model) does not play only as it is; the other lights start the effect with `light.turn_on`. |
+| `set_effect_colors` | 2 to 5, when your `set_effect` also takes several colours for an effect's own: `rgb_colors`, a list of `[r, g, b]` (at most that many), the first in place of the first colour of the effect's catalogue `palette`, the second of the second, and so on; you decide what more or fewer colours than the palette has mean. The effects page then shows a marker for each colour, starting from the palette, and sends `rgb_colors` instead of `hs_color` or `kelvin`. An auto scene that starts such an effect (decision D-78) sends its own colours this way, in its order. Leave it out when your service takes one colour (Hue Plus: the bridge takes one). |
 | `catalogue` | The effects' groups, labels, pictures, defaults and colour variants, in the syntax of `docs/effects-file.md` (pictures, `art`, are allowed here). |
 | `separate_zones` | How to make every zone of a strip (a light made of zones) a light of its own, for a brand whose bridge blends some zones in some styles: `{service, field, data}`, the service of yours to call, the field that takes the entity id of one of the strip's zones, and its other data (Hue Plus: `set_style`, `light`, `{"style": "segmented"}`). A live scene plays all the zones of a strip in order, as separate lights next to each other, and calls it first when some of them are unavailable. The strip's zones are the lights of your platform whose unique id, with your `parent` pattern cut from it, is the strip's. |
 | `replaces` | The integrations whose entities yours makes its own entity for (the same domain and unique id): the dashboard shows only yours, and leaves out an entity of a replaced integration when an enabled one of yours stands in for it. One yours has no entity for stays. Hue Plus: `["hue"]`. |
