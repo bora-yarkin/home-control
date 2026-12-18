@@ -39,7 +39,30 @@ var RM_MEDIA_LABEL = {
   turn_off: "rm_m_turn_off",
   toggle: "rm_m_toggle",
 };
-var RM = { sel: null, keys: null, keysSet: null };
+var RM = { sel: null, keys: null, keysSet: null, pend: {}, refresh: null };
+
+/* A button can show the state of the switch it toggles (`st`, off unless chosen): lit while on, with the state under its label. After a press it says "Turning on…" or "Turning off…" until the switch gets there, or for two minutes at most. */
+var RM_PEND_MS = 120000;
+
+function rmShowsState(x) {
+  return !!(x.st && x.a && x.a.t === "ent" && dom(x.a.e) === "switch");
+}
+
+function rmStateText(e) {
+  var p = RM.pend[e];
+  if (p && (V_(e) === p.to || Date.now() > p.until)) p = RM.pend[e] = null;
+  if (p) return _T(p.to === "on" ? "rm_turning_on" : "rm_turning_off");
+  return domState(e);
+}
+
+/* Draws a state button's state: lit, pressed for assistive technology, and the words under its label. */
+function rmPaintState(t, x) {
+  var on = isOn(x.a.e);
+  t.classList.toggle("on", on);
+  t.setAttribute("aria-pressed", on ? "true" : "false");
+  var st = t.querySelector(".rm-st");
+  if (st) st.textContent = rmStateText(x.a.e);
+}
 
 /* The remote device with this id, wherever the layout keeps it. */
 function remoteFind(rid) {
@@ -143,6 +166,14 @@ function remotePress(b) {
   }
   if (a.t === "do") return actRun(a, b.q, b.l);
   function run() {
+    if (rmShowsState(b)) {
+      RM.pend[a.e] = { to: isOn(a.e) ? "off" : "on", until: Date.now() + RM_PEND_MS };
+      /* the words go back to the state once the wait is over, even if nothing else changes */
+      setTimeout(function () {
+        if (RM.refresh) RM.refresh();
+      }, RM_PEND_MS + 50);
+      if (RM.refresh) RM.refresh();
+    }
     call(c[0], c[1], c[2]);
   }
   if (b.q) confirmDlg((b.l || A(a.e).friendly_name || a.e) + "?", run);
@@ -384,6 +415,10 @@ function rmTile(x, edit, onTap) {
     lab.textContent = x.l || (x.a.t === "do" ? actName(x.a) : A(x.a.e).friendly_name || x.a.e);
     t.appendChild(lab);
   }
+  if (!edit && rmShowsState(x)) {
+    t.appendChild(mk("span", "rm-st"));
+    rmPaintState(t, x);
+  }
   t.setAttribute("aria-label", x.l || rmActName(x.a));
   rmSpan(t, x);
   if (edit) t.addEventListener("click", onTap);
@@ -550,21 +585,25 @@ function remotePage(b, rid, given) {
   if (rm.v === "i" && rm.img) remotePicture(box, d, false, function () {});
   else if (!rm.btns.length) box.appendChild(hintRow(ISADMIN ? _T("rm_no_buttons_yet_admin") : _T("rm_no_buttons_yet")));
   else box.appendChild(rmGrid(d, false, null));
-  reg(function () {
-    /* A button whose entity became unavailable (or came back) is dimmed (or not) at once. */
+  function refresh() {
+    /* A button whose entity became unavailable (or came back) is dimmed (or not) at once, and a state button shows the new state. */
     var cur = given || remoteFind(rid);
-    if (!cur) return;
+    if (!cur || !box.isConnected) return;
     var plain = cur.rm.btns.filter(function (y) {
       return ["gap", "dpad", "touch", "now", "source", "text", "slider"].indexOf(y.a.t) < 0;
     });
     box.querySelectorAll(".rm-t:not(.rm-comp)").forEach(function (t, i) {
-      if (plain[i]) t.classList.toggle("na", !rmUsable(plain[i].a));
+      if (!plain[i]) return;
+      t.classList.toggle("na", !rmUsable(plain[i].a));
+      if (rmShowsState(plain[i])) rmPaintState(t, plain[i]);
     });
     box.querySelectorAll(".rm-hs").forEach(function (t, i) {
       var h = cur.rm.img && cur.rm.img.hs[i];
       if (h) t.classList.toggle("na", !rmUsable(rmAct(h)));
     });
-  });
+  }
+  RM.refresh = refresh;
+  reg(refresh);
 }
 
 /* ---- the builder ---- */
@@ -1203,6 +1242,23 @@ function remoteBtnPage(b, key) {
         },
       })
     );
+    if (a.t === "ent" && dom(a.e) === "switch")
+      sw.push(
+        pill("power", _T("rm_show_state"), {
+          on: function () {
+            return !!x.st;
+          },
+          sub: function () {
+            return x.st ? _T("on_cap") : _T("off");
+          },
+          tap: function () {
+            if (x.st) delete x.st;
+            else x.st = 1;
+            save();
+            draw();
+          },
+        })
+      );
     stgActions(box, sw);
     if (a.t === "key") {
       box.appendChild(

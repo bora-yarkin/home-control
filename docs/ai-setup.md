@@ -90,7 +90,7 @@ Every device has `kind`, `id` (the entity, or `""`), `name`, `icon`.
 | `cscene` | `""` | `sid`: a scene of `data.scenes` |
 | `scenes` | `""` | A collection: `spage` (`["page:home"]`, `["page:<room id>"]`, `["area:<id>"]`), `stag`, `xtag` (tags in, tags out) |
 | `appliance` | `""` | `aid` (new id), `ap`: `{type, slots, extra}` (see below) |
-| `remote` | `""` | `rid`, `rm`: `{cols, btns}`: best built in the dashboard |
+| `remote` | `""` | `rid`, `rm`: `{cols, btns}`: best built in the dashboard. A button on a `switch.*` (`a: {t: "ent", e}`) can have `st: 1`: it shows the switch's state |
 | `widget` | `""` | `w`, `wid`, `wx`, `sz` |
 
 `links` holds at most 12 entities.

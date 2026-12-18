@@ -287,3 +287,69 @@ test("a remote can have a touchpad, a now-playing card, a source menu, a keyboar
   assert.deepEqual(r.btns[5].a, { t: "key", e: "remote.tv", c: "KEY_POWER", w: "media_player.tv" }, "a hold over five seconds is dropped, a player to wake is kept");
   assert.deepEqual(r.btns[6].a, { t: "key", e: "remote.tv", c: "KEY_OK", hs: 1.5 }, "a hold is in half seconds, and only a media player can be woken");
 });
+
+test("a remote keeps a button's show-state choice only on a switch it toggles", () => {
+  const r = plain(
+    model().cleanRemote({
+      btns: [
+        { a: { t: "ent", e: "switch.cinema" }, st: 1 },
+        { a: { t: "ent", e: "script.cinema" }, st: 1 },
+        { a: { t: "media", e: "media_player.tv", m: "toggle" }, st: 1 },
+        { a: { t: "ent", e: "switch.amp" } },
+      ],
+    })
+  );
+  assert.deepEqual(r.btns.map((b) => b.st), [1, undefined, undefined, undefined]);
+});
+
+test("a state button is lit while its switch is on, says it is turning on or off after a press, and shows the state again once the switch gets there", () => {
+  const calls = [];
+  const states = { "switch.cinema": { state: "off" } };
+  let now = 1000;
+  const context = vm.createContext({
+    H: () => ({ states }),
+    V_: (id) => (states[id] ? states[id].state : ""),
+    isOn: (id) => states[id] && states[id].state === "on",
+    domState: (id) => "state:" + states[id].state,
+    dom: (id) => id.split(".")[0],
+    call: (d, s, data) => calls.push([d, s, plain(data)]),
+    toast() {},
+    setTimeout() {},
+    Date: { now: () => now },
+    _T: (k) => k,
+    UI: { devs: {}, layout: {} },
+    allSectionLists: () => [],
+  });
+  context.window = context.window || {};
+  vm.runInContext(readFileSync(new URL("../integrations.js", APP), "utf8"), context);
+  context.Integrations = context.window.Integrations;
+  vm.runInContext(readFileSync(new URL("remote.js", APP), "utf8"), context);
+  const btn = { a: { t: "ent", e: "switch.cinema" }, st: 1 };
+  const classes = new Set();
+  const words = { textContent: "" };
+  const aria = {};
+  const tile = {
+    classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) },
+    setAttribute: (k, v) => (aria[k] = v),
+    querySelector: () => words,
+  };
+  context.rmPaintState(tile, btn);
+  assert.equal(classes.has("on"), false);
+  assert.equal(words.textContent, "state:off");
+  context.remotePress(btn);
+  assert.deepEqual(calls, [["switch", "toggle", { entity_id: "switch.cinema" }]]);
+  context.rmPaintState(tile, btn);
+  assert.equal(words.textContent, "rm_turning_on", "after the press it is on its way");
+  states["switch.cinema"].state = "on";
+  context.rmPaintState(tile, btn);
+  assert.equal(classes.has("on"), true);
+  assert.equal(aria["aria-pressed"], "true");
+  assert.equal(words.textContent, "state:on", "once it is on it says so");
+  context.remotePress(btn);
+  context.rmPaintState(tile, btn);
+  assert.equal(words.textContent, "rm_turning_off");
+  now += 120001;
+  context.rmPaintState(tile, btn);
+  assert.equal(words.textContent, "state:on", "after two minutes without a change it shows the state again");
+  assert.equal(context.rmShowsState({ a: { t: "ent", e: "switch.cinema" } }), false, "only when chosen");
+});

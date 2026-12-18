@@ -28,6 +28,8 @@ Typing depends on the integration. Samsung needs `samsungtv_smart`. Apple TV onl
 
 For a grid, choose the number of columns and add buttons: entities, remote keys, media actions and sources, a five-way pad, a touchpad, now playing, a source menu, a keyboard, a slider or a gap. Drag to reorder and set each one's size. You can also give your grid the look of the built-in Samsung and Apple TV remotes.
 
+A button that toggles a switch can show its state: open the button and turn on Show its state. It lights up while the switch is on and says On or Off under its label; after a press it says Turning on… or Turning off… until the switch gets there (two minutes at most). A template switch makes this work for a whole setup, such as a projector, its screen and an amplifier.
+
 Or use a picture: upload a photo of your real remote (PNG, JPEG or WebP, up to 5 MB) or use a `/local/` file, and draw touch areas over the buttons.
 
 ## Remote master
