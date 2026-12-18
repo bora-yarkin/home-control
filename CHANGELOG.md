@@ -2,7 +2,9 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semantic versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.53.0] - 2026-12-18
+
+Larger effects catalogues, entries per light model, and effects that play only as they are (for Govee Ultimate's scenes).
 
 ### Changed
 
