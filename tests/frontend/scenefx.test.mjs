@@ -35,6 +35,10 @@ function sandbox(extra = {}) {
     lpFxLabel: (n) => ({ Blossom: "Bahar çiçeği", Sunset: "Gün batımı" })[n] || n,
     call: (d, s, data) => calls.push([d + "." + s, plain(data)]),
     pluginSceneKind: () => null,
+    FX: { sources: [] },
+    fxVaries: () => false,
+    kelvinRgb: () => [255, 180, 110],
+    hsv2rgb: (h, s) => (h === 200 ? [51, 204.4, 255] : [255, 0, 0]),
     ...extra,
   });
   vm.runInContext(read("scenefx.js"), ctx);
@@ -109,6 +113,27 @@ test("an auto scene's lights that list its effect play it, and only the others g
   const coloured = calls.filter((c) => c[1].hs_color).map((c) => c[1].entity_id).flat().sort();
   assert.deepEqual(effects, ["light.ceiling", "light.strip"]);
   assert.deepEqual(coloured, ["light.hue_b"], "the ceiling's centre and ring are not given a colour over the effect");
+});
+
+test("an auto scene starts its effect in its own colours where the light's integration plays it in chosen colours, as many as it takes", () => {
+  const govee = { id: "govee_ultimate", set_effect: "set_effect", set_effect_colors: 2 };
+  const { ctx, calls } = sandbox({
+    FX: { sources: [{ id: "hue_plus", set_effect: "set_effect", set_effect_colors: 0 }, govee] },
+    fxVaries: (src, name, id) => src === govee && id === "light.strip" && name === "AURORA",
+    V_: () => "on",
+    gate: (ids, go) => go(),
+    liveStopOn() {},
+    lightCaps: () => ({ color: true, white: true }),
+    toast() {},
+    _T: (k) => k,
+  });
+  vm.runInContext(piece("autoscenes.js", "function autoScenePlay", "/* ---- the editor ---- */"), ctx);
+  ctx.STORE.cfg.sfx.auber1 = ["ultimate_aurora", "aurora"];
+  ctx.autoScenePlay({ id: "auber1", name: "Arctic", auto: { colors: [{ h: 200, s: 80, b: 70 }, { k: 4000, b: 50 }, { h: 0, s: 100, b: 100 }] } }, ["light.hue_b", "light.ceiling", "light.strip"]);
+  assert.deepEqual(calls.filter((c) => c[0] !== "light.turn_on" || c[1].effect), [
+    ["light.turn_on", { entity_id: ["light.ceiling"], effect: "ultimate_aurora" }],
+    ["govee_ultimate.set_effect", { lights: ["light.strip"], effect: "AURORA", rgb_colors: [[51, 204, 255], [255, 180, 110]] }],
+  ], "the strip gets the first two colours, a white as it shows; the ceiling, whose entry plays only as it is here, starts it as it is");
 });
 
 test("a classic scene's lights are its light steps and the lights of the scenes it runs", () => {

@@ -27,7 +27,7 @@ function autoScenePlay(sc, ids) {
   gate(lights.concat(takers.ids), function () {
     if (takers.ids.length) {
       liveStopOn(takers.ids);
-      sfxStart(effects, takers.ids);
+      sfxStart(effects, takers.ids, sfxAutoColours(sc));
     }
     var order = lights.slice(),
       colours = sc.auto.colors.slice();

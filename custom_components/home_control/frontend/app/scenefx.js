@@ -96,15 +96,42 @@ function sfxTakers(effects, place) {
   return { ids: ids, covered: covered };
 }
 
-/* Starts the effects on these lights: each the first it lists, in its own spelling. */
-function sfxStart(effects, ids) {
-  var by = {};
+/* The catalogue that plays this effect on this light in chosen colours (its plus integration's set_effect, taking two or more), or null. */
+function sfxColourSource(name, id) {
+  return (
+    FX.sources.filter(function (src) {
+      return (src.set_effect_colors || 0) >= 2 && fxVaries(src, name, id);
+    })[0] || null
+  );
+}
+
+/* Starts the effects on these lights: each the first it lists, in its own spelling. With `colours` ([[r, g, b]], a scene's), a light whose integration
+   plays that effect in chosen colours plays it in them, as many as the integration takes; the others play it as it is. */
+function sfxStart(effects, ids, colours) {
+  var plain = {},
+    coloured = {};
   ids.forEach(function (id) {
-    var n = sfxPick(id, effects);
-    if (n) (by[n] = by[n] || []).push(id);
+    var n = sfxPick(id, effects),
+      src = n && colours && colours.length ? sfxColourSource(n, id) : null;
+    if (!n) return;
+    if (src) {
+      var k = src.id + "\n" + n;
+      (coloured[k] = coloured[k] || { src: src, name: n, ids: [] }).ids.push(id);
+    } else (plain[n] = plain[n] || []).push(id);
   });
-  Object.keys(by).forEach(function (n) {
-    call("light", "turn_on", { entity_id: by[n], effect: n });
+  Object.keys(plain).forEach(function (n) {
+    call("light", "turn_on", { entity_id: plain[n], effect: n });
+  });
+  Object.keys(coloured).forEach(function (k) {
+    var c = coloured[k];
+    call(c.src.id, c.src.set_effect, { lights: c.ids, effect: c.name, rgb_colors: colours.slice(0, c.src.set_effect_colors) });
+  });
+}
+
+/* An auto scene's colours as [r, g, b], in its order: a white as the colour it shows. */
+function sfxAutoColours(sc) {
+  return ((sc.auto && sc.auto.colors) || []).map(function (c) {
+    return (c.k ? kelvinRgb(c.k) : hsv2rgb(c.h, c.s)).map(Math.round);
   });
 }
 
