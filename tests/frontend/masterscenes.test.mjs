@@ -71,21 +71,25 @@ test("a master and a section keep as many scenes as can be made", () => {
 });
 
 test("an effect offers its settings only where colour and speed are actually sent", () => {
-  const cat = {
-    candle: { src: { set_effect: "set_effect", platforms: ["hue"] } },
-    fromfile: { src: {} },
-    builtin: { fixed: true, src: { set_effect: "set_effect", platforms: ["hue"] } },
+  const hue = {
+    set_effect: "set_effect",
+    lights: { platforms: ["hue"] },
+    effects: [{ id: "candle" }, { id: "builtin", fixed: true }],
   };
+  const cat = { candle: { src: hue }, fromfile: { src: { lights: { platforms: ["hue"] }, effects: [{ id: "fromfile" }] } }, builtin: { src: hue } };
   const states = { "light.hue": { effect_list: ["candle", "fromfile", "unknown", "builtin"] }, "light.govee": { effect_list: ["candle", "fromfile"] } };
+  const entities = { "light.hue": { platform: "hue" }, "light.govee": { platform: "govee" } };
   const ctx = vm.createContext({
     lpFxCat: (n) => cat[n] || null,
     zoneMembers: () => [],
     lightMembers: () => [],
     lpFxLight: (x) => x,
     A: (id) => states[id] || {},
-    fxMatches: (src, e) => e === "light.hue",
+    H: () => ({ entities, devices: {} }),
     Array,
   });
+  for (const name of ["fxModels", "fxMatches", "fxForLights", "fxVaries"])
+    vm.runInContext(piece("effects.js", `function ${name}(`, "\n}\n") + "\n}\n", ctx);
   vm.runInContext(piece("lightpanel.js", "function lpFxCanVary(S, effect)", "/* Starts a variant"), ctx);
   const on = (...ids) => ({ target: () => ({ cmd: ids }) });
   assert.equal(ctx.lpFxCanVary(on("light.hue"), "candle"), true);
@@ -140,7 +144,7 @@ function runCtx(cat, calls) {
     lpFxBri: () => 0,
     lpFxBridgeSpeed: (n, step) => step / 12,
     lpFxOwners: (ids) => ids,
-    fxMatches: () => true,
+    fxVaries: (src, name, e) => !!src && !!src.set_effect && !cat.fixed && e !== "light.strip",
     lpFxSaveMore() {},
     liveStopOn() {},
     LPFXRUN: {},
@@ -181,6 +185,20 @@ test("an effect that plays only as it is is started as it is, whatever colours w
   const ctx = runCtx({ src: { id: "govee_ultimate", set_effect: "set_effect" }, multi: 5, fixed: true }, calls);
   ctx.lpFxRun({ target: () => ({ cmd: ["light.a"] }) }, "neon", { cols: [{ c: "#ff0000" }] });
   assert.deepEqual(calls, [["light", "turn_on", { entity_id: ["light.a"], effect: "neon" }]]);
+});
+
+test("with no light picked, the lights that cannot take the colours start the effect as it is", () => {
+  const calls = [];
+  const ctx = runCtx({ src: { id: "govee_ultimate", set_effect: "set_effect" }, multi: 5 }, calls);
+  ctx.A = (id) => ({ effect_list: ["neon"] });
+  ctx.lpFxRun({ target: () => ({ cmd: ["light.a", "light.strip"] }) }, "neon", { cols: [{ c: "#ff0000" }] });
+  assert.deepEqual(calls, [
+    ["govee_ultimate", "set_effect", { lights: ["light.a"], effect: "neon", rgb_colors: [[255, 0, 0]] }],
+    ["light", "turn_on", { entity_id: ["light.strip"], effect: "neon" }],
+  ]);
+  calls.length = 0;
+  ctx.lpFxRun({ target: () => ({ cmd: ["light.a"] }) }, "neon", { cols: [{ c: "#ff0000" }] });
+  assert.equal(calls.length, 1, "a light picked alone: only it");
 });
 
 test("a tile is synced when a sync plays on every light of it that is on", () => {

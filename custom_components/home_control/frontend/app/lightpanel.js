@@ -1486,17 +1486,11 @@ function lpFxRunning(S, effect) {
 
 /* Whether a colour or speed variant of an effect can be played on what is selected: one of its lights has the effect and a plus integration that is given colour and speed with it, and the effect is not one that plays only as it is. Home Assistant's light entity takes neither. */
 function lpFxCanVary(S, effect) {
-  var cat = lpFxCat(effect) || {},
-    src = cat.src;
-  return !!(
-    src &&
-    src.set_effect &&
-    !cat.fixed &&
-    lpFxOwners(S.target().cmd.map(lpFxLight)).some(function (e) {
-      var list = A(e).effect_list;
-      return Array.isArray(list) && list.indexOf(effect) >= 0 && fxMatches(src, e);
-    })
-  );
+  var src = (lpFxCat(effect) || {}).src;
+  return lpFxOwners(S.target().cmd.map(lpFxLight)).some(function (e) {
+    var list = A(e).effect_list;
+    return Array.isArray(list) && list.indexOf(effect) >= 0 && fxVaries(src, effect, e);
+  });
 }
 
 /* The single lights of what is given, where a light made of zones is one light (its zones take no effect of their own, and their brightness is their share of what the light shows), and so is a light that plays effects its member lights do not list (Govee's ceiling light, made of a centre panel and a ring): the lights that play an effect, and the ones a tile's levels are read from. */
@@ -1549,15 +1543,21 @@ function lpFxRun(S, id, draft) {
         })
       : [],
     bri = name === "off" || keep ? 0 : lpFxBri(name, st),
-    /* A colour or a speed with an effect is the plus integration's to play (Home Assistant's light entity takes neither): the lights it owns, one by one. */
+    /* A colour or a speed with an effect is the plus integration's to play (Home Assistant's light entity takes neither): the lights it can play
+       them on, one by one. The other lights start the effect as it is, so a tile with no light selected plays on every light of the master that has it. */
     cat = lpFxCat(name) || {},
     src = cat.src,
     ours =
-      src && src.set_effect && !cat.fixed && (lpFxHasColour(st) || step)
+      src && src.set_effect && name !== "off" && (lpFxHasColour(st) || step)
         ? lpFxOwners(lights).filter(function (e) {
-            return fxMatches(src, e);
+            return fxVaries(src, name, e);
           })
-        : [];
+        : [],
+    rest = ours.length
+      ? lpFxOwners(lights).filter(function (e) {
+          return ours.indexOf(e) < 0 && Array.isArray(A(e).effect_list) && A(e).effect_list.indexOf(name) >= 0;
+        })
+      : [];
   if (ours.length) {
     var d = { lights: ours, effect: name };
     if (cat.multi && st.cols && st.cols.length)
@@ -1568,6 +1568,7 @@ function lpFxRun(S, id, draft) {
     else if (st.k) d.kelvin = st.k;
     if (step) d.speed = lpFxBridgeSpeed(name, step);
     call(src.id, src.set_effect, d);
+    if (rest.length) call("light", "turn_on", { entity_id: rest, effect: name });
     if (bri) call("light", "turn_on", { entity_id: lights, brightness_pct: bri });
     kept.forEach(function (k) {
       if (k.brightness) call("light", "turn_on", k);

@@ -148,6 +148,23 @@ test("an effect takes several colours for its own only from a plus integration t
   assert.equal(page([{ ...FILE, set_effect_colors: 5 }]).lpFxCat("Aurora").multi, 0, "a file has nothing to send them with");
 });
 
+test("one effect name can take colours on one light of an integration and only play as it is on another, by model", () => {
+  const govee = {
+    id: "govee_ultimate",
+    set_effect: "set_effect",
+    lights: { platforms: ["govee"] },
+    effects: [
+      { id: "Aurora", models: ["H60A6"] },
+      { id: "Aurora", models: ["H7000"], fixed: true },
+    ],
+  };
+  const p = page([govee]);
+  assert.equal(p.fxVaries(govee, "Aurora", "light.govee_b"), true, "the ceiling light (model id H60A6) recolours it");
+  assert.equal(p.fxVaries(govee, "Aurora", "light.govee_c"), false, "the strip plays it as it is");
+  assert.equal(p.fxVaries(govee, "Aurora", "light.stranger"), false, "not the integration's light");
+  assert.equal(p.fxVaries({ ...govee, set_effect: undefined }, "Aurora", "light.govee_b"), false, "nothing to send it with");
+});
+
 test("a look of several colours is drawn in them: the effect's own colours in its picture are swapped, the first for the first", () => {
   const p = page();
   const art = "<svg viewBox='0 0 100 100'><rect fill='#FFD27A'/><rect fill='#ff8a1e'/><rect fill='#123456'/></svg>";

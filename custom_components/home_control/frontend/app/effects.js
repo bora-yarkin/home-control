@@ -49,6 +49,17 @@ function fxForLights(fx, lights) {
   });
 }
 
+/* Whether a plus integration's catalogue plays this effect on this light with a colour and a speed of its own (set_effect): the light is the
+ catalogue's, and its entry of that name for the light's model is not one that plays only as it is. Two lights of one integration can differ (Govee's
+ ceiling light recolours its Aurora; its strip only starts the strip's own). */
+function fxVaries(src, name, id) {
+  if (!src || !src.set_effect || !fxMatches(src, id)) return false;
+  var entry = (src.effects || []).filter(function (fx) {
+    return fx.id === name && fxForLights(fx, [id]);
+  })[0];
+  return !!entry && !entry.fixed;
+}
+
 /* The catalogue entry of an effect: from a catalogue that is for one of the lights in hand (FX.lights, set by the page that shows effects), the
  entry for those lights' models; else from any catalogue that lists it. */
 function fxFind(name) {

@@ -9,6 +9,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 - **The Effects page has one row for each group**, with the effects of the group side by side, each followed by the versions of it that were kept (its colours and speed). An effect no longer has a row of its own with a Create tile: change an effect with its pencil, then Save it, Apply it once, or keep what was applied once as a new effect with the plus under the pencil.
 - **The pencil of an effect shows only where a colour or speed chosen for it can be played**: not on an effect that plays only as it is, nor on lights whose integration takes neither.
 
+### Fixed
+
+- **An effect started in chosen colours on several lights skipped the ones that cannot take colours**: with no light picked, the Govee strip started nothing while the ceiling light took the colours. Each light now gets what it can play: the colours where its catalogue entry for that model takes them, the effect as it is elsewhere. A picked light, or a marker for several, still gets it alone.
+
 ### Added
 
 - **Several colours for an effect** where its plus integration takes them (`set_effect_colors` in its declaration, see `docs/plugin-api.md`): the colour page of the effect has a marker for each of the effect's own colours, like the Hue app's gradient picker. Drag a marker to change that colour, add one (up to as many as the integration takes) or remove the one picked; the effect plays in them when the finger is lifted, and its tile is drawn in them. Govee Ultimate takes five; Hue effects keep one colour, because the bridge takes one.
