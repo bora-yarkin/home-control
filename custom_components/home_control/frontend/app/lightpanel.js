@@ -1484,11 +1484,23 @@ function lpFxCanVary(S, effect) {
   );
 }
 
-/* The lights that play an effect: the single lights of what is given, where a light made of zones is one light (its zones take no effect of their own). */
+/* The single lights of what is given, where a light made of zones is one light (its zones take no effect of their own, and their brightness is their share of what the light shows), and so is a light that plays effects its member lights do not list (Govee's ceiling light, made of a centre panel and a ring): the lights that play an effect, and the ones a tile's levels are read from. */
+function lpFxPlaysItself(id) {
+  var own = A(id).effect_list;
+  return (
+    Array.isArray(own) &&
+    own.length > 0 &&
+    lightMembers(id).every(function (m) {
+      var l = A(m).effect_list;
+      return !Array.isArray(l) || !l.length;
+    })
+  );
+}
+
 function lpFxOwners(ids, depth) {
   var out = [];
   ids.forEach(function (id) {
-    var members = (depth || 0) < 3 && !zoneMembers(id).length ? lightMembers(id) : [];
+    var members = (depth || 0) < 3 && !zoneMembers(id).length && !lpFxPlaysItself(id) ? lightMembers(id) : [];
     (members.length ? lpFxOwners(members, (depth || 0) + 1) : [id]).forEach(function (x) {
       if (out.indexOf(x) < 0) out.push(x);
     });
@@ -2105,9 +2117,9 @@ function lpLightDoing(e, dyn) {
   return dyn[e] || dyn[lpFxLight(e)] ? _T("tile_dynamics") : _T("tile_static");
 }
 
-/* The line under the mode: the brightness the lights that are on run at (their average) and the temperature of those that run a white (their average). Nothing while they are all off. */
+/* The line under the mode: the brightness the lights that are on run at (their average) and the temperature of those that run a white (their average). Nothing while they are all off. A light made of zones counts as one light at its own brightness: its zones report their share of a scene, not what the light runs at. */
 function lpTileLevels(n) {
-  var on = lightIndividuals(n.cmd).filter(isOn);
+  var on = lpFxOwners(n.cmd).filter(isOn);
   if (!on.length) return "";
   var bri = 0;
   on.forEach(function (e) {

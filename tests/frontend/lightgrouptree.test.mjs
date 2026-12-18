@@ -356,7 +356,7 @@ test("under the mode a tile says the brightness its lights that are on run at an
     A: (e) => A[e],
     briNow: (e) => A[e].brightness,
     isOn: (e) => e !== "light.off",
-    lightIndividuals: (l) => l,
+    lpFxOwners: (l) => l,
     _T: (k) => (k === "k" ? " K · " : k),
   };
   vm.createContext(sandbox);
@@ -366,4 +366,51 @@ test("under the mode a tile says the brightness its lights that are on run at an
   assert.equal(sandbox.lpTileLevels({ cmd: ["light.c"] }), "50%", "a colour has no temperature");
   assert.equal(sandbox.lpTileLevels({ cmd: ["light.off"] }), "");
   assert.match(panel, /if \(t\.lv\) t\.lv\.textContent = lpTileLevels\(t\.n\);/);
+});
+
+test("a light that plays effects its member lights do not list is one light for effects and for its tile's level", () => {
+  // Govee's ceiling light: a group of its centre panel and its ring, which list no effects of their own.
+  const A = {
+    "light.ceiling": { brightness: 102, effect_list: ["Aurora"], entity_id: ["light.centre", "light.ring"] },
+    "light.centre": { brightness: 140 },
+    "light.ring": { brightness: 166, effect_list: [] },
+    "light.hue_group": { brightness: 128, effect_list: ["candle"], entity_id: ["light.hue_a", "light.hue_b"] },
+    "light.hue_a": { brightness: 128, effect_list: ["candle"] },
+    "light.hue_b": { brightness: 128, effect_list: ["candle"] },
+  };
+  const members = (id) => A[id].entity_id || [];
+  const sandbox = { A: (e) => A[e], briNow: (e) => A[e].brightness, isOn: () => true, lightMembers: members, zoneMembers: () => [], _T: (k) => k, Array };
+  vm.createContext(sandbox);
+  vm.runInContext(fn("lpFxPlaysItself") + fn("lpFxOwners") + fn("lpTileLevels"), sandbox);
+  assert.deepEqual([...sandbox.lpFxOwners(["light.ceiling"])], ["light.ceiling"]);
+  assert.deepEqual([...sandbox.lpFxOwners(["light.hue_group"])], ["light.hue_a", "light.hue_b"], "a group whose lights have the effects: its lights play them");
+  assert.equal(sandbox.lpTileLevels({ cmd: ["light.ceiling"] }), "40%", "the brightness it was set to, not its parts' average (60 %)");
+});
+
+test("a light made of zones shows its own brightness on its tile, not the average of its zones", () => {
+  // A gradient light at 40 % playing a scene: its zones report 65 % and 55 %.
+  const A = {
+    "light.ceiling": { brightness: 102, color_mode: "rgb", entity_id: ["light.ring", "light.centre"], zone_colors: [] },
+    "light.ring": { brightness: 166, color_mode: "rgb" },
+    "light.centre": { brightness: 140, color_mode: "rgb" },
+    "light.lamp": { brightness: 204, color_mode: "rgb" },
+    "light.room": { entity_id: ["light.ceiling", "light.lamp"] },
+  };
+  const members = (id) => A[id].entity_id || [];
+  const sandbox = {
+    A: (e) => A[e],
+    briNow: (e) => A[e].brightness,
+    isOn: () => true,
+    lightMembers: members,
+    zoneMembers: (id) => (Array.isArray(A[id].zone_colors) ? members(id) : []),
+    _T: (k) => k,
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(fn("lpFxPlaysItself") + fn("lpFxOwners") + fn("lpTileLevels"), sandbox);
+  assert.equal(sandbox.lpTileLevels({ cmd: ["light.ceiling"] }), "40%");
+  assert.equal(sandbox.lpTileLevels({ cmd: ["light.room"] }), "60%", "a group's zoned light counts once, at 40 %, beside the lamp at 80 %");
+});
+
+test("a tile keeps its width whatever its lines say: a long effect name is cut, not widening the tile", () => {
+  assert.match(readFileSync(new URL("../dashboard.css", APP), "utf8"), /\.lp-tile\{[^}]*flex:0 0 98px;min-width:0;/);
 });

@@ -15,6 +15,11 @@ Larger effects catalogues, entries per light model, and effects that play only a
 - **An effect in a catalogue can be for some models only** (`models`): two models whose effects share a name, such as Govee's Aurora on a ceiling light and on a strip, each get their own picture, colours and variants. A device with no model is matched by its model id.
 - **An effect in a catalogue can play only as it is** (`fixed`): the light panel then offers no Create tile, colour or speed for it, for a light's built-in scenes that cannot be recoloured.
 
+### Fixed
+
+- **A light's tile in the light panel grew wider than the others** when its effect's name was long; the name is now cut short with "…".
+- **A tile showed the average brightness of a light's parts instead of the light's own**: a light made of zones (a gradient strip) and a light that plays effects its own lights do not list (Govee's ceiling light, a group of its centre panel and its ring) count as one light, at the brightness they were set to. Such a group plays its effects, with their colours and speeds, itself.
+
 ## [0.52.2] - 2026-12-14
 
 The header's sky when the dashboard opens, and the snow in the weather popup as it opens (decisions D-75, D-76).
