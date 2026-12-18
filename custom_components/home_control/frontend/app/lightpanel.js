@@ -1667,8 +1667,10 @@ function lpFxPane(S, pane, fx) {
     row.appendChild(t.slot);
     tiles.push(t);
   }
-  function effectRow(effect) {
-    var row = mk("div", "lp-fxr");
+  /* An effect's row: its tiles (one for each colour and speed it is kept in) and a Create tile. An effect that plays only as it is and has one
+     tile puts it in the row given instead, which such effects of a group share. */
+  function effectRow(effect, into) {
+    var row = into || mk("div", "lp-fxr");
     lpFxVars(effect).forEach(function (v) {
       var t = tile(lpFxLabel(effect), v.label, lpFxArt(effect));
       t.sw.appendChild(mk("div", "lp-fxstop", "<i></i>"));
@@ -1711,6 +1713,7 @@ function lpFxPane(S, pane, fx) {
       }
       put(row, t);
     });
+    if (into) return row;
     var add = mk("div", "lp-fxt new"),
       plus = mk("div", "lp-fxs plus", svg("plus"));
     add.appendChild(plus);
@@ -1731,11 +1734,20 @@ function lpFxPane(S, pane, fx) {
   var names = fx.effects.filter(function (x) {
     return x !== "off";
   });
-  /* The groups of the catalogues that know these effects, in their order; the effects no catalogue groups come last under More. */
+  /* Whether an effect has one tile and nothing to choose for it (a light's built-in scene that plays only as it is): a row of its own would hold
+     only that tile. */
+  function lone(effect) {
+    return !!(lpFxCat(effect) || {}).fixed && lpFxVars(effect).length === 1;
+  }
+  /* The groups of the catalogues that know these effects, in their order; the effects no catalogue groups come last under More. The lone
+     effects of a group share one row, where the first of them is. */
   fxGroups(names).forEach(function (g) {
     box.appendChild(mk("div", "lp-fx-h")).textContent = g.label;
+    var shared = null;
     g.names.forEach(function (x) {
-      box.appendChild(effectRow(x));
+      if (!lone(x)) return box.appendChild(effectRow(x));
+      if (!shared) shared = box.appendChild(mk("div", "lp-fxr"));
+      effectRow(x, shared);
     });
   });
   function paint() {
