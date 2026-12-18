@@ -585,7 +585,7 @@ function staticDelete() {
   closeSheet();
 }
 
-/* Adding a device or a live scene to the scene. */
+/* Adding a device, a live scene or a plugin's scene (Hue's) to the scene. */
 function scenePick(b) {
   /* coming back from the list of every entity: the step is made, go on to the editor */
   if (SCD.pickDone) {
@@ -666,6 +666,32 @@ function scenePick(b) {
         },
         tap: function () {
           SCD.draft.acts.push({ live: sc.id });
+          popBack();
+        },
+      })
+    );
+  });
+  /* The scenes a plugin owns (Hue's) in the scene's room, or in every group for the home: run as their own tiles start them. */
+  var plugged = (
+    SCD.room === "home"
+      ? sceneGroups().reduce(function (acc, g) {
+          return acc.concat(g.ids);
+        }, [])
+      : sceneRoomHueIds("page:" + SCD.room)
+  ).filter(function (id, i, all) {
+    return !have[id] && all.indexOf(id) === i;
+  });
+  if (plugged.length) b.appendChild(sep(_T("scene_plugin_scenes"), "palette"));
+  plugged.forEach(function (id) {
+    var kind = pluginSceneKind(id),
+      g = sceneGroupOf(id);
+    b.appendChild(
+      pill((kind && kind.icon) || "palette", A(id).friendly_name || id, {
+        sub: function () {
+          return g ? g.name : "";
+        },
+        tap: function () {
+          SCD.draft.acts.push({ id: id, run: 1 });
           popBack();
         },
       })

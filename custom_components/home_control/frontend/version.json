@@ -3,7 +3,7 @@
     "en": "English",
     "tr": "Türkçe"
   },
-  "version": 635,
+  "version": 636,
   "files": [
     "integrations.js",
     "app/core.js",
@@ -16,6 +16,7 @@
     "app/mastersettings.js",
     "app/lightsmasters.js",
     "app/effects.js",
+    "app/scenefx.js",
     "app/media.js",
     "app/remotebuttons.js",
     "app/climate.js",

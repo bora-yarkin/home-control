@@ -22,7 +22,11 @@ It can follow the lights of its section automatically, or you can pick any light
 | Auto | Up to ten colours with brightness, spread randomly over whatever you play it on. Tap again to reshuffle | New scene → Auto scene |
 | Live | Colours and effects that move across the lights of an area | Make an area first, then New scene → Live scene |
 
-Home Assistant's own scenes work too.
+Home Assistant's own scenes work too. A classic scene can also run a Hue scene (Add → the scenes of Hue and other integrations); it starts with the speed and brightness saved for it.
+
+### A scene's effect
+
+When a scene plays on a lights master or a page, the lights there that it leaves out play the effect its name contains, if they have it: *Arctic aurora* starts Aurora on a Govee strip next to the Hue lights. An auto scene sets every light, so the lights with the effect play it and the rest get the colours. To pick another effect, or none, open the scene's three dots in the master and choose Effect.
 
 ## Where to put scenes
 

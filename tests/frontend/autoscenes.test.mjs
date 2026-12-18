@@ -59,6 +59,9 @@ test("playing an auto scene gives every light one colour of it at random, uses e
     call: (d, s, data) => calls.push(plain(data)),
     toast() {},
     _T: (k) => k,
+    sfxFor: () => null,
+    sfxTakers: () => ({ ids: [], covered: {} }),
+    sfxStart() {},
   });
   vm.runInContext(piece("autoscenes.js", "function autoScenePlay", "/* ---- the editor ---- */"), ctx);
   const sc = { name: "S", auto: { colors: [{ h: 0, s: 100, b: 40 }, { h: 120, s: 100, b: 60 }, { k: 2700, b: 80 }] } };
@@ -77,7 +80,7 @@ test("auto scenes and tags are wired: the new scene page offers Auto scene, the 
   assert.match(read("livemaker.js"), /sceneTagsRow\(LMK\)/);
   assert.match(read("scenetab.js"), /sceneSourceTiles\(\s*box,/);
   assert.match(read("manage.js"), /sceneCollectionSettings\(box, d\)/);
-  assert.match(read("scenes.js"), /return autoScenePlay\(sc, autoPageLights\(at\)\);/);
+  assert.match(read("scenes.js"), /return autoScenePlay\(sc, place \|\| autoPageLights\(at\)\);/);
   assert.ok(JSON.parse(readFileSync(new URL("../../custom_components/home_control/frontend/version.json", import.meta.url), "utf8")).files.includes("app/autoscenes.js"));
 });
 
@@ -125,7 +128,7 @@ test("an auto scene is tagged \"auto scene\" when made, belongs to no room, and 
     toast: () => played.push("refused"),
     _T: (k) => k,
   });
-  vm.runInContext(piece("scenes.js", "function runScene(sc, page)", "  if (!sceneAllowed(sc)) {\n    toast") + "}", ctx);
+  vm.runInContext(piece("scenes.js", "function runScene(sc, page, place)", "  if (!sceneAllowed(sc)) {\n    toast") + "}", ctx);
   const sc = { auto: { colors: [] }, room: "bora" };
   ctx.runScene(sc, "living");
   ctx.runScene(sc);

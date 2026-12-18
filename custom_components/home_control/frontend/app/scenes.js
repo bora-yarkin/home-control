@@ -364,14 +364,17 @@ function execActs(acts) {
     var p = a.action.split("."),
       data = { entity_id: a.target && a.target.entity_id };
     for (var k in a.data || {}) data[k] = a.data[k];
+    /* a plugin's scene that plays by itself (Hue's) starts as its own tile starts it: with the speed and brightness saved for it */
+    var kind = a.action === "scene.turn_on" && typeof data.entity_id === "string" ? pluginSceneKind(data.entity_id) : null;
     setTimeout(function () {
-      callRaw(p[0], p[1], data);
+      if (kind && kind.dynamic(data.entity_id) !== false) kind.start(data.entity_id);
+      else callRaw(p[0], p[1], data);
     }, t + (a.after || 0));
   });
 }
 
-/* `page`: the page a scene is played from (the one open when not said). Only an auto scene needs it. */
-function runScene(sc, page) {
+/* `page`: the page a scene is played from (the one open when not said). `place`: the lights it is played on, a master's (else the page's): an auto scene sets them, and the ones another scene leaves out play its effect (app/scenefx.js). */
+function runScene(sc, page, place) {
   /* An auto scene has no room of its own: it gives the lights of the page it is played from its colours at random (a lights master plays it on its own lights), and that page is what must be allowed. */
   if (sc.auto) {
     var at = page || VIEW;
@@ -379,14 +382,18 @@ function runScene(sc, page) {
       toast(_T("this_is_view_only_for_you"));
       return;
     }
-    return autoScenePlay(sc, autoPageLights(at));
+    return autoScenePlay(sc, place || autoPageLights(at));
   }
+  place = place || autoPageLights(page || VIEW);
   if (!sceneAllowed(sc)) {
     toast(_T("this_is_view_only_for_you"));
     return;
   }
   if (sc.live) {
+    var wasOn = !!liveRun(sc);
     liveToggle(sc);
+    var p = wasOn ? null : livePayload(sc);
+    if (p && p.ids.length) sfxFollow(sc.id, sc.name, p.ids, place);
     return;
   }
   var f = filterActs(compileScene(sc)),
@@ -399,6 +406,7 @@ function runScene(sc, page) {
   gate(ids, function () {
     liveStopOn(ids);
     execActs(f.acts);
+    sfxFollow(sc.id, sc.name, sfxClassicLights(sc), place);
     toast(_T("running_2", { x: sc.name }));
   });
 }

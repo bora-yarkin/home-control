@@ -436,8 +436,17 @@ function cleanCfg(c) {
     wallPhotos: [],
     wallOff: [],
     myAlerts: [],
+    sfx: {},
   };
   if (c && typeof c === "object") {
+    /* the effects chosen for scenes (app/scenefx.js): the id of a scene made here or a scene entity id, to an effect name or "" for none */
+    if (c.sfx && typeof c.sfx === "object")
+      Object.keys(c.sfx)
+        .slice(0, 300)
+        .forEach(function (k) {
+          var x = c.sfx[k];
+          if (/^([a-z0-9_-]{1,24}|scene\.[a-z0-9_]{1,120})$/.test(k) && typeof x === "string" && x.length <= 64 && !/[<>]/.test(x)) o.sfx[k] = x;
+        });
     if (c.mediaCtl === true) o.mediaCtl = true;
     if (c.rb && typeof c.rb === "object")
       Object.keys(c.rb)
