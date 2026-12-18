@@ -431,3 +431,39 @@ test("the style button opens the style of the light selected or of the light its
   const strip = node("light.strip");
   assert.equal(at(node("light.strip_zone_1", null, strip)), strip, "a zone of a gradient strip opens the strip's style, as before");
 });
+
+// Govee's ceiling light: a group of its centre panel and its ring, the ring a light made of twelve wedges. In a white, the wedges report the white's RGB tint, which is not
+// the white a lamp at the same temperature reports; the ring itself says it is that white.
+test("a light made of zones in a white looks as that white, so it shares a marker with the lamps at that temperature", () => {
+  const lights = readFileSync(new URL("lights.js", APP), "utf8");
+  const stops = lights.slice(lights.indexOf("function lightStops("), lights.indexOf("\n}\n", lights.indexOf("function lightStops(")) + 3);
+  const white = { brightness: 255, color_mode: "color_temp", color_temp_kelvin: 3000, xy_color: [0.437, 0.404] };
+  const tint = { brightness: 255, color_mode: "rgb", xy_color: [0.491, 0.396] };
+  const attrs = {
+    "light.centre": white,
+    "light.ring": { ...white, zone_colors: Array(12).fill([0.491, 0.396]) },
+    "light.lamp": { ...white, color_temp_kelvin: 3003 },
+  };
+  const sandbox = { isOn: () => true, A: (id) => attrs[id] || tint, liveXyRgb: (x, y) => [x, y, 0], lpCap: () => [1], reg() {}, countOn: () => 1 };
+  vm.createContext(sandbox);
+  vm.runInContext(SRC + "\n" + stops, sandbox);
+  const leaf = (id) => ({ key: id, name: id, icon: "light", cmd: [id], kids: null, parent: null, zones: false });
+  const wedges = Array.from({ length: 12 }, (_, i) => leaf(`light.wedge_${i}`));
+  const ring = { ...leaf("light.ring"), kids: wedges, zones: true };
+  wedges.forEach((w) => (w.parent = ring));
+  const ceiling = { key: "light.ceiling", name: "ceiling", icon: "light", cmd: ["light.ceiling"], kids: [leaf("light.centre"), ring], parent: null, zones: false };
+  ceiling.kids.forEach((k) => (k.parent = ceiling));
+  const lamp = leaf("light.lamp");
+  const root = { key: "m:x", name: "x", icon: "light", cmd: ["light.ceiling", "light.lamp"], kids: [ceiling, lamp], parent: null, zones: false };
+  [ceiling, lamp].forEach((k) => (k.parent = root));
+  assert.equal(sandbox.lpNodeLook(ring).mode, "color_temp");
+  const S = vm.runInContext("lpState", sandbox)(root, true, true);
+  assert.deepEqual(keys(sandbox.lpVisible(S)), ["m:x"], "the whole is one marker: every light shows the same white");
+
+  // In colours the ring is its wedges: a ring of one colour still matches a lamp of that colour, a ring of several does not.
+  attrs["light.ring"] = { ...tint, zone_colors: [[0.2, 0.2], ...Array(11).fill([0.491, 0.396])] };
+  assert.equal(sandbox.lpNodeLook(ring).mode, "rgb", "the wedges' look, while each is the same");
+  wedges[0].cmd = ["light.wedge_blue"];
+  attrs["light.wedge_blue"] = { ...tint, xy_color: [0.2, 0.2] };
+  assert.equal(sandbox.lpNodeLook(ring), null);
+});

@@ -914,9 +914,9 @@ function lpSameLook(x, y) {
   return false;
 }
 
-/* The look of everything a node stands for, or null when its lights do not all look the same. */
+/* The look of everything a node stands for, or null when its lights do not all look the same. A light made of zones that is one colour or one white (lightStops) looks as the light itself says: in a white, its zones' reported colours are only that white's tint. */
 function lpNodeLook(n) {
-  if (!n.kids) return lpLook(n.cmd[0]);
+  if (!n.kids || (n.zones && !lightStops(n.key))) return lpLook(n.cmd[0]);
   var first = null;
   for (var i = 0; i < n.kids.length; i++) {
     var l = lpNodeLook(n.kids[i]);
