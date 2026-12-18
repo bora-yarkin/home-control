@@ -15,8 +15,8 @@ function autoScenePlay(sc, ids) {
   var place = (ids || []).filter(function (id) {
       return V_(id) !== "unavailable";
     }),
-    effect = sc.auto ? sfxFor(sc.id, sc.name, place) : null,
-    takers = sfxTakers(effect, place),
+    effects = sc.auto ? sfxFor(sc.id, sc.name, place) : null,
+    takers = sfxTakers(effects, place),
     lights = lightIndividuals(ids || []).filter(function (id) {
       return V_(id) !== "unavailable" && !takers.covered[id];
     });
@@ -27,7 +27,7 @@ function autoScenePlay(sc, ids) {
   gate(lights.concat(takers.ids), function () {
     if (takers.ids.length) {
       liveStopOn(takers.ids);
-      sfxStart(effect, takers.ids);
+      sfxStart(effects, takers.ids);
     }
     var order = lights.slice(),
       colours = sc.auto.colors.slice();

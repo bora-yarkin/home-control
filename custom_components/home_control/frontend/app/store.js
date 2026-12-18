@@ -439,13 +439,18 @@ function cleanCfg(c) {
     sfx: {},
   };
   if (c && typeof c === "object") {
-    /* the effects chosen for scenes (app/scenefx.js): the id of a scene made here or a scene entity id, to an effect name or "" for none */
+    /* the effects chosen for scenes (app/scenefx.js): the id of a scene made here or a scene entity id, to an effect name, "" for none, or a list of up to four names (each light plays the first it lists) */
     if (c.sfx && typeof c.sfx === "object")
       Object.keys(c.sfx)
         .slice(0, 300)
         .forEach(function (k) {
           var x = c.sfx[k];
-          if (/^([a-z0-9_-]{1,24}|scene\.[a-z0-9_]{1,120})$/.test(k) && typeof x === "string" && x.length <= 64 && !/[<>]/.test(x)) o.sfx[k] = x;
+          var name = function (n) {
+            return typeof n === "string" && n.length >= 1 && n.length <= 64 && !/[<>]/.test(n);
+          };
+          if (!/^([a-z0-9_-]{1,24}|scene\.[a-z0-9_]{1,120})$/.test(k)) return;
+          if (x === "" || name(x)) o.sfx[k] = x;
+          else if (Array.isArray(x) && x.length >= 1 && x.length <= 4 && x.every(name)) o.sfx[k] = x.slice();
         });
     if (c.mediaCtl === true) o.mediaCtl = true;
     if (c.rb && typeof c.rb === "object")

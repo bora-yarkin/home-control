@@ -193,7 +193,7 @@ Optional `tags`: lower-case words.
 
 An **auto scene** has no `acts`; it has `"auto": {"colors": [{"h": 30, "s": 80, "b": 60}, {"k": 2700, "b": 40}]}` (up to 10).
 
-`cfg.sfx` (optional) chooses a scene's effect (decision D-78): `{"<scene id or scene entity id>": "<effect name>"}`, `""` for none; a scene not listed plays the effect its name contains.
+`cfg.sfx` (optional) chooses a scene's effect (decision D-78): `{"<scene id or scene entity id>": "<effect name>"}`, `""` for none, or a list of up to four names of which each light plays the first it lists; a scene not listed plays the effect its name contains.
 
 A **live scene** needs an area with positions; let the owner make areas and live scenes in the dashboard.
 

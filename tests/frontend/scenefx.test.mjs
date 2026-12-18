@@ -19,7 +19,7 @@ const piece = (file, from, to) => {
 const LIGHTS = {
   "light.hue_a": { effect_list: ["None", "candle", "Aurora"] },
   "light.hue_b": { effect_list: ["None"] },
-  "light.ceiling": { effect_list: ["Aurora", "Spring", "Blossom", "Sunset"], members: ["light.centre", "light.ring"] },
+  "light.ceiling": { effect_list: ["Aurora", "Spring", "Blossom", "Sunset", "ultimate_aurora"], members: ["light.centre", "light.ring"] },
   "light.centre": {},
   "light.ring": {},
   "light.strip": { effect_list: ["off", "AURORA", "Forest"] },
@@ -57,10 +57,12 @@ test("the administrator's choice wins over the name: an effect, or none", () => 
   const all = ["light.ceiling"];
   assert.equal(ctx.sfxFor("auber1", "Arctic", all), null);
   ctx.STORE.cfg.sfx.auber1 = "Aurora";
-  assert.equal(ctx.sfxFor("auber1", "Arctic", all), "Aurora");
+  assert.deepEqual(plain(ctx.sfxFor("auber1", "Arctic", all)), ["Aurora"]);
   ctx.STORE.cfg.sfx["scene.room_sunset"] = "";
   assert.equal(ctx.sfxFor("scene.room_sunset", "Savanna sunset", all), null, "none stops the match");
-  assert.equal(ctx.sfxFor("other", "Savanna sunset", all), "Sunset");
+  ctx.STORE.cfg.sfx.empty = [];
+  assert.equal(ctx.sfxFor("empty", "Savanna sunset", all), null);
+  assert.deepEqual(plain(ctx.sfxFor("other", "Savanna sunset", all)), ["Sunset"]);
 });
 
 test("the lights the scene leaves out that list the effect play it, each in its own spelling; the scene's lights are left to it", () => {
@@ -68,6 +70,16 @@ test("the lights the scene leaves out that list the effect play it, each in its 
   ctx.sfxFollow("scene.arctic_aurora", "Arctic aurora", ["light.hue_a", "light.hue_b"], ["light.hue_a", "light.hue_b", "light.ceiling", "light.strip"]);
   assert.deepEqual(calls, [
     ["light.turn_on", { entity_id: ["light.ceiling"], effect: "Aurora" }],
+    ["light.turn_on", { entity_id: ["light.strip"], effect: "AURORA" }],
+  ]);
+});
+
+test("with a list of effects each light plays the first it lists: the ceiling its own smooth Aurora, the strip Govee's, the Hue lights none", () => {
+  const { ctx, calls } = sandbox();
+  ctx.STORE.cfg.sfx.auber1 = ["ultimate_aurora", "aurora"];
+  ctx.sfxFollow("auber1", "Arctic", [], ["light.hue_b", "light.ceiling", "light.strip"]);
+  assert.deepEqual(calls, [
+    ["light.turn_on", { entity_id: ["light.ceiling"], effect: "ultimate_aurora" }],
     ["light.turn_on", { entity_id: ["light.strip"], effect: "AURORA" }],
   ]);
 });
@@ -108,8 +120,8 @@ test("the choices are kept in the shared settings, and what is not a scene key o
   const store = read("store.js");
   const box = vm.createContext({ ENTRE: /^[a-z_]+\.[a-z0-9_]+$/, ALERT_KEYS: [], cleanCond: () => null });
   vm.runInContext(store.slice(store.indexOf("function cleanCfg"), store.indexOf("function seedStore")), box);
-  const out = plain(box.cleanCfg({ sfx: { auber1: "Aurora", "scene.room_relax": "", "Bad Key": "Aurora", auber2: "<b>", auber3: 5 } }));
-  assert.deepEqual(out.sfx, { auber1: "Aurora", "scene.room_relax": "" });
+  const out = plain(box.cleanCfg({ sfx: { auber1: "Aurora", "scene.room_relax": "", "Bad Key": "Aurora", auber2: "<b>", auber3: 5, auber4: ["ultimate_aurora", "Aurora"], auber5: ["a", "b", "c", "d", "e"], auber6: ["a", ""], auber7: [] } }));
+  assert.deepEqual(out.sfx, { auber1: "Aurora", "scene.room_relax": "", auber4: ["ultimate_aurora", "Aurora"] });
   assert.deepEqual(plain(box.cleanCfg(null)).sfx, {});
 });
 

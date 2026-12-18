@@ -1,7 +1,8 @@
 /* A scene's effect (decision D-78). When a scene plays on a lights master or a page, the lights there that the scene leaves out and that list the effect
    play it: Hue's "Arctic aurora" in a room with a Govee strip starts the strip's Aurora. The effect is the one whose name the scene's name contains (whole
    words, the longest match), unless the administrator chose one, or none, for the scene in the master's three dots: `cfg.sfx` keeps that choice by the
-   scene's key (the id of a scene made here, the entity id of another), an effect name or "" for none. An auto scene sets every light of the place, so
+   scene's key (the id of a scene made here, the entity id of another), an effect name, "" for none, or a list of up to four names of which each light
+   plays the first it lists (a ceiling light's own smooth Aurora, a strip's Govee Aurora). An auto scene sets every light of the place, so
    for it the lights that list the effect are the ones it leaves out: they play the effect and the others get its colours. */
 
 /* The words of a text, for matching: lower case, accents and the Turkish dotless i folded, everything that is not a letter or a digit a gap. */
@@ -57,21 +58,33 @@ function sfxMatch(sceneName, lights) {
   return best;
 }
 
-/* The effect a scene plays on these lights: the administrator's choice when there is one ("" is none), else the match of its name. */
+/* The effects a scene plays on these lights, in the order a light picks from them: the administrator's choice when there is one ("" is none), else the
+   match of its name. null when there is none. */
 function sfxFor(key, sceneName, lights) {
   var set = ((STORE.cfg || {}).sfx || {})[key];
-  if (typeof set === "string") return set || null;
-  return sfxMatch(sceneName, lights);
+  if (Array.isArray(set)) return set.length ? set : null;
+  if (typeof set === "string") return set ? [set] : null;
+  var m = sfxMatch(sceneName, lights);
+  return m ? [m] : null;
 }
 
-/* Of the lights of a place, the ones that play the effect: a light (a group too, such as Govee's ceiling light) that lists it, and a light inside the
-   place's groups that lists it when its group does not. Returns { ids: [unit ids], covered: { individual id: 1 } }. */
-function sfxTakers(effect, place) {
+/* The light's own spelling of the first of the effects it lists, or null. */
+function sfxPick(id, effects) {
+  for (var i = 0; i < effects.length; i++) {
+    var n = sfxSpelling(id, effects[i]);
+    if (n) return n;
+  }
+  return null;
+}
+
+/* Of the lights of a place, the ones that play one of the effects: a light (a group too, such as Govee's ceiling light) that lists one, and a light
+   inside the place's groups that lists one when its group does not. Returns { ids: [unit ids], covered: { individual id: 1 } }. */
+function sfxTakers(effects, place) {
   var ids = [],
     covered = {};
-  if (!effect) return { ids: ids, covered: covered };
+  if (!effects) return { ids: ids, covered: covered };
   function take(id) {
-    if (covered[id] || !sfxSpelling(id, effect)) return;
+    if (covered[id] || !sfxPick(id, effects)) return;
     ids.push(id);
     covered[id] = 1;
     lightIndividuals([id]).forEach(function (x) {
@@ -83,11 +96,11 @@ function sfxTakers(effect, place) {
   return { ids: ids, covered: covered };
 }
 
-/* Starts the effect on these lights, each told it in its own spelling. */
-function sfxStart(effect, ids) {
+/* Starts the effects on these lights: each the first it lists, in its own spelling. */
+function sfxStart(effects, ids) {
   var by = {};
   ids.forEach(function (id) {
-    var n = sfxSpelling(id, effect);
+    var n = sfxPick(id, effects);
     if (n) (by[n] = by[n] || []).push(id);
   });
   Object.keys(by).forEach(function (n) {
@@ -113,9 +126,9 @@ function sfxFollow(key, sceneName, sceneLights, place) {
       })
     );
   });
-  var effect = sfxFor(key, sceneName, left),
-    takers = sfxTakers(effect, left);
-  if (takers.ids.length) sfxStart(effect, takers.ids);
+  var effects = sfxFor(key, sceneName, left),
+    takers = sfxTakers(effects, left);
+  if (takers.ids.length) sfxStart(effects, takers.ids);
 }
 
 /* The lights a scene entity sets: a plugin's scene says them (Hue's), Home Assistant's scenes list them in `entity_id`. */
@@ -159,7 +172,8 @@ function sfxChoose(key, sceneName, place, redraw) {
     storeSave();
     if (redraw) redraw();
   }
-  var now = typeof set === "string" ? (set ? lpFxLabel(set) : _T("scene_effect_none")) : matched ? lpFxLabel(matched) : _T("scene_effect_none");
+  var chosen = Array.isArray(set) ? set : typeof set === "string" ? (set ? [set] : []) : matched ? [matched] : [],
+    now = chosen.length ? chosen.map(lpFxLabel).join(" / ") : _T("scene_effect_none");
   askSheet(
     _T("scene_effect") + " · " + now,
     [
