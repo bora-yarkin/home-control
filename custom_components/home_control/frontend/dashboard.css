@@ -863,7 +863,9 @@ body.pinhdr:not(.editing) .wrap::before{content:"";position:fixed;top:0;left:0;r
 .lp-fxh{display:flex;flex-direction:column;align-items:flex-start;gap:10px;margin:2px 0 14px}
 .lp-fxh .lp-fxs{width:72px;flex:0 0 auto}
 .lp-fxh-n{font-size:28px;font-weight:700}
-.lp-fxdot{position:absolute;right:16px;top:50%;transform:translateY(-50%);width:30px;height:30px;border-radius:50%;box-shadow:0 0 0 2px var(--f-line2)}
+.lp-fxdots{position:absolute;right:16px;top:50%;transform:translateY(-50%);display:flex}
+.lp-fxdot{width:30px;height:30px;border-radius:50%;box-shadow:0 0 0 2px var(--f-line2)}
+.lp-fxdot+.lp-fxdot{margin-left:-10px}
 .lp-fxtabs{align-self:flex-start;margin:6px 0 10px;width:max-content}
 .lp-fxstop{position:absolute;left:50%;top:50%;width:44%;aspect-ratio:1;margin:-22% 0 0 -22%;border-radius:50%;background:rgba(16,18,24,.55);box-shadow:0 0 0 1.5px rgba(255,255,255,.7);display:none;align-items:center;justify-content:center;backdrop-filter:blur(2px)}
 .lp-fxstop i{display:block;width:38%;aspect-ratio:1;border-radius:3px;background:#fff}

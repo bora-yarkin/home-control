@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The Effects page's rows (app/lightpanel.js, lpFxPane): an effect with colours and speeds to choose has a row of its own, and the effects of a
-// group that play only as they are, one tile each, share one row instead of each being a row of one tile. Run: node --test tests/frontend
+// The Effects page's rows (app/lightpanel.js, lpFxPane): every group is one row, and an effect's tiles sit together in it: the effect, the versions
+// of it that were kept, and the one applied once right after the tile it was made from. No tile makes an empty version; the pencil shows only where
+// a colour or speed chosen for the effect can be played. Run: node --test tests/frontend
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -32,22 +33,22 @@ class El {
   }
 }
 
-// Natural: Winter with colours; three of the strip's scenes that play only as they are; Aurora with colours. Festival: one scene alone.
+// Natural: Winter with a colour version of its catalogue; three of the strip's scenes that play only as they are; Aurora. Festival: one scene.
 const CAT = {
   winter: { cat: "natural", v: [["pink", "Pink", {}]] },
   starry: { cat: "natural", fixed: true, v: [] },
   rainbow: { cat: "natural", fixed: true, v: [] },
-  aurora: { cat: "natural", v: [["blue", "Blue", {}]] },
+  aurora: { cat: "natural", v: [] },
   fire: { cat: "natural", fixed: true, v: [] },
   xmas: { cat: "festival", fixed: true, v: [] },
 };
-function pane(custom = {}) {
+function pane({ custom = {}, tmp = {}, vary = () => true } = {}) {
   const box = new El("pane");
   const sandbox = {
     FX: {},
     LPFXRUN: {},
     LPFXC: custom,
-    LPFXTMP: {},
+    LPFXTMP: tmp,
     mk: (t, c) => new El(t, c),
     svg: () => "",
     _T: (k) => k,
@@ -57,7 +58,7 @@ function pane(custom = {}) {
     lpFxLook: () => ({}),
     lpFxLight: (e) => e,
     lpFxRunning: () => false,
-    lpFxCanVary: () => true,
+    lpFxCanVary: (S, effect) => vary(effect),
     lpFxTint: () => "",
     reg() {},
     fxGroups: (names) =>
@@ -66,27 +67,38 @@ function pane(custom = {}) {
   vm.createContext(sandbox);
   vm.runInContext(fn("lpFxVars") + fn("lpFxPane"), sandbox);
   sandbox.lpFxPane({ target: () => ({ cmd: ["light.a"] }) }, box, { effects: ["off", ...Object.keys(CAT)] });
-  const page = box.children[0];
-  // each row: the effects its tiles are of, the Create tile as "+"
-  return page.children.map((el) =>
+  return box.children[0];
+}
+// each row as "effect/version" for its tiles; a tile that would make a new empty version shows as "+"
+const rows = (page) =>
+  page.children.map((el) =>
     el.className === "lp-fx-h"
       ? "# " + el.textContent
-      : el.children.filter((t) => /^lp-fxt/.test(t.className)).map((t) => (t.className.includes("new") ? "+" : t.children[1].textContent)).join(" ")
+      : el.children
+          .filter((t) => /^lp-fxt/.test(t.className))
+          .map((t) => (t.className.includes("new") ? "+" : t.children[1].textContent + "/" + t.children[2].textContent))
+          .join(" ")
   );
-}
 
-test("the effects of a group that play only as they are share one row, where the first of them is", () => {
-  assert.deepEqual(pane(), ["# natural", "winter winter +", "starry rainbow fire", "aurora aurora +", "# festival", "xmas"]);
+test("every group is one row, with an effect's versions right after it", () => {
+  assert.deepEqual(rows(pane({ custom: { aurora: [{ n: "c1", label: "Mine" }] } })), [
+    "# natural",
+    "winter/default winter/Pink starry/default rainbow/default aurora/default aurora/Mine fire/default",
+    "# festival",
+    "xmas/default",
+  ]);
 });
 
-test("such an effect that was given a tile of its own (made before it played only as it is) keeps a row of its own", () => {
-  assert.deepEqual(pane({ rainbow: [{ n: "c1", label: "Mine" }] }), [
-    "# natural",
-    "winter winter +",
-    "starry fire",
-    "rainbow rainbow +",
-    "aurora aurora +",
-    "# festival",
-    "xmas",
-  ]);
+test("the version applied once sits right after the tile it was made from, and nothing makes an empty one", () => {
+  assert.deepEqual(rows(pane({ tmp: { winter: { after: "winter", hs: [0, 100] } } }))[1], "winter/default winter/fx_not_saved winter/Pink starry/default rainbow/default aurora/default fire/default");
+});
+
+test("the pencil shows only on the effects whose colour or speed can be played", () => {
+  const page = pane({ vary: (effect) => !CAT[effect].fixed });
+  const row = page.children[1].children;
+  const pens = {};
+  row.forEach((el, i) => {
+    if (/^lp-fxt/.test(el.className)) pens[el.children[1].textContent] = row[i + 1].children[0].style.display;
+  });
+  assert.deepEqual(pens, { winter: "", starry: "none", rainbow: "none", aurora: "", fire: "none" });
 });

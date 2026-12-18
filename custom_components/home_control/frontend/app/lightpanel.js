@@ -1365,7 +1365,9 @@ function lpFxOf(root) {
   return { effects: effects, scenes: scenes };
 }
 
-/* What was chosen for each effect (kept in this browser): { effect: { hs: [hue, saturation] or k: kelvin, speed: 1 to 12 } }. An effect with nothing chosen runs as it is by default. */
+/* What was chosen for each effect (kept in this browser): { effect: { hs: [hue, saturation] or k: kelvin or cols: [{ c: "#rrggbb", k }], speed: 1 to 12 } }.
+   cols are several colours for the effect's own, the first for the first colour of its palette and so on (k: the white it was picked as), where its plus
+   integration takes them (lpFxCat's multi). An effect with nothing chosen runs as it is by default. */
 var LPFXS = deviceGet("lp.fxs", {});
 
 function lpFxSave() {
@@ -1383,7 +1385,7 @@ function lpGo(S, key) {
   showPopup(key, true);
 }
 
-/* Effects made with Create (kept in this browser): { effect: [{ n: id, label }] }. Their colour and speed are in LPFXS under the variant's id, "effect:n". */
+/* Effects kept as new ones of their own (Save as a new effect, kept in this browser): { effect: [{ n: id, label }] }. Their colour and speed are in LPFXS under the variant's id, "effect:n". */
 var LPFXC = deviceGet("lp.fxc", {});
 
 /* Which variant of each effect was started last, so the tile that is running can be told apart from its siblings: { effect: id }. */
@@ -1394,7 +1396,7 @@ function lpFxSaveMore() {
   deviceSet("lp.fxr", LPFXRUN);
 }
 
-/* Effects applied once: { effect: { after: the id of the tile it was made from, hs | k, speed, bri } }. Kept until another version of that effect is started. */
+/* Effects applied once: { effect: { after: the id of the tile it was made from, hs | k | cols, speed, bri } }. Kept until another version of that effect is started. */
 var LPFXTMP = {};
 
 /* A variant is named "effect" (the default), "effect:slug", or "effect:~" (not saved). */
@@ -1431,12 +1433,24 @@ function lpFxVar(id) {
   );
 }
 
-/* What a variant runs with: the colour and speed chosen for it, otherwise its own colour. { hs, k, speed } */
+/* What a variant runs with: the colour (or colours) and speed chosen for it, otherwise its own colour. { hs, k, cols, speed } */
 function lpFxLook(id) {
   var v = lpFxVar(id),
     st = (v && v.tmp ? LPFXTMP[lpFxEffectOf(id)] : LPFXS[id]) || {},
-    col = st.hs || st.k ? st : (v && v.base) || {};
-  return { hs: col.hs, k: col.k, speed: st.speed, bri: st.bri };
+    col = lpFxHasColour(st) ? st : (v && v.base) || {};
+  return { hs: col.hs, k: col.k, cols: col.cols, speed: st.speed, bri: st.bri };
+}
+
+/* Whether a look has a colour of its own: one, or several for the effect's. */
+function lpFxHasColour(st) {
+  return !!(st.hs || st.k || (st.cols && st.cols.length));
+}
+
+/* The [r, g, b] of "#rrggbb". */
+function lpHexRgb(hex) {
+  return [1, 3, 5].map(function (i) {
+    return parseInt(hex.slice(i, i + 2), 16);
+  });
 }
 
 /* The brightness a look runs at: the one chosen, otherwise the Hue app's own for the effect (undefined: left as it is). */
@@ -1458,6 +1472,7 @@ function lpFxBridgeSpeed(effect, step) {
 /* The picture of a coloured variant: the effect's picture turned to its colour. */
 function lpFxTint(effect, look) {
   var base = (lpFxCat(effect) || {}).h;
+  if (look.cols && look.cols.length) return ""; /* the picture is drawn in them (lpFxArt) */
   if (look.hs && base !== undefined) return "hue-rotate(" + Math.round(look.hs[0] - base) + "deg)";
   if (look.k) return "saturate(.2) brightness(1.1)";
   return "";
@@ -1538,14 +1553,18 @@ function lpFxRun(S, id, draft) {
     cat = lpFxCat(name) || {},
     src = cat.src,
     ours =
-      src && src.set_effect && !cat.fixed && (st.hs || st.k || step)
+      src && src.set_effect && !cat.fixed && (lpFxHasColour(st) || step)
         ? lpFxOwners(lights).filter(function (e) {
             return fxMatches(src, e);
           })
         : [];
   if (ours.length) {
     var d = { lights: ours, effect: name };
-    if (st.hs) d.hs_color = st.hs;
+    if (cat.multi && st.cols && st.cols.length)
+      d.rgb_colors = st.cols.slice(0, cat.multi).map(function (x) {
+        return lpHexRgb(x.c);
+      });
+    else if (st.hs) d.hs_color = st.hs;
     else if (st.k) d.kelvin = st.k;
     if (step) d.speed = lpFxBridgeSpeed(name, step);
     call(src.id, src.set_effect, d);
@@ -1632,12 +1651,14 @@ function lpMakerFxPane(S, pane, fx) {
   paint();
 }
 
-/* The Effects page, as in the Hue app: the effects of the lights in groups (Flames, Sparkly, ...), each effect a row that scrolls sideways with its colours and a Create tile at the end, then the Hue scenes of the room. Tapping a tile starts it on what is selected (the whole when nothing is); tapping the one that runs stops it. The tile that runs turns to its colour, and the pencil that opens its settings slides in on its right, pushing the tiles after it along. */
+/* The Effects page: the effects of the lights in groups (Flames, Sparkly, ...), each group one row that scrolls sideways, with an effect's tiles
+   together in it: the effect, then the versions of it that were kept (its colours and speed), then the one applied once. Tapping a tile starts it on what is
+   selected (the whole when nothing is); tapping the one that runs stops it. The tile that runs turns to its colour, and the pencil that opens its settings
+   slides in on its right, pushing the tiles after it along: there its colour and speed are changed, and kept for it, applied once or kept as a new one. */
 function lpFxPane(S, pane, fx) {
   FX.lights = S.target().cmd.map(lpFxLight);
   var box = mk("div", "lp-fx"),
-    tiles = [],
-    adds = [];
+    tiles = [];
   pane.appendChild(box);
   /* The page is drawn again (a tile was added or removed in the settings above it) where it was scrolled to. */
   function rebuild() {
@@ -1667,12 +1688,10 @@ function lpFxPane(S, pane, fx) {
     row.appendChild(t.slot);
     tiles.push(t);
   }
-  /* An effect's row: its tiles (one for each colour and speed it is kept in) and a Create tile. An effect that plays only as it is and has one
-     tile puts it in the row given instead, which such effects of a group share. */
-  function effectRow(effect, into) {
-    var row = into || mk("div", "lp-fxr");
+  /* An effect's tiles, one for each colour and speed it is kept in, put in its group's row. */
+  function effectTiles(effect, row) {
     lpFxVars(effect).forEach(function (v) {
-      var t = tile(lpFxLabel(effect), v.label, lpFxArt(effect));
+      var t = tile(lpFxLabel(effect), v.label, lpFxArt(effect, lpFxLook(v.id).cols));
       t.sw.appendChild(mk("div", "lp-fxstop", "<i></i>"));
       t.look = function () {
         return lpFxLook(v.id);
@@ -1700,7 +1719,7 @@ function lpFxPane(S, pane, fx) {
           var tmp = LPFXTMP[effect],
             list = (LPFXC[effect] = LPFXC[effect] || []),
             n = "c" + Date.now().toString(36),
-            made = { hs: tmp.hs, k: tmp.k, speed: tmp.speed, bri: tmp.bri };
+            made = { hs: tmp.hs, k: tmp.k, cols: tmp.cols, speed: tmp.speed, bri: tmp.bri };
           list.push({ n: n, label: _T("fx_custom") + (list.length ? " " + (list.length + 1) : "") });
           LPFXS[effect + ":" + n] = made;
           LPFXRUN[effect] = effect + ":" + n;
@@ -1713,56 +1732,38 @@ function lpFxPane(S, pane, fx) {
       }
       put(row, t);
     });
-    if (into) return row;
-    var add = mk("div", "lp-fxt new"),
-      plus = mk("div", "lp-fxs plus", svg("plus"));
-    add.appendChild(plus);
-    add.appendChild(mk("div", "lp-fxn")).textContent = _T("fx_create") + " " + lpFxLabel(effect);
-    add.addEventListener("click", function () {
-      var list = (LPFXC[effect] = LPFXC[effect] || []),
-        n = "c" + Date.now().toString(36);
-      list.push({ n: n, label: _T("fx_custom") + (list.length ? " " + (list.length + 1) : "") });
-      lpFxSaveMore();
-      LPFXED = { S: S, name: effect + ":" + n };
-      lpFxRun(S, effect + ":" + n);
-      showPopup("lfxs:" + effect + ":" + n, false, rebuild);
-    });
-    row.appendChild(add);
-    adds.push({ el: add, effect: effect });
-    return row;
   }
   var names = fx.effects.filter(function (x) {
     return x !== "off";
   });
-  /* Whether an effect has one tile and nothing to choose for it (a light's built-in scene that plays only as it is): a row of its own would hold
-     only that tile. */
-  function lone(effect) {
-    return !!(lpFxCat(effect) || {}).fixed && lpFxVars(effect).length === 1;
-  }
-  /* The groups of the catalogues that know these effects, in their order; the effects no catalogue groups come last under More. The lone
-     effects of a group share one row, where the first of them is. */
+  /* The groups of the catalogues that know these effects, in their order; the effects no catalogue groups come last under More. */
   fxGroups(names).forEach(function (g) {
     box.appendChild(mk("div", "lp-fx-h")).textContent = g.label;
-    var shared = null;
+    var row = box.appendChild(mk("div", "lp-fxr"));
     g.names.forEach(function (x) {
-      if (!lone(x)) return box.appendChild(effectRow(x));
-      if (!shared) shared = box.appendChild(mk("div", "lp-fxr"));
-      effectRow(x, shared);
+      effectTiles(x, row);
     });
   });
   function paint() {
-    /* the Create tile only where what it makes could be played; the selection can change */
-    adds.forEach(function (a) {
-      a.el.style.display = lpFxCanVary(S, a.effect) ? "" : "none";
-    });
     tiles.forEach(function (t) {
       var on = !!t.active();
+      /* the pencil only where a colour or speed chosen for the effect can be played; the selection can change */
+      t.pen.style.display = lpFxCanVary(S, t.effect) ? "" : "none";
       t.el.classList.toggle("picked", on);
       t.slot.classList.toggle("open", on && t.pen.style.display !== "none");
       if (t.look) {
-        var l = t.look();
+        var l = t.look(),
+          cols = JSON.stringify(l.cols || null);
+        /* a look made of several colours is drawn in them; the picture is drawn again when they change */
+        if (t.cols !== undefined && t.cols !== cols) {
+          var art = mk("div");
+          art.innerHTML = lpFxArt(t.effect, l.cols);
+          if (art.firstChild) t.sw.replaceChild(art.firstChild, t.sw.firstChild);
+        }
+        t.cols = cols;
         t.sw.firstChild.style.filter = lpFxTint(t.effect, l);
-        t.el.style.setProperty("--fh", l.hs ? l.hs[0] : l.k ? 40 : (lpFxCat(t.effect) || {}).h || 210);
+        var first = l.cols && l.cols.length ? rgbHsv.apply(null, lpHexRgb(l.cols[0].c)) : null;
+        t.el.style.setProperty("--fh", l.hs ? l.hs[0] : first ? Math.round(first[0]) : l.k ? 40 : (lpFxCat(t.effect) || {}).h || 210);
         t.el.style.setProperty("--fs", l.k && !l.hs ? "12%" : "80%");
       }
     });
@@ -1785,7 +1786,7 @@ function lpFxObj(ed) {
   if (v.custom) return LPFXS[ed.name] || (LPFXS[ed.name] = {});
   if (!ed.draft) {
     var l = lpFxLook(ed.name);
-    ed.draft = { hs: l.hs && l.hs.slice(), k: l.k, speed: l.speed };
+    ed.draft = { hs: l.hs && l.hs.slice(), k: l.k, cols: l.cols && JSON.parse(JSON.stringify(l.cols)), speed: l.speed };
     ed.orig = JSON.stringify(ed.draft);
   }
   return ed.draft;
@@ -1801,7 +1802,7 @@ function lpFxLeave(ed, leave) {
     {
       label: _T("fx_save"),
       fn: function () {
-        LPFXS[id] = { hs: d.hs, k: d.k, speed: d.speed };
+        LPFXS[id] = { hs: d.hs, k: d.k, cols: d.cols, speed: d.speed };
         lpFxSave();
         POPGUARD = null;
         leave();
@@ -1810,7 +1811,7 @@ function lpFxLeave(ed, leave) {
     {
       label: _T("fx_apply_once"),
       fn: function () {
-        LPFXTMP[effect] = { after: id, hs: d.hs, k: d.k, speed: d.speed };
+        LPFXTMP[effect] = { after: id, hs: d.hs, k: d.k, cols: d.cols, speed: d.speed };
         LPFXRUN[effect] = effect + ":~";
         lpFxSaveMore();
         lpFxRun(ed.S, effect + ":~");
@@ -1848,8 +1849,8 @@ function lpFxSettingsPopup(b, name) {
   function draw() {
     var head = mk("div", "lp-fxh"),
       sw = mk("div", "lp-fxs"),
-      shown = obj.hs || obj.k ? obj : lpFxLook(name);
-    sw.innerHTML = lpFxArt(effect);
+      shown = lpFxHasColour(obj) ? obj : lpFxLook(name);
+    sw.innerHTML = lpFxArt(effect, shown.cols);
     sw.firstChild.style.filter = lpFxTint(effect, shown);
     head.appendChild(sw);
     head.appendChild(mk("div", "lp-fxh-n")).textContent = lpFxLabel(effect) + " · " + variant.label;
@@ -1873,17 +1874,34 @@ function lpFxSettingsPopup(b, name) {
       );
     var colour = pill("palette", _T("colour_lights"), {
       sub: function () {
-        return shown.hs ? _T("custom_colour") : shown.k ? shown.k + " K" : _T("default");
+        return shown.cols && shown.cols.length
+          ? _T("custom_colours")
+          : shown.hs
+          ? _T("custom_colour")
+          : shown.k
+          ? shown.k + " K"
+          : _T("default");
       },
       tap: function () {
         showPopup("lfxc:" + name, true);
       },
     });
-    if (shown.hs || shown.k) {
+    var dots = mk("span", "lp-fxdots");
+    (shown.cols && shown.cols.length
+      ? shown.cols.map(function (x) {
+          return x.c;
+        })
+      : shown.hs
+      ? [cssRgb(hsv2rgb(shown.hs[0], shown.hs[1]))]
+      : shown.k
+      ? [cssRgb(kelvinRgb(shown.k))]
+      : []
+    ).forEach(function (c) {
       var dot = mk("span", "lp-fxdot");
-      dot.style.background = shown.hs ? cssRgb(hsv2rgb(shown.hs[0], shown.hs[1])) : cssRgb(kelvinRgb(shown.k));
-      colour.appendChild(dot);
-    }
+      dot.style.background = c;
+      dots.appendChild(dot);
+    });
+    if (dots.firstChild) colour.appendChild(dots);
     box.appendChild(colour);
     if (variant.custom)
       box.appendChild(
@@ -1963,13 +1981,16 @@ function lpFxSettingsPopup(b, name) {
   redrawBox(box, draw);
 }
 
-/* The colour of an effect: the colour wheel and the white wheel, one marker. Dragging changes the effect at once. */
+/* The colour of an effect: the colour wheel and the white wheel, one marker. Dragging changes the effect at once. An effect whose plus integration
+   takes several colours for its own has a marker for each (lpFxColoursPopup). */
 function lpFxColourPopup(b, name) {
   var ed = LPFXED;
   if (!ed || ed.name !== name || !lpFxVar(name)) {
     b.appendChild(pill("info", _T("nothing_found"), {}));
     return;
   }
+  var cat = lpFxCat(lpFxEffectOf(name)) || {};
+  if (cat.multi) return lpFxColoursPopup(b, ed, cat);
   var S = ed.S,
     st = lpFxObj(ed),
     mode = st.k && !st.hs ? "white" : "color",
@@ -2050,6 +2071,162 @@ function lpFxColourPopup(b, name) {
   b.appendChild(tabs);
   b.appendChild(mk("div", "hint")).textContent = _T("effects_own_colours");
   requestAnimationFrame(shape);
+}
+
+/* The colours of an effect whose plus integration takes several for its own (lpFxCat's multi), like the Hue app's gradient picker: a marker for each
+   on the colour wheel and the white wheel, starting from the effect's own colours (its palette), the first marker for its first colour and so on. A press
+   picks the marker under it, or moves the picked one there; dragging changes its colour. A colour can be added (up to as many as the integration takes)
+   and the picked one removed (one stays). The effect plays again in the colours when the finger is lifted, and on every add or remove. */
+function lpFxColoursPopup(b, ed, cat) {
+  var S = ed.S,
+    name = ed.name,
+    st = lpFxObj(ed),
+    own = cat.pal.filter(function (c) {
+      return /^#[0-9a-f]{6}$/.test(c);
+    }),
+    cols = (st.cols && st.cols.length
+      ? st.cols
+      : (own.length ? own : ["#ffffff"]).map(function (c) {
+          return { c: c };
+        })
+    )
+      .slice(0, cat.multi)
+      .map(function (x) {
+        return x.k ? { c: x.c, k: x.k } : { c: x.c };
+      }),
+    mode = cols[0].k ? "white" : "color",
+    krange = [2000, 6500],
+    circ = mk("div", "lw-c"),
+    tabs = mk("div", "lp-itabs lp-fxtabs"),
+    marks = [],
+    pick = 0,
+    drag = -1,
+    add = pill("plus", _T("fx_add_colour"), {
+      tap: function () {
+        if (cols.length >= cat.multi) return;
+        /* a colour a third of the wheel from the picked one, to drag from there */
+        var hsv = rgbHsv.apply(null, lpHexRgb(cols[pick].c));
+        cols.push({ c: hexOf(hsv2rgb(hsv[0] + 120, Math.max(60, hsv[1]))) });
+        pick = cols.length - 1;
+        mode = "color";
+        draw();
+        commit();
+      },
+    }),
+    remove = pill("trash", _T("fx_remove_colour"), {
+      tap: function () {
+        if (cols.length < 2) return;
+        cols.splice(pick, 1);
+        pick = Math.max(0, pick - 1);
+        draw();
+        commit();
+      },
+    });
+  function commit() {
+    st.cols = cols.map(function (x) {
+      return x.k ? { c: x.c, k: x.k } : { c: x.c };
+    });
+    delete st.hs;
+    delete st.k;
+    lpFxSave();
+    lpFxRun(S, name, st);
+  }
+  function place(i) {
+    var m = marks[i],
+      x = cols[i],
+      R = circ.clientWidth / 2,
+      show = mode === "white" ? !!x.k : !x.k;
+    if (show && mode === "white") lpPlace(m, R, kelvinPos(x.k, krange[0], krange[1]) * 2 * R);
+    else if (show) {
+      var hsv = rgbHsv.apply(null, lpHexRgb(x.c)),
+        a = (hsv[0] * Math.PI) / 180,
+        d = (hsv[1] / 100) * R;
+      lpPlace(m, R + d * Math.sin(a), R - d * Math.cos(a));
+    }
+    m.pin.style.visibility = m.dot.style.visibility = show ? "" : "hidden";
+    m.pin.classList.toggle("act", i === pick);
+    lpPaintMark(m, lpHexRgb(x.c));
+  }
+  function shape() {
+    circ.className = "lw-c " + (mode === "color" ? "col" : "wht");
+    circ.style.background = mode === "color" ? "" : lpWhiteWheel();
+    [].forEach.call(tabs.children, function (x) {
+      x.classList.toggle("on", x.dataset.m === mode);
+    });
+    marks.forEach(function (m, i) {
+      place(i);
+    });
+    add.style.display = cols.length < cat.multi ? "" : "none";
+    remove.style.display = cols.length > 1 ? "" : "none";
+  }
+  function draw() {
+    marks.forEach(function (m) {
+      m.dot.remove();
+      m.pin.remove();
+    });
+    marks = cols.map(function () {
+      var m = lpMarker({ icon: "sparkle", name: "" }, false);
+      circ.appendChild(m.dot);
+      circ.appendChild(m.pin);
+      return m;
+    });
+    shape();
+  }
+  function at(e) {
+    var w = lpFinger(circ, mode, krange, 1, e),
+      hs = w.data.hs_color,
+      k = hs ? 0 : Math.max(krange[0], Math.min(krange[1], w.data.color_temp_kelvin));
+    cols[drag] = hs ? { c: hexOf(hsv2rgb(hs[0], hs[1])) } : { c: hexOf(kelvinRgb(k)), k: k };
+    place(drag);
+    lpPlace(marks[drag], w.x, w.y);
+  }
+  [["color", "<i></i>"], ["white", "<i></i>"]].forEach(function (x) {
+    var el = mk("div", "lp-it " + x[0], x[1]);
+    el.dataset.m = x[0];
+    el.setAttribute("role", "button");
+    el.setAttribute("aria-label", x[0] === "color" ? _T("colour") : _T("white"));
+    el.addEventListener("click", function () {
+      mode = x[0];
+      shape();
+    });
+    tabs.appendChild(el);
+  });
+  circ.addEventListener("pointerdown", function (e) {
+    var best = 1e9;
+    marks.forEach(function (m, i) {
+      var d = m.dot.style.visibility === "hidden" ? 1e9 : lpReach(circ, e, m);
+      if (d < best && d < 28) {
+        best = d;
+        pick = i;
+      }
+    });
+    drag = pick;
+    capturePointer(circ, e);
+    marks.forEach(function (m, i) {
+      m.pin.classList.toggle("act", i === pick);
+    });
+    marks[drag].pin.classList.add("press");
+    at(e);
+  });
+  circ.addEventListener("pointermove", function (e) {
+    if (drag >= 0) at(e);
+  });
+  function up() {
+    if (drag < 0) return;
+    marks[drag].pin.classList.remove("press");
+    drag = -1;
+    commit();
+  }
+  circ.addEventListener("pointerup", up);
+  circ.addEventListener("pointercancel", up);
+  var view = mk("div", "lp-view");
+  view.appendChild(circ);
+  b.appendChild(view);
+  b.appendChild(tabs);
+  b.appendChild(add);
+  b.appendChild(remove);
+  b.appendChild(mk("div", "hint")).textContent = _T("fx_colours_hint");
+  requestAnimationFrame(draw);
 }
 
 /* The lights under the circle, like in the Hue app: a tile for every light (a light made of zones is one tile), with its icon, its name and a switch, in a row that scrolls sideways. The row does not depend on what is joined or separated on the circle: groups are always shown as the lights they are made of. A tile is the colour the light shows, or its zone colours. Tapping a tile selects it and shows its pin on the circle; its switch turns it on or off. */

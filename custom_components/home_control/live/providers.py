@@ -13,6 +13,7 @@ commands per second their bridge takes and a service that plays one of the light
      "effects": ["candle", "underwater"],
      "play_effect": "play_effect",
      "set_effect": "set_effect",
+     "set_effect_colors": 5,
      "menu": {"url": "/hue_plus_static/menu.js"},
      "replaces": ["hue"],
      "separate_zones": {"service": "set_style", "field": "light", "data": {"style": "segmented"}},
@@ -24,7 +25,9 @@ light's own effect on the lights of this platform) and ``parent`` (a regular exp
 a part of another, like a gradient light's zone, to get the unique id of the light it belongs to; saved with an area so that the part
 can be played as the whole light when the plus integration is gone). ``effects`` at the top lists the ids of the effects that can be played with a colour;
 ``play_effect`` names the service of the plus integration that plays one (entity_id, effect, xy, brightness, speed). ``set_effect`` names its service that starts an
-effect with a colour (hs_color or kelvin) and a speed on some lights (lights, effect, hs_color, kelvin, speed), which the effects page calls. ``menu`` is the script the dashboard loads for administrators (the integration's own pages in Settings, in the dashboard's plugin API
+effect with a colour (hs_color or kelvin) and a speed on some lights (lights, effect, hs_color, kelvin, speed), which the effects page calls. ``set_effect_colors`` (2 to 5) says
+that service also takes several colours for an effect's own (``rgb_colors``: a list of [r, g, b], at most that many, the first for the first colour of the effect's
+catalogue palette and so on), so the effects page offers a marker for each colour. ``menu`` is the script the dashboard loads for administrators (the integration's own pages in Settings, in the dashboard's plugin API
 ``window.HomeControl``); its url must be a ``.js`` file under ``/<domain>_static/``, which the integration serves itself. ``separate_zones`` says how to make every zone of a strip (a light made of zones) a light of its own, when the light has a style in which the bridge blends
 some of them: the service of the plus integration to call, the field that takes the entity id of one of the strip's zones, and the rest of its data. A scene
 that plays on the zones of a strip plays all of them, in order, as separate lights next to each other, and calls it first when some of them are unavailable. ``replaces`` lists the integrations whose entities this one makes its own entity for (the same unique id), so the dashboard shows
@@ -88,6 +91,7 @@ _DECLARATION = vol.Schema(
         vol.Optional("effects", default=list): [_ID],
         vol.Optional("play_effect"): vol.All(cv.string, vol.Match(r"^[a-z][a-z0-9_]{0,63}$")),
         vol.Optional("set_effect"): vol.All(cv.string, vol.Match(r"^[a-z][a-z0-9_]{0,63}$")),
+        vol.Optional("set_effect_colors"): vol.All(int, vol.Range(min=2, max=5)),
         vol.Optional("menu"): vol.Schema(
             {vol.Required("url"): vol.All(cv.string, vol.Match(r"^/[a-z0-9_]+_static/[A-Za-z0-9_./-]{1,120}\.js$"))}
         ),
@@ -133,6 +137,7 @@ class Provider:
     effects: frozenset[str]
     play_effect: str | None
     set_effect: str | None = None
+    set_effect_colors: int = 0  # how many colours set_effect takes for an effect's own (rgb_colors); 0: one colour only
     menu_url: str | None = None
     replaces: tuple[str, ...] = ()
     separate_zones: SeparateZones | None = None
@@ -169,6 +174,7 @@ def parse(domain: str, raw: Any) -> Provider:
         effects=frozenset(data["effects"]),
         play_effect=data.get("play_effect"),
         set_effect=data.get("set_effect"),
+        set_effect_colors=data.get("set_effect_colors", 0) if "set_effect" in data else 0,
         menu_url=menu_url,
         replaces=tuple(data["replaces"]),
         separate_zones=SeparateZones(data["separate_zones"]["service"], data["separate_zones"]["field"], data["separate_zones"]["data"])
