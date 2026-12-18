@@ -914,9 +914,9 @@ function lpSameLook(x, y) {
   return false;
 }
 
-/* The look of everything a node stands for, or null when its lights do not all look the same. */
+/* The look of everything a node stands for, or null when its lights do not all look the same. A light made of zones that is one colour or one white (lightStops) looks as the light itself says: in a white, its zones' reported colours are only that white's tint. */
 function lpNodeLook(n) {
-  if (!n.kids) return lpLook(n.cmd[0]);
+  if (!n.kids || (n.zones && !lightStops(n.key))) return lpLook(n.cmd[0]);
   var first = null;
   for (var i = 0; i < n.kids.length; i++) {
     var l = lpNodeLook(n.kids[i]);
@@ -1469,12 +1469,14 @@ function lpFxRunning(S, effect) {
   });
 }
 
-/* Whether a colour or speed variant of an effect can be played on what is selected: one of its lights has the effect and a plus integration that is given colour and speed with it. Home Assistant's light entity takes neither. */
+/* Whether a colour or speed variant of an effect can be played on what is selected: one of its lights has the effect and a plus integration that is given colour and speed with it, and the effect is not one that plays only as it is. Home Assistant's light entity takes neither. */
 function lpFxCanVary(S, effect) {
-  var src = (lpFxCat(effect) || {}).src;
+  var cat = lpFxCat(effect) || {},
+    src = cat.src;
   return !!(
     src &&
     src.set_effect &&
+    !cat.fixed &&
     lpFxOwners(S.target().cmd.map(lpFxLight)).some(function (e) {
       var list = A(e).effect_list;
       return Array.isArray(list) && list.indexOf(effect) >= 0 && fxMatches(src, e);
@@ -1482,11 +1484,23 @@ function lpFxCanVary(S, effect) {
   );
 }
 
-/* The lights that play an effect: the single lights of what is given, where a light made of zones is one light (its zones take no effect of their own). */
+/* The single lights of what is given, where a light made of zones is one light (its zones take no effect of their own, and their brightness is their share of what the light shows), and so is a light that plays effects its member lights do not list (Govee's ceiling light, made of a centre panel and a ring): the lights that play an effect, and the ones a tile's levels are read from. */
+function lpFxPlaysItself(id) {
+  var own = A(id).effect_list;
+  return (
+    Array.isArray(own) &&
+    own.length > 0 &&
+    lightMembers(id).every(function (m) {
+      var l = A(m).effect_list;
+      return !Array.isArray(l) || !l.length;
+    })
+  );
+}
+
 function lpFxOwners(ids, depth) {
   var out = [];
   ids.forEach(function (id) {
-    var members = (depth || 0) < 3 && !zoneMembers(id).length ? lightMembers(id) : [];
+    var members = (depth || 0) < 3 && !zoneMembers(id).length && !lpFxPlaysItself(id) ? lightMembers(id) : [];
     (members.length ? lpFxOwners(members, (depth || 0) + 1) : [id]).forEach(function (x) {
       if (out.indexOf(x) < 0) out.push(x);
     });
@@ -1521,9 +1535,10 @@ function lpFxRun(S, id, draft) {
       : [],
     bri = name === "off" || keep ? 0 : lpFxBri(name, st),
     /* A colour or a speed with an effect is the plus integration's to play (Home Assistant's light entity takes neither): the lights it owns, one by one. */
-    src = (lpFxCat(name) || {}).src,
+    cat = lpFxCat(name) || {},
+    src = cat.src,
     ours =
-      src && src.set_effect && (st.hs || st.k || step)
+      src && src.set_effect && !cat.fixed && (st.hs || st.k || step)
         ? lpFxOwners(lights).filter(function (e) {
             return fxMatches(src, e);
           })
@@ -2102,9 +2117,9 @@ function lpLightDoing(e, dyn) {
   return dyn[e] || dyn[lpFxLight(e)] ? _T("tile_dynamics") : _T("tile_static");
 }
 
-/* The line under the mode: the brightness the lights that are on run at (their average) and the temperature of those that run a white (their average). Nothing while they are all off. */
+/* The line under the mode: the brightness the lights that are on run at (their average) and the temperature of those that run a white (their average). Nothing while they are all off. A light made of zones counts as one light at its own brightness: its zones report their share of a scene, not what the light runs at. */
 function lpTileLevels(n) {
-  var on = lightIndividuals(n.cmd).filter(isOn);
+  var on = lpFxOwners(n.cmd).filter(isOn);
   if (!on.length) return "";
   var bri = 0;
   on.forEach(function (e) {
@@ -2714,10 +2729,12 @@ function lpTray(S) {
 }
 
 /* The light made of zones that the style button is for: the selected one, or the one whose zone is selected, when a plugin offers styles for it (Hue Plus's). */
+/* The light whose plugin style the style button opens: the light selected, or the light whose own light is selected (a zone of a gradient strip, the ring of Govee's ceiling light). Only a single light has a style, not a group of the dashboard or a lights master. */
 function lpStyleNode(S) {
-  var n = S.target(),
-    z = n.zones ? n : n.parent && n.parent.zones ? n.parent : null;
-  return z && pluginStyle(z.cmd[0]) ? z : null;
+  var n = S.target();
+  return [n, n.parent].filter(function (x) {
+    return x && x.cmd.length === 1 && x.cmd[0] === x.key && !!pluginStyle(x.key);
+  })[0] || null;
 }
 
 /* The brightness button with the slider that rises from it. 'o' has pct(), lit(), live(v), commit(v), stage() and, to show the number in another way than as a percent of the slider, fmt(v).  Pressing it opens the slider smoothly: held, the slider follows the finger and closes when it is let go; tapped, it stays open until something else is tapped. The light popup and the Spotify sync popup both use it. `o` says what it controls: pct() the brightness now, lit() whether it is on (the button is bright), live(v) while the finger moves, commit(v) when it is let go, and stage() the element that gets the class bri-open while the slider is open, so the rest of that popup can be dimmed. */

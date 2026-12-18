@@ -28,7 +28,7 @@ var PLUGIN_DEVICE_KINDS = [];
 /* What plays on a light that the light itself does not say (Hue's Spotify sync): { plays(id): { entity, label, pct } or null }. */
 var PLUGIN_PLAYBACK = [];
 
-/* A style a light panel offers for some lights (Hue's gradient styles): { applies(id), icon(id): svg markup, popup(body, id), blends(id) (optional: whether the zones are drawn blended into a line, the default) }. */
+/* A style a light panel offers for some lights and their own lights (Hue's gradient styles, Govee's ring): { applies(id), icon(id): svg markup, popup(body, id), blends(id) (optional: whether the zones are drawn blended into a line, the default) }. */
 var PLUGIN_STYLES = [];
 
 /* Lights a plugin says stand for other lights (Hue's rooms and zones): a function of a light id that says whether it does. */
@@ -62,11 +62,36 @@ function pluginActiveScene(ids) {
   );
 }
 
-/* Sets the brightness of lights that play such a scene as a whole, so that they keep their own levels in it (Hue scales every light of the scene from its level). Returns whether it did it. `now` sends at once, else only the latest value is sent while a slider moves. The scene is dimmed on the lights shown (`ids`) alone: a light of the scene that is not among them keeps its level. */
+/* Sets the brightness of lights that play such a scene as a whole, so that they keep their own levels in it (Hue scales every light of the scene from its level). Returns whether it did it. `now` sends at once, else only the latest value is sent while a slider moves. The scene is dimmed on the lights shown (`ids`) alone, each named by itself and by its parts: a light of the scene that is not among them keeps its level. The lit lights shown that are not in the scene (another brand's, in the same room) are set to `v` as a slider sets any light. */
 function pluginSceneDim(ids, v, now) {
   var scene = pluginActiveScene(ids);
   if (!scene) return false;
-  pluginSceneKind(scene).dim(scene, v, now, lightIndividuals(ids));
+  var kind = pluginSceneKind(scene),
+    inScene = lightIndividuals(kind.lights(scene)),
+    rest = lightUnits(ids).filter(function (u) {
+      return (
+        isOn(u) &&
+        !lightIndividuals([u]).some(function (l) {
+          return inScene.indexOf(l) >= 0;
+        })
+      );
+    });
+  /* The lights the scene may be dimmed on: their parts and the lights themselves, since a scene names a gradient light by itself, not by its zones. */
+  kind.dim(
+    scene,
+    v,
+    now,
+    lightIndividuals(ids).concat(
+      lightUnits(ids).filter(function (u) {
+        return lightIndividuals(ids).indexOf(u) < 0;
+      })
+    )
+  );
+  if (rest.length) {
+    var data = { entity_id: rest, brightness_pct: v };
+    if (now) call("light", "turn_on", data);
+    else callLive("psd:" + scene, "light", "turn_on", data);
+  }
   return true;
 }
 
@@ -165,6 +190,7 @@ window.HomeControl = {
     callLive: pluginLate("callLive"),
     cap: pluginLate("cap"),
     closeSheet: pluginLate("closeSheet"),
+    colorButton: pluginLate("colorButton"),
     cssRgb: pluginLate("cssRgb"),
     cssToRgb: pluginLate("cssToRgb"),
     deviceGet: pluginLate("deviceGet"),

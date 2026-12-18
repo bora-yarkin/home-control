@@ -356,7 +356,7 @@ test("under the mode a tile says the brightness its lights that are on run at an
     A: (e) => A[e],
     briNow: (e) => A[e].brightness,
     isOn: (e) => e !== "light.off",
-    lightIndividuals: (l) => l,
+    lpFxOwners: (l) => l,
     _T: (k) => (k === "k" ? " K · " : k),
   };
   vm.createContext(sandbox);
@@ -366,4 +366,104 @@ test("under the mode a tile says the brightness its lights that are on run at an
   assert.equal(sandbox.lpTileLevels({ cmd: ["light.c"] }), "50%", "a colour has no temperature");
   assert.equal(sandbox.lpTileLevels({ cmd: ["light.off"] }), "");
   assert.match(panel, /if \(t\.lv\) t\.lv\.textContent = lpTileLevels\(t\.n\);/);
+});
+
+test("a light that plays effects its member lights do not list is one light for effects and for its tile's level", () => {
+  // Govee's ceiling light: a group of its centre panel and its ring, which list no effects of their own.
+  const A = {
+    "light.ceiling": { brightness: 102, effect_list: ["Aurora"], entity_id: ["light.centre", "light.ring"] },
+    "light.centre": { brightness: 140 },
+    "light.ring": { brightness: 166, effect_list: [] },
+    "light.hue_group": { brightness: 128, effect_list: ["candle"], entity_id: ["light.hue_a", "light.hue_b"] },
+    "light.hue_a": { brightness: 128, effect_list: ["candle"] },
+    "light.hue_b": { brightness: 128, effect_list: ["candle"] },
+  };
+  const members = (id) => A[id].entity_id || [];
+  const sandbox = { A: (e) => A[e], briNow: (e) => A[e].brightness, isOn: () => true, lightMembers: members, zoneMembers: () => [], _T: (k) => k, Array };
+  vm.createContext(sandbox);
+  vm.runInContext(fn("lpFxPlaysItself") + fn("lpFxOwners") + fn("lpTileLevels"), sandbox);
+  assert.deepEqual([...sandbox.lpFxOwners(["light.ceiling"])], ["light.ceiling"]);
+  assert.deepEqual([...sandbox.lpFxOwners(["light.hue_group"])], ["light.hue_a", "light.hue_b"], "a group whose lights have the effects: its lights play them");
+  assert.equal(sandbox.lpTileLevels({ cmd: ["light.ceiling"] }), "40%", "the brightness it was set to, not its parts' average (60 %)");
+});
+
+test("a light made of zones shows its own brightness on its tile, not the average of its zones", () => {
+  // A gradient light at 40 % playing a scene: its zones report 65 % and 55 %.
+  const A = {
+    "light.ceiling": { brightness: 102, color_mode: "rgb", entity_id: ["light.ring", "light.centre"], zone_colors: [] },
+    "light.ring": { brightness: 166, color_mode: "rgb" },
+    "light.centre": { brightness: 140, color_mode: "rgb" },
+    "light.lamp": { brightness: 204, color_mode: "rgb" },
+    "light.room": { entity_id: ["light.ceiling", "light.lamp"] },
+  };
+  const members = (id) => A[id].entity_id || [];
+  const sandbox = {
+    A: (e) => A[e],
+    briNow: (e) => A[e].brightness,
+    isOn: () => true,
+    lightMembers: members,
+    zoneMembers: (id) => (Array.isArray(A[id].zone_colors) ? members(id) : []),
+    _T: (k) => k,
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(fn("lpFxPlaysItself") + fn("lpFxOwners") + fn("lpTileLevels"), sandbox);
+  assert.equal(sandbox.lpTileLevels({ cmd: ["light.ceiling"] }), "40%");
+  assert.equal(sandbox.lpTileLevels({ cmd: ["light.room"] }), "60%", "a group's zoned light counts once, at 40 %, beside the lamp at 80 %");
+});
+
+test("a tile keeps its width whatever its lines say: a long effect name is cut, not widening the tile", () => {
+  assert.match(readFileSync(new URL("../dashboard.css", APP), "utf8"), /\.lp-tile\{[^}]*flex:0 0 98px;min-width:0;/);
+});
+
+test("the style button opens the style of the light selected or of the light its selected part belongs to, never of a group or a master", () => {
+  const styled = { "light.ceiling": 1, "light.strip": 1 };
+  const sandbox = { pluginStyle: (id) => (styled[id] ? {} : null) };
+  vm.createContext(sandbox);
+  vm.runInContext(fn("lpStyleNode"), sandbox);
+  const node = (key, cmd, parent) => ({ key, cmd: cmd || [key], parent: parent || null });
+  const ceiling = node("light.ceiling");
+  const master = node("m:room", ["light.ceiling", "light.lamp"]);
+  const at = (n) => sandbox.lpStyleNode({ target: () => n });
+  assert.equal(at(ceiling), ceiling, "a group of its own lights (no zones) has its style");
+  assert.equal(at(node("light.ring", null, ceiling)), ceiling, "its ring opens the ceiling light's style");
+  assert.equal(at(node("light.lamp", null, master)), null);
+  assert.equal(at(master), null, "a master is no single light, though its first light has a style");
+  const strip = node("light.strip");
+  assert.equal(at(node("light.strip_zone_1", null, strip)), strip, "a zone of a gradient strip opens the strip's style, as before");
+});
+
+// Govee's ceiling light: a group of its centre panel and its ring, the ring a light made of twelve wedges. In a white, the wedges report the white's RGB tint, which is not
+// the white a lamp at the same temperature reports; the ring itself says it is that white.
+test("a light made of zones in a white looks as that white, so it shares a marker with the lamps at that temperature", () => {
+  const lights = readFileSync(new URL("lights.js", APP), "utf8");
+  const stops = lights.slice(lights.indexOf("function lightStops("), lights.indexOf("\n}\n", lights.indexOf("function lightStops(")) + 3);
+  const white = { brightness: 255, color_mode: "color_temp", color_temp_kelvin: 3000, xy_color: [0.437, 0.404] };
+  const tint = { brightness: 255, color_mode: "rgb", xy_color: [0.491, 0.396] };
+  const attrs = {
+    "light.centre": white,
+    "light.ring": { ...white, zone_colors: Array(12).fill([0.491, 0.396]) },
+    "light.lamp": { ...white, color_temp_kelvin: 3003 },
+  };
+  const sandbox = { isOn: () => true, A: (id) => attrs[id] || tint, liveXyRgb: (x, y) => [x, y, 0], lpCap: () => [1], reg() {}, countOn: () => 1 };
+  vm.createContext(sandbox);
+  vm.runInContext(SRC + "\n" + stops, sandbox);
+  const leaf = (id) => ({ key: id, name: id, icon: "light", cmd: [id], kids: null, parent: null, zones: false });
+  const wedges = Array.from({ length: 12 }, (_, i) => leaf(`light.wedge_${i}`));
+  const ring = { ...leaf("light.ring"), kids: wedges, zones: true };
+  wedges.forEach((w) => (w.parent = ring));
+  const ceiling = { key: "light.ceiling", name: "ceiling", icon: "light", cmd: ["light.ceiling"], kids: [leaf("light.centre"), ring], parent: null, zones: false };
+  ceiling.kids.forEach((k) => (k.parent = ceiling));
+  const lamp = leaf("light.lamp");
+  const root = { key: "m:x", name: "x", icon: "light", cmd: ["light.ceiling", "light.lamp"], kids: [ceiling, lamp], parent: null, zones: false };
+  [ceiling, lamp].forEach((k) => (k.parent = root));
+  assert.equal(sandbox.lpNodeLook(ring).mode, "color_temp");
+  const S = vm.runInContext("lpState", sandbox)(root, true, true);
+  assert.deepEqual(keys(sandbox.lpVisible(S)), ["m:x"], "the whole is one marker: every light shows the same white");
+
+  // In colours the ring is its wedges: a ring of one colour still matches a lamp of that colour, a ring of several does not.
+  attrs["light.ring"] = { ...tint, zone_colors: [[0.2, 0.2], ...Array(11).fill([0.491, 0.396])] };
+  assert.equal(sandbox.lpNodeLook(ring).mode, "rgb", "the wedges' look, while each is the same");
+  wedges[0].cmd = ["light.wedge_blue"];
+  attrs["light.wedge_blue"] = { ...tint, xy_color: [0.2, 0.2] };
+  assert.equal(sandbox.lpNodeLook(ring), null);
 });

@@ -31,7 +31,7 @@ function page(extra = {}) {
 }
 
 const documented = ["version", "hass", "attrs", "state", "isOn", "registry", "isAdmin", "call", "callRaw", "toggle", "toast", "refresh", "el", "icon", "row", "count", "confirm", "open", "back", "closeLayer", "guard", "popGuard", "sheet", "syncActions", "t", "addStrings", "registerPage", "registerSettings", "registerAreaHooks", "editing", "room", "serviceResponse", "addStyles", "registerSceneKind", "registerSceneMaker", "registerSceneImport", "registerDeviceKind", "registerGroupCheck", "registerPlayback", "registerLightStyle", "registerWidget", "registerIcons"];
-const documentedUi = ["attachSlide", "briControl", "callLive", "cap", "closeSheet", "cssRgb", "cssToRgb", "deviceGet", "deviceSet", "dom", "dropRow", "ic", "inkRow", "kelvinRgb", "lightMembers", "liveStopOn", "liveXyRgb", "openMenu", "pinPop", "pop", "sep", "sliderRow", "switchPill", "pageFill"];
+const documentedUi = ["attachSlide", "briControl", "callLive", "cap", "closeSheet", "colorButton", "cssRgb", "cssToRgb", "deviceGet", "deviceSet", "dom", "dropRow", "ic", "inkRow", "kelvinRgb", "lightMembers", "liveStopOn", "liveXyRgb", "openMenu", "pinPop", "pop", "sep", "sliderRow", "switchPill", "pageFill"];
 const documentedScenes = ["hidden", "setHidden", "importFrom", "editLights"];
 const documentedAreas = ["open", "openExternal", "editor", "rebuild", "roomLights", "clamp", "identifyOff"];
 
@@ -154,19 +154,41 @@ test("a plugin's own styles are added to the page", () => {
 test("a brightness slider dims an active scene as a whole when the scene's lit lights are all the lights it is for, and sets plain brightness otherwise", () => {
   const dims = [];
   const kind = { dim: (id, v, now) => dims.push([id, v, now]), lights: () => ["light.a", "light.b"], active: (id) => id === "scene.on" };
-  const states = { "scene.on": {}, "scene.off": {}, "light.a": { state: "on" }, "light.b": { state: "on" }, "light.c": { state: "on" }, "light.z1": { state: "on" }, "light.z2": { state: "on" } };
+  const states = { "scene.on": {}, "scene.off": {}, "light.a": { state: "on" }, "light.b": { state: "on" }, "light.c": { state: "on" }, "light.z1": { state: "on" }, "light.z2": { state: "on" }, "light.strip": { state: "on" } };
+  const sent = [];
   const { sandbox } = page({
     H: () => ({ states }),
     isOn: (id) => states[id].state === "on",
     lightIndividuals: (ids) => ids.flatMap((id) => (id === "light.strip" ? ["light.z1", "light.z2"] : [id])),
+    lightUnits: (ids) => ids,
+    call: (d, s, data) => sent.push(["call", d, s, JSON.parse(JSON.stringify(data))]),
+    callLive: (key, d, s, data) => sent.push(["live", d, s, JSON.parse(JSON.stringify(data))]),
   });
   sandbox.pluginSceneKind = () => kind;
   const dim = vm.runInContext("pluginSceneDim", sandbox);
+  assert.equal(dim(["light.a", "light.b"], 20, true), true);
+  assert.deepEqual(dims.pop(), ["scene.on", 20, true]);
+  assert.deepEqual(sent, [], "every light shown is in the scene");
   assert.equal(dim(["light.a", "light.b", "light.c"], 20, true), true);
   assert.deepEqual(dims.pop(), ["scene.on", 20, true]);
+  assert.deepEqual(sent.pop(), ["call", "light", "turn_on", { entity_id: ["light.c"], brightness_pct: 20 }], "a light shown that is not in the scene is set as any light");
+  states["light.c"].state = "off";
+  dim(["light.a", "light.b", "light.c"], 30, false);
+  assert.deepEqual(sent, [], "a light that is off stays off");
+  states["light.c"].state = "on";
+  dim(["light.a", "light.b", "light.c"], 30, false);
+  assert.deepEqual(sent.pop(), ["live", "light", "turn_on", { entity_id: ["light.c"], brightness_pct: 30 }], "while the slider moves, as the scene is");
+  dims.length = 0;
   kind.lights = () => ["light.a", "light.strip"];
   assert.equal(dim(["light.a", "light.z1", "light.z2"], 20, true), true, "a group among the scene's lights is its parts, as the lights shown are");
   dims.pop();
+  // A gradient light shown as itself: Hue's scene names it by itself (light.strip), so it is among the lights the scene may be dimmed on, with its zones.
+  let only = null;
+  kind.dim = (id, v, now, lights) => (only = JSON.parse(JSON.stringify(lights)));
+  assert.equal(dim(["light.a", "light.strip"], 40, true), true);
+  assert.deepEqual(only.sort(), ["light.a", "light.strip", "light.z1", "light.z2"]);
+  assert.deepEqual(sent, [], "the strip is the scene's: it is not set again as a light outside it");
+  kind.dim = (id, v, now) => dims.push([id, v, now]);
   kind.lights = () => ["light.a", "light.b"];
   assert.equal(dim(["light.a"], 20, true), false, "the lights left out would be changed by recalling the scene");
   states["light.b"].state = "off";
@@ -181,7 +203,7 @@ test("a brightness slider dims an active scene as a whole when the scene's lit l
 const VERSION_1 = [
   "version hass t attrs state isOn registry isAdmin call callRaw toggle toast refresh el icon row count confirm open back closeLayer guard sheet popGuard editing room serviceResponse",
   "addStrings registerPage addStyles registerSettings registerSceneKind registerSceneMaker registerSceneImport registerWidget registerDeviceKind registerGroupCheck registerPlayback registerLightStyle registerAreaHooks",
-  "ui.attachSlide ui.briControl ui.callLive ui.cap ui.closeSheet ui.cssRgb ui.cssToRgb ui.deviceGet ui.deviceSet ui.dom ui.dropRow ui.ic ui.inkRow ui.kelvinRgb ui.lightMembers ui.liveStopOn ui.liveXyRgb ui.pinPop ui.pop ui.sep ui.sliderRow ui.switchPill ui.pageFill",
+  "ui.attachSlide ui.briControl ui.callLive ui.cap ui.closeSheet ui.colorButton ui.cssRgb ui.cssToRgb ui.deviceGet ui.deviceSet ui.dom ui.dropRow ui.ic ui.inkRow ui.kelvinRgb ui.lightMembers ui.liveStopOn ui.liveXyRgb ui.pinPop ui.pop ui.sep ui.sliderRow ui.switchPill ui.pageFill",
   "scenes.hidden scenes.setHidden scenes.importFrom scenes.editLights areas.roomLights areas.open areas.clamp areas.identifyOff areas.rebuild areas.editor areas.openExternal",
 ].join(" ").split(" ");
 

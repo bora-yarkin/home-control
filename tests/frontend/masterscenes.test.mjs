@@ -74,8 +74,9 @@ test("an effect offers its Create tile only where colour and speed are actually 
   const cat = {
     candle: { src: { set_effect: "set_effect", platforms: ["hue"] } },
     fromfile: { src: {} },
+    builtin: { fixed: true, src: { set_effect: "set_effect", platforms: ["hue"] } },
   };
-  const states = { "light.hue": { effect_list: ["candle", "fromfile", "unknown"] }, "light.govee": { effect_list: ["candle", "fromfile"] } };
+  const states = { "light.hue": { effect_list: ["candle", "fromfile", "unknown", "builtin"] }, "light.govee": { effect_list: ["candle", "fromfile"] } };
   const ctx = vm.createContext({
     lpFxCat: (n) => cat[n] || null,
     zoneMembers: () => [],
@@ -92,6 +93,7 @@ test("an effect offers its Create tile only where colour and speed are actually 
   assert.equal(ctx.lpFxCanVary(on("light.govee"), "candle"), false, "its colour is never sent to this light");
   assert.equal(ctx.lpFxCanVary(on("light.hue"), "fromfile"), false, "a file's effects have nothing to send them with");
   assert.equal(ctx.lpFxCanVary(on("light.hue"), "unknown"), false);
+  assert.equal(ctx.lpFxCanVary(on("light.hue"), "builtin"), false, "it plays only as it is");
   // a light made of zones is one light for effects: its zones list none
   ctx.zoneMembers = (id) => (id === "light.zoned" ? ["light.zoned_1"] : []);
   ctx.lightMembers = (id) => (id === "light.zoned" ? ["light.zoned_1"] : id === "light.pair" ? ["light.hue", "light.zoned"] : []);

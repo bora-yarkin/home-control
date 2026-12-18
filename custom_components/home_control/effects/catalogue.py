@@ -16,7 +16,7 @@ from typing import Any
 
 SCHEMA_VERSION = 1
 
-MAX_EFFECTS = 64
+MAX_EFFECTS = 256
 MAX_GROUPS = 12
 MAX_VARIANTS = 8
 MAX_PALETTE = 5
@@ -34,7 +34,22 @@ _EFFECT_NAME = re.compile(r"^[^\x00-\x1f\x7f]{1,64}$")
 FILE_KEYS = {"schema", "name", "lights", "groups", "effects"}
 LIGHTS_KEYS = {"entities", "platforms", "models"}
 GROUP_KEYS = {"id", "label"}
-EFFECT_KEYS = {"id", "label", "group", "icon", "palette", "hue", "brightness", "speed", "speed_range", "variants", "default_label", "art"}
+EFFECT_KEYS = {
+    "id",
+    "label",
+    "group",
+    "icon",
+    "palette",
+    "hue",
+    "brightness",
+    "speed",
+    "speed_range",
+    "variants",
+    "default_label",
+    "art",
+    "models",
+    "fixed",
+}
 VARIANT_KEYS = {"id", "label", "colour"}
 COLOUR_KEYS = {"hs", "k"}
 
@@ -62,6 +77,11 @@ class Effect:
     # What the effect's own first tile is called (the effect as it is by default); "Default" when not said.
     default_label: str | None = None
     art: str | None = None
+    # The device models (as Home Assistant shows them) the entry is for; none: every light the catalogue is for. Lets two models whose
+    # effects share a name each have their own entry.
+    models: tuple[str, ...] = ()
+    # The effect plays only as it is: no colour or speed of its own can be made from it (a light's built-in scene, for one).
+    fixed: bool = False
 
 
 @dataclass(frozen=True)
@@ -267,24 +287,47 @@ def _effect(problems: _Problems, where: str, item: Any, groups: set[str], allow_
             problems.add(f"{where}.art", f"must be SVG text of up to {MAX_ART} characters")
         else:
             art = item["art"].strip()
+    models = _models(problems, f"{where}.models", item["models"]) if "models" in item else ()
+    fixed = item.get("fixed", False)
+    if type(fixed) is not bool:
+        problems.add(f"{where}.fixed", "must be true or false")
+    if fixed and variants:
+        problems.add(f"{where}.variants", "an effect that plays only as it is has no variants")
     if len(problems.found) > before or not isinstance(eid, str) or label is None:
         return None
-    return Effect(eid, label, group, icon, palette, hue, brightness, speed, speed_range, variants, default_label, art)
+    return Effect(eid, label, group, icon, palette, hue, brightness, speed, speed_range, variants, default_label, art, models, fixed)
+
+
+def _models(problems: _Problems, where: str, raw: Any) -> tuple[str, ...]:
+    items = _list(problems, where, raw, MAX_MATCH)
+    if items is None:
+        return ()
+    out: list[str] = []
+    for i, item in enumerate(items):
+        if isinstance(item, str) and item.strip() and len(item) <= 120:
+            out.append(item.strip())
+        else:
+            problems.add(f"{where}[{i}]", "must be the model name text")
+    if not items:
+        problems.add(where, "must name at least one model")
+    return tuple(out)
 
 
 def _effects_part(problems: _Problems, raw: Mapping[str, Any], allow_art: bool) -> tuple[tuple[Group, ...], tuple[Effect, ...]]:
     groups = _groups(problems, raw["groups"]) if "groups" in raw else ()
     group_ids = {g.id for g in groups}
     effects: list[Effect] = []
-    seen: set[str] = set()
+    # The models each name is listed for so far; an empty set is an entry for every light.
+    seen: dict[str, list[frozenset[str]]] = {}
     for i, item in enumerate(_list(problems, "effects", raw.get("effects"), MAX_EFFECTS) or []):
         effect = _effect(problems, f"effects[{i}]", item, group_ids, allow_art)
         if effect is None:
             continue
-        if effect.id in seen:
-            problems.add(f"effects[{i}].id", f"{effect.id!r} is listed twice")
+        models = frozenset(effect.models)
+        if any(not models or not other or models & other for other in seen.get(effect.id, [])):
+            problems.add(f"effects[{i}].id", f"{effect.id!r} is listed twice for the same lights")
         else:
-            seen.add(effect.id)
+            seen.setdefault(effect.id, []).append(models)
             effects.append(effect)
     if "effects" not in raw:
         problems.add("effects", "is missing")

@@ -2,6 +2,28 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semantic versioning](https://semver.org/).
 
+## [0.53.0] - 2026-12-18
+
+Larger effects catalogues, entries per light model, and effects that play only as they are (for Govee Ultimate's scenes).
+
+### Changed
+
+- **A catalogue of effects can hold 256 effects** (it was 64): a plus integration's catalogue and an imported effects file. Govee Ultimate's lights have 177: its own effects and Govee's scenes for the H60A6, and the H612F strip's scenes.
+
+### Added
+
+- **Plugins can use the dashboard's colour picker** (`ui.colorButton`): a row that opens the colour wheel, so a plugin's page offers no fixed set of colours of its own.
+- **An effect in a catalogue can be for some models only** (`models`): two models whose effects share a name, such as Govee's Aurora on a ceiling light and on a strip, each get their own picture, colours and variants. A device with no model is matched by its model id.
+- **An effect in a catalogue can play only as it is** (`fixed`): the light panel then offers no Create tile, colour or speed for it, for a light's built-in scenes that cannot be recoloured.
+
+### Fixed
+
+- **The brightness slider skipped lights while a Hue scene played**: a gradient light of the scene (a Hue light strip, the bed light) and the lights in the selection that are not in the scene (another brand's) kept their brightness. Both now follow the slider.
+- **A light made of zones in a white was kept apart from lamps in the same white**, and its group's other light was left out of the selection: its zones report the white's colour tint, which the panel compared instead of the white the light reports.
+- **A light's tile in the light panel grew wider than the others** when its effect's name was long; the name is now cut short with "…".
+- **A tile showed the average brightness of a light's parts instead of the light's own**: a light made of zones (a gradient strip) and a light that plays effects its own lights do not list (Govee's ceiling light, a group of its centre panel and its ring) count as one light, at the brightness they were set to. Such a group plays its effects, with their colours and speeds, itself.
+- **A plus integration's style button showed only on a light made of zones**: it now shows on any single light its style is for, and while one of that light's own lights is selected (Govee's ring painter on the ceiling light, its centre or its ring).
+
 ## [0.52.2] - 2026-12-14
 
 The header's sky when the dashboard opens, and the snow in the weather popup as it opens (decisions D-75, D-76).
