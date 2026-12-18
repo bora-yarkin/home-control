@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+## [0.54.0] - 2026-12-19
+
+Scenes bring their effect, several colours for an effect, one Effects row per group, and remote buttons that show a switch's state.
+
 ### Changed
 
 - **The Effects page has one row for each group**, with the effects of the group side by side, each followed by the versions of it that were kept (its colours and speed). An effect no longer has a row of its own with a Create tile: change an effect with its pencil, then Save it, Apply it once, or keep what was applied once as a new effect with the plus under the pencil.
