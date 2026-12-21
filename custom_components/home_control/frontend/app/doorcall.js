@@ -428,7 +428,8 @@ function ixWatch() {
     IXWASOPEN[id] = open;
     IXSEEN[id] = st;
     if (open || IXDISMISSED[id] || document.hidden) return;
-    if (typeof wallHide === "function" && WALL && WALL.el) wallHide();
+    /* the wall screen goes, and a black wall screen wakes, for the call */
+    if (typeof wallHide === "function" && WALL && (WALL.el || WALL.black)) wallHide();
     showPopup(key, !!SHEET);
     IXWASOPEN[id] = true;
   });

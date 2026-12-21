@@ -32,9 +32,15 @@ function skyCloudSig(L, p, elev) {
   return [L.kind, q(p.cloud, 0.05), q(p.dark, 0.06), q(elev, 3), q(p.fog, 0.1)].join(",");
 }
 
-/* One pixel of a strip: [alpha 0 to 1, r, g, b]. */
+/* How many noise cells a strip has across for noise `k` times as fine as its own (coarser below 1): a whole number, so that noise too repeats exactly once across the strip and the strip's last column joins its first where it is repeated across the sky; scaling the strip's own `u` instead leaves a hard vertical edge at every join, which the wind moves across the sky. */
+function skyCloudCells(L, k) {
+  return Math.max(1, Math.round(L.per * k));
+}
+
+/* One pixel of a strip: [alpha 0 to 1, r, g, b]. Every noise across the strip repeats once across it (skyCloudCells). */
 function skyCloudPixel(L, x, y, z, p, light) {
   var u = (x / L.tw) * L.per,
+    n,
     v = (y / L.tw) * L.per,
     fy = y / L.th,
     den,
@@ -42,7 +48,8 @@ function skyCloudPixel(L, x, y, z, p, light) {
     col;
   if (L.kind === "cumulus") {
     /* a row of heaps: a flat base that wanders a little, billowing tops that fade out higher up */
-    var base = 0.8 + (skyPNoise(u * 0.7, 3.1, z, L.per) - 0.5) * 0.12,
+    n = skyCloudCells(L, 0.7);
+    var base = 0.8 + (skyPNoise((x / L.tw) * n, 3.1, z, n) - 0.5) * 0.12,
       env = skySmooth(0.05, 0.45, fy) * (1 - skySmooth(base - 0.04, base + 0.02, fy)),
       cover = skyClamp(p.cloud, 0, 1),
       th = 0.64 - cover * 0.4;
@@ -58,21 +65,24 @@ function skyCloudPixel(L, x, y, z, p, light) {
   }
   if (L.kind === "stratus") {
     /* an even grey sheet, mottled, darker underneath */
-    den = 0.5 + 0.5 * skyFbm(u * 0.8, v * 2.6, z, L.per, 4);
+    n = skyCloudCells(L, 0.8);
+    den = 0.5 + 0.5 * skyFbm((x / L.tw) * n, v * 2.6, z, n, 4);
     a = skySmooth(0.25, 0.62, den);
     col = skyMix(skyMix(light.lit, light.shade, 0.45), light.shade, skyClamp(0.25 + fy * 0.6 + (den - 0.6) * 0.8, 0, 1));
     return [a, col[0], col[1], col[2]];
   }
   if (L.kind === "cirrus") {
     /* thin streaks: the ridges of a noise drawn out across */
-    var r = 1 - Math.abs(2 * skyFbm(u * 0.6, v * 7, z, L.per, 4) - 1);
+    n = skyCloudCells(L, 0.6);
+    var r = 1 - Math.abs(2 * skyFbm((x / L.tw) * n, v * 7, z, n, 4) - 1);
     den = Math.pow(r, 5) * skySmooth(0, 0.3, fy) * (1 - skySmooth(0.7, 1, fy));
     if (den <= 0.01) return null;
     col = skyMix(light.lit, [255, 255, 255], 0.3 * light.day);
     return [den * 0.75, col[0], col[1], col[2]];
   }
   /* fog banks: soft, long and low */
-  den = skyFbm(u * 0.7, v * 3.2, z, L.per, 3);
+  n = skyCloudCells(L, 0.7);
+  den = skyFbm((x / L.tw) * n, v * 3.2, z, n, 3);
   a = skySmooth(0.32, 0.72, den) * skySmooth(0, 0.35, fy);
   if (a <= 0.003) return null;
   col = skyMix(light.lit, light.shade, 0.25);
@@ -202,20 +212,42 @@ function skyCloudPaint(g, name, alpha, w, h, ds, p, stretch) {
   g.globalAlpha = 1;
 }
 
-/* A strip at the size it is shown (in CSS pixels; soft enough not to need the screen's own), made once when the strip or its size changes, so a frame only moves it: scaling a small strip up every frame is what a slow tablet cannot afford. */
+/* A strip at the size it is shown (in CSS pixels; soft enough not to need the screen's own), made once when the strip or its size changes, so a frame only moves it: scaling a small strip up every frame is what a slow tablet cannot afford.
+   It is scaled with the end of the strip before it and its start after it (skyCloudWrap), placed so that the strip's own columns fill the canvas: the smoothing at either end blends into the next copy, as it does everywhere inside, instead of stopping at the edge, which would leave a crease at every join. */
 function skyCloudBig(part, dw, band) {
   var W = Math.max(1, Math.round(dw)),
     H = Math.max(1, Math.round(band));
   if (!part.big || part.big.width !== W || part.big.height !== H) {
     var c = part.big || (part.big = document.createElement("canvas")),
-      g = c.getContext("2d");
+      g = c.getContext("2d"),
+      wrap = skyCloudWrap(part),
+      k = W / part.cv.width;
     c.width = W;
     c.height = H;
     g.imageSmoothingEnabled = true;
     g.imageSmoothingQuality = "high";
-    g.drawImage(part.cv, 0, 0, W, H);
+    g.drawImage(wrap, -SKYWRAP * k, 0, wrap.width * k, H);
   }
   return part.big;
+}
+
+/* Columns of the next copy a strip is scaled with on each side: enough for the widest smoothing a browser uses (bicubic reads two). */
+var SKYWRAP = 2;
+
+/* The strip with its last SKYWRAP columns before it and its first after it, made once per strip. */
+function skyCloudWrap(part) {
+  if (part.wrap) return part.wrap;
+  var s = part.cv,
+    tw = s.width,
+    th = s.height,
+    c = (part.wrap = document.createElement("canvas")),
+    g = c.getContext("2d");
+  c.width = tw + 2 * SKYWRAP;
+  c.height = th;
+  g.drawImage(s, SKYWRAP, 0);
+  g.drawImage(s, tw - SKYWRAP, 0, SKYWRAP, th, 0, 0, SKYWRAP, th);
+  g.drawImage(s, 0, 0, SKYWRAP, th, tw + SKYWRAP, 0, SKYWRAP, th);
+  return c;
 }
 
 /* The clouds: high wisps, two rows of heaps, and the overcast sheet, each as much as the weather has; where the sun hides behind cloud the cloud glows. */

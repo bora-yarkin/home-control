@@ -731,21 +731,21 @@ function skyCost(ms) {
   else if (SKYS.cost < 5) SKYS.q = Math.min(1, SKYS.q + 0.005);
 }
 
-/* One frame of every sky shown: the sky behind about 30 times a second, what is on and in front of the controls at every frame. A sky whose canvas has left the page is forgotten; while the weather popup has its sky, the header's waits under it. */
+/* One frame of every sky shown: the sky behind about 30 times a second, what is on and in front of the controls at every frame. A sky whose canvas has left the page is forgotten; while the wall screen has its sky (it covers the whole page), every other waits under it, else while the weather popup has its sky, the header's waits under it. */
 function skyFrame(now) {
   SKYRAF = 0;
   Object.keys(SKYI).forEach(function (k) {
     var s = SKYI[k].s;
     if (!s.cv || !s.cv.isConnected) skyStop(k);
   });
-  var pop = !!SKYI.pop,
+  var over = SKYI.wall ? "wall" : SKYI.pop ? "pop" : "",
     any = false;
   Object.keys(SKYI).forEach(function (k) {
     var inst = SKYI[k],
       s = inst.s;
     if (s.still) return;
     any = true;
-    if (pop && k !== "pop") return;
+    if (over && k !== over) return;
     skyUse(inst);
     if (now - s.last >= 32) {
       s.dt = s.last ? Math.min((now - s.last) / 1000, 0.1) : 0;

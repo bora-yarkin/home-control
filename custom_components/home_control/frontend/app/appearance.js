@@ -15,10 +15,6 @@ function initLG() {
 /* ---- per-user appearance ---- */
 var PREFS = {
   theme: "dark",
-  wall: false,
-  wallIdle: 120,
-  wallMode: "clock",
-  wallDim: true,
   pinHdr: true,
   sky: true,
   startView: "",
@@ -30,15 +26,20 @@ var PREFS = {
   ph2: false,
 };
 
+/* The account's wall choices from before wall mode was set per device (decision D-79): wallIdle, wallMode and wallDim as they were saved. They are no longer
+   choices of the account; they are only read to give a device its first settings when wall mode is switched on on it (wallSeed), and are kept in what is
+   saved so that a later change of appearance does not lose them before then. */
+var WALL_OLDPREFS = {};
+
 function mergePrefs(v) {
   if (!v || typeof v !== "object") return;
   if (v.theme === "dark" || v.theme === "light" || v.theme === "auto") PREFS.theme = v.theme;
-  ["wall", "wallDim", "pinHdr", "sky", "ph2"].forEach(function (k) {
+  ["pinHdr", "sky", "ph2"].forEach(function (k) {
     if (typeof v[k] === "boolean") PREFS[k] = v[k];
   });
-  if (typeof v.wallIdle === "number" && v.wallIdle >= 30 && v.wallIdle <= 3600)
-    PREFS.wallIdle = Math.round(v.wallIdle);
-  if (v.wallMode === "clock" || v.wallMode === "photo") PREFS.wallMode = v.wallMode;
+  if (typeof v.wallIdle === "number" && v.wallIdle >= 30 && v.wallIdle <= 3600) WALL_OLDPREFS.wallIdle = Math.round(v.wallIdle);
+  if (v.wallMode === "clock" || v.wallMode === "photo") WALL_OLDPREFS.wallMode = v.wallMode;
+  if (typeof v.wallDim === "boolean") WALL_OLDPREFS.wallDim = v.wallDim;
   if (typeof v.startView === "string" && /^[a-z0-9_-]{0,24}$/.test(v.startView))
     PREFS.startView = v.startView;
   if (v.tf === "auto" || v.tf === "12" || v.tf === "24") PREFS.tf = v.tf;
@@ -47,8 +48,13 @@ function mergePrefs(v) {
   if (v.accHex === "" || (typeof v.accHex === "string" && /^#[0-9a-f]{6}$/.test(v.accHex))) PREFS.accHex = v.accHex;
 }
 
+/* What is saved of the person's choices: PREFS, with the old wall choices carried along unchanged. */
+function prefsSaved() {
+  return Object.assign({}, WALL_OLDPREFS, PREFS);
+}
+
 function savePrefsLocal() {
-  deviceSet("db_prefs", PREFS);
+  deviceSet("db_prefs", prefsSaved());
 }
 
 function themeLight() {
@@ -74,7 +80,6 @@ function applyTheme() {
   hdrSize();
   if (typeof hdrSky === "function") hdrSky();
   document.documentElement.style.setProperty("--acc", flatAccent());
-  wallApply();
 }
 
 /* A compact header: one line of title and buttons, the chips in one row that scrolls sideways, no greeting or date. */
@@ -147,7 +152,7 @@ function setPref(k, v) {
   applyTheme();
   var h = H();
   if (h)
-    HA.data.set("user", "dashboard_prefs", PREFS).catch(function () {
+    HA.data.set("user", "dashboard_prefs", prefsSaved()).catch(function () {
       toast(_T("couldn_t_save_your_appearance_choice"));
     });
 }

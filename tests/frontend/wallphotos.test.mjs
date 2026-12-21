@@ -58,7 +58,7 @@ function wall(cfg) {
   const store = read("store.js");
   vm.runInContext(store.slice(store.indexOf("function cleanCfg"), store.indexOf("function seedStore")), sandbox);
   const w = read("wall.js");
-  vm.runInContext(w.slice(w.indexOf("/* The photos the wall screen shows"), w.indexOf("/* Wall mode, with its idle time")), sandbox);
+  vm.runInContext(w.slice(w.indexOf("/* The photos the wall screen shows"), w.indexOf("/* ---- Settings → Wall mode")), sandbox);
   const b = el();
   sandbox.wallPhotosPage(b);
   const box = () => b.children[0];

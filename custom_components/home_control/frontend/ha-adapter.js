@@ -491,6 +491,8 @@ window.HA={
  ready:function(){return ready},
  registriesLoaded:function(){return registriesLoaded},
  hass:function(){return hass?facade:null},
+ /* A service call made from the page itself, such as wall mode's commands to this device's Home Assistant app (decision D-79). */
+ callService:function(domain,service,data){return hass.callService(domain,service,data)},
  onConnection:onConnection,
  isTransportError:isTransportError,
  data:data,
@@ -537,6 +539,21 @@ window.HA={
   createBridge:function(){return ws({type:"home_control/homekit_create"})},
   tvHome:function(){return ws({type:"home_control/tv_home"})},
   setTvHome:function(entityId,call){return ws({type:"home_control/tv_home_set",entity_id:entityId,call:call})}
+ },
+ /* Wall devices (decision D-79): the devices that show wall mode and their settings. A device changes its own from the sign-in that registered it; an
+  administrator changes or removes any; the list is sent again whenever it changes. */
+ wall:{
+  devices:function(){return ws({type:"home_control/wall_devices"})},
+  subscribe:function(callback){return subscribe({type:"home_control/wall_subscribe"},callback)},
+  register:function(id,name,kind,osHint,seed){return ws({type:"home_control/wall_register",device_id:id,name:name,kind:kind,os_hint:osHint,seed:seed})},
+  set:function(id,patch){
+   var msg={type:"home_control/wall_set",device_id:id};
+   if(patch.name)msg.name=patch.name;
+   if(patch.settings)msg.settings=patch.settings;
+   return ws(msg);
+  },
+  remove:function(id){return ws({type:"home_control/wall_remove",device_id:id})},
+  restore:function(devices){return ws({type:"home_control/wall_restore",devices:devices})}
  },
  /* What the other lights do while a sync plays, by the binary sensor that says it plays: { trigger: [step] }. Administrators only. */
  syncActions:function(){return ws({type:"home_control/sync_actions"}).then(function(r){return (r&&r.rules)||{}})},

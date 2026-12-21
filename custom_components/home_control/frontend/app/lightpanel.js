@@ -2927,7 +2927,7 @@ function lpStyleNode(S) {
   })[0] || null;
 }
 
-/* The brightness button with the slider that rises from it. 'o' has pct(), lit(), live(v), commit(v), stage() and, to show the number in another way than as a percent of the slider, fmt(v).  Pressing it opens the slider smoothly: held, the slider follows the finger and closes when it is let go; tapped, it stays open until something else is tapped. The light popup and the Spotify sync popup both use it. `o` says what it controls: pct() the brightness now, lit() whether it is on (the button is bright), live(v) while the finger moves, commit(v) when it is let go, and stage() the element that gets the class bri-open while the slider is open, so the rest of that popup can be dimmed. */
+/* The brightness button with the slider that rises from it. 'o' has pct(), lit(), live(v), commit(v), stage() and, to show the number in another way than as a percent of the slider, fmt(v).  Pressing it opens the slider smoothly: held, the slider follows the finger and closes when it is let go; tapped, it stays open until something else is tapped. The light popup and the Spotify sync popup both use it. `o` says what it controls: pct() the brightness now, lit() whether it is on (the button is bright), live(v) while the finger moves, commit(v) when it is let go, and stage() the element that gets the class bri-open while the slider is open, so the rest of that popup can be dimmed. With idleMs (the wall screen's, which must not stay lit), the open slider closes by itself after that long without a touch on it. destroy() closes it and removes what it listens to on the page, for a control taken away while its slider may be open. */
 function briControl(o) {
   var wrap = mk("div", "lp-bri"),
     btn = mk("div", "lp-bri-btn", svg("bright")),
@@ -2936,7 +2936,8 @@ function briControl(o) {
     ico = mk("div", "lp-bri-ico", svg("bright")),
     val = mk("div", "lp-bri-val"),
     open = false,
-    drag = null;
+    drag = null,
+    idle = 0;
   sl.appendChild(fill);
   sl.appendChild(ico);
   wrap.appendChild(val);
@@ -2968,9 +2969,20 @@ function briControl(o) {
     e.preventDefault();
     document.removeEventListener("click", swallow, true);
   }
+  /* counted again from each touch on it while it is open */
+  function idleArm() {
+    clearTimeout(idle);
+    idle = 0;
+    if (open && o.idleMs)
+      idle = setTimeout(function () {
+        if (drag) idleArm();
+        else setOpen(false);
+      }, o.idleMs);
+  }
   function setOpen(on) {
     if (open === on) return;
     open = on;
+    idleArm();
     wrap.classList.toggle("open", on);
     if (!on) ico.classList.remove("dark");
     var stage = o.stage && o.stage();
@@ -2987,6 +2999,7 @@ function briControl(o) {
     var onBtn = btn.contains(e.target) || ico.contains(e.target);
     drag = { y0: e.clientY, v0: o.pct(), v: o.pct(), t0: Date.now(), moved: false, onBtn: onBtn, hold: onBtn && !open };
     if (!open) setOpen(true);
+    else idleArm();
     sl.classList.add("drag");
   });
   wrap.addEventListener("pointermove", function (e) {
@@ -3008,9 +3021,15 @@ function briControl(o) {
     if (d.hold) {
       if (d.moved || Date.now() - d.t0 >= 350) setOpen(false);
     } else if (d.onBtn && !d.moved) setOpen(false);
+    idleArm();
   }
   wrap.addEventListener("pointerup", up);
   wrap.addEventListener("pointercancel", up);
+  wrap.destroy = function () {
+    drag = null;
+    setOpen(false);
+    document.removeEventListener("click", swallow, true);
+  };
   wrap.refresh = function () {
     if (open && !drag) paint(o.pct());
     else lit();
