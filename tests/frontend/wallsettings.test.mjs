@@ -61,11 +61,14 @@ function settingsPage({ me = null, others = [], admin = true, states = {}, servi
         cb({ devices: plain(store.devices) });
         return Promise.resolve(() => {});
       },
+      /* as the integration: a new device is added with a secret; one that is listed is only seen now (the page's touch at boot) */
       register: (id, name, kind, os, seed) => {
         log.registers.push({ id, name, seed: plain(seed) });
-        store.devices.push({ id, name, kind, os_hint: os, last_seen: "now", settings: { ...DEFAULTS, ...seed, on: false } });
+        const known = store.devices.find((x) => x.id === id);
+        if (known) known.last_seen = "now";
+        else store.devices.push({ id, name, kind, os_hint: os, last_seen: "now", settings: { ...DEFAULTS, ...seed, on: false } });
         push();
-        return Promise.resolve({ secret: "secret-new" });
+        return Promise.resolve(known ? {} : { secret: "secret-new" });
       },
       set: (id, patch, secret) => {
         log.sets.push({ id, patch: plain(patch), secret });

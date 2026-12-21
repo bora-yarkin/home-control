@@ -10,7 +10,7 @@ If something can't be read, the file is made without it and you're told which pa
 
 ## Restoring
 
-Pick a file. The dashboard checks it and tells you what's in it and what it would reject. Then it saves a backup of your current setup, replaces everything, brings notification automations, live scenes, published scenes, TV Home keys, effects and wall devices in line, and reloads. A wall device that isn't in the file registers again when wall mode is switched on there; a file without wall devices leaves them as they are. If the dashboard can't be saved, nothing changes.
+Pick a file. The dashboard checks it and tells you what's in it and what it would reject. Then it saves a backup of your current setup, replaces everything, brings notification automations, live scenes, published scenes, TV Home keys, effects and wall devices in line, and reloads. A wall device that isn't in the file registers again when wall mode is switched on there; a wall device from the file that this Home Assistant didn't have before can be changed only by an administrator until its dashboard is next opened there with an administrator signed in. A file without wall devices leaves them as they are. If the dashboard can't be saved, nothing changes.
 
 Restoring replaces, it doesn't merge. To go back, restore the file it just saved. To copy a single page to another home, use Page settings → Export and import.
 

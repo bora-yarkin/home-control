@@ -23,8 +23,9 @@ var WALL_DEFAULTS = {
 var WALL_SCREENS = ["clock", "weather", "photos", "photos_clock", "photos_clock_forecast"];
 var WALL_STORAGE = "hc_wall_device";
 
-/* This device: its id and secret, the list of wall devices, its own entry in it (null until it is registered), and who listens for changes. */
-var WALLDEV = { id: "", secret: "", list: [], me: null, listeners: [] };
+/* This device: its id and secret, the list of wall devices, its own entry in it (null until it is registered), who listens for changes, and whether
+   it has told the integration it is here since this page was loaded (wallTouch). */
+var WALLDEV = { id: "", secret: "", list: [], me: null, listeners: [], touched: false };
 
 /* What kind of device the user agent says this is, and the name it gets until it is renamed. An iPad that asks for desktop pages says Macintosh and has a
    touch screen. */
@@ -126,6 +127,7 @@ function wallTakeList(r) {
     WALLDEV.list.filter(function (d) {
       return d.id === WALLDEV.id;
     })[0] || null;
+  if (WALLDEV.me) wallTouch();
   WALLDEV.listeners.slice().forEach(function (fn) {
     fn();
   });
@@ -147,6 +149,27 @@ function wallDevicesBoot() {
   });
 }
 
+function wallRegisterCall(prefs) {
+  var k = wallKind(navigator.userAgent, navigator.maxTouchPoints || 0);
+  WALLDEV.touched = true;
+  return window.HA.wall.register(WALLDEV.id, k.name, k.kind, k.os_hint, wallSeed(prefs)).then(function (r) {
+    if (r && r.secret) {
+      WALLDEV.secret = r.secret;
+      wallWriteLocal();
+    }
+    return WALLDEV.me;
+  });
+}
+
+/* A registered device registers again once each time the page loads: the integration then counts it as seen now, and gives a device it lists without
+   a secret (one restored from a backup) a new one when an administrator is signed in here; for anyone else it only counts as seen. */
+function wallTouch() {
+  if (WALLDEV.touched) return;
+  wallRegisterCall({}).then(null, function () {
+    /* only when it was last seen is lost; the next page load tries again */
+  });
+}
+
 /* Registers this device, once: when wall mode is first switched on on it. `prefs` are the account's old wall choices, used as its first settings. Another
    dashboard on this device may have registered it already: then the secret is in the shared local storage. */
 function wallRegister(prefs) {
@@ -156,14 +179,7 @@ function wallRegister(prefs) {
     WALLDEV.secret = shared.secret;
     return Promise.resolve(WALLDEV.me);
   }
-  var k = wallKind(navigator.userAgent, navigator.maxTouchPoints || 0);
-  return window.HA.wall.register(WALLDEV.id, k.name, k.kind, k.os_hint, wallSeed(prefs)).then(function (r) {
-    if (r && r.secret) {
-      WALLDEV.secret = r.secret;
-      wallWriteLocal();
-    }
-    return WALLDEV.me;
-  });
+  return wallRegisterCall(prefs);
 }
 
 /* Saves a device's name or settings ({name, settings}): this device sends its secret, another device's change needs an administrator. The change shows

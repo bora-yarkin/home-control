@@ -609,8 +609,11 @@ POPUP_DEFS["stg-walldev"] = function (id) {
    at level 0 (nobody there) a black layer covers the wall screen and the dashboard alike, and a tap on it only wakes it. */
 
 /* el: the wall screen while it shows, screen its drawing (wallBuild), shown what it was drawn for. dark: the layer that darkens the page, black at level 0.
-   level: the level now (0–1). manual: the brightness button's value (1–100 %), held until presence next changes. inputAt: the last touch, key or wake.
-   swallowTill: until when what follows a wake (the rest of the tap) is swallowed. setup: the settings the device's own setup was sent for. */
+   level: the level now (0–1). manual: the brightness button's value (1–100 %), held until presence next changes or wallManualHolds says it no longer
+   holds; manualFrom: when it was set, and the night and the room's light then. inputAt: the last touch, key or wake.
+   swallowTill: until when, at the latest, what follows a wake (the rest of the tap) is swallowed; pressing: the press that woke it has not lifted
+   yet. setup: the settings the device's own setup was sent for.
+   presenceAt: when presence was last started. */
 var WALL = {
   el: null,
   screen: null,
@@ -622,17 +625,28 @@ var WALL = {
   black: false,
   level: 1,
   manual: null,
+  manualFrom: null,
   inputAt: 0,
   swallowTill: 0,
+  pressing: false,
   sender: null,
   setup: null,
   presence: false,
+  presenceAt: 0,
   bri: null,
   booted: false,
 };
 
-/* How long the rest of a tap that woke the black screen is swallowed, so it does not act on what is under it. */
+/* While presence is on and the camera is not available for a reason that may pass (it ended, the page was in the background, opening it or loading
+   the face finder failed), presence is started again this often. A refused, missing or unsupported camera is not asked again. */
+var WALL_PRESENCE_RETRY_MS = 30000;
+var WALL_PRESENCE_RETRY = ["ended", "paused", "failed", "load"];
+
+/* What follows a touch that woke the black screen is swallowed, so it does not act on what is under it: the press however long it is held (up to
+   WALL_WAKE_HOLD_MS, in case its lift never arrives), then until its click, which comes at once (at most WALL_WAKE_MS); after a key or a door call,
+   WALL_WAKE_MS. */
 var WALL_WAKE_MS = 700;
+var WALL_WAKE_HOLD_MS = 10000;
 
 function isNight() {
   var s = S("sun.sun");
@@ -657,6 +671,7 @@ function wallApply() {
     });
   if (s.presence) {
     WALL.presence = true;
+    WALL.presenceAt = Date.now();
     presenceStart(s, wallPresenceChanged);
   } else if (WALL.presence) {
     WALL.presence = false;
@@ -705,10 +720,10 @@ function wallStop() {
 }
 
 /* Presence for the level: close when presence is off or the camera is not available (never black without a working camera), and close too while
-   someone has touched the screen within Turn off after, even if the camera sees nobody. */
+   someone has touched the screen within Turn off after, whatever the camera sees (nobody, or the room when it cannot find their face). */
 function wallPresenceNow(s) {
   if (!s.presence || !PRESENCE.available) return "close";
-  if (PRESENCE.state === "nobody" && Date.now() - WALL.inputAt < s.off_after * 1000) return "close";
+  if (Date.now() - WALL.inputAt < s.off_after * 1000) return "close";
   return PRESENCE.state;
 }
 
@@ -719,11 +734,19 @@ function wallPresenceChanged() {
   if (!WALL.el) wallIdleArm();
 }
 
-/* The level now: worked out, the page darkened by it (black at 0) and sent to the app. */
+/* The level now: worked out, the page darkened by it (black at 0) and sent to the app. The brightness button's value ends here once it no longer
+   holds. */
 function wallLoop() {
   var s = wallMine();
   if (!s.on || !WALL.sender) return;
-  var level = wallLevel(s, wallPresenceNow(s), wallRoomLevel(wallLight(s)), !!isNight(), WALL.manual === null ? undefined : WALL.manual);
+  var room = wallRoomLevel(wallLight(s)),
+    night = !!isNight();
+  if (WALL.manual !== null && !wallManualHolds(WALL.manualFrom, Date.now(), room, night)) WALL.manual = null;
+  if (WALL.presence && !PRESENCE.available && WALL_PRESENCE_RETRY.indexOf(PRESENCE.reason) >= 0 && Date.now() - WALL.presenceAt >= WALL_PRESENCE_RETRY_MS) {
+    WALL.presenceAt = Date.now();
+    presenceStart(s, wallPresenceChanged);
+  }
+  var level = wallLevel(s, wallPresenceNow(s), room, night, WALL.manual === null ? undefined : WALL.manual);
   WALL.level = level;
   wallDarken(wallDarkness(level, !!wallLink(s)), level === 0);
   var sent = WALL.sender.send(level, s);
@@ -744,19 +767,27 @@ function wallDarken(opacity, black) {
   WALL.black = black;
 }
 
-/* A tap or a key on the black screen: it wakes (someone is there) and nothing else happens; the rest of the tap is swallowed too. */
-function wallWake() {
+/* A press, a key or a door call on the black screen: it wakes (someone is there) and nothing else happens; the rest of the press is swallowed too. */
+function wallWake(press) {
   var now = Date.now();
   WALL.inputAt = now;
-  WALL.swallowTill = now + WALL_WAKE_MS;
+  WALL.pressing = !!press;
+  WALL.swallowTill = now + (press ? WALL_WAKE_HOLD_MS : WALL_WAKE_MS);
   wallLoop();
 }
 
-/* Every touch and key passes here first (on the window, before anything on the page): while the screen is black it wakes it and goes no further. */
+/* Every touch and key passes here first (on the window, before anything on the page): while the screen is black it wakes it and goes no further, and
+   neither does the rest of the press that woke it: its lift and the click after it. */
 function wallSwallow(e) {
+  var t = e.type;
   if (WALL.black) {
-    if (e.type === "pointerdown" || e.type === "touchstart" || e.type === "mousedown" || e.type === "keydown") wallWake();
+    if (t === "pointerdown" || t === "touchstart" || t === "mousedown") wallWake(true);
+    else if (t === "keydown") wallWake(false);
   } else if (Date.now() >= WALL.swallowTill) return;
+  else if (WALL.pressing && (t === "pointerup" || t === "pointercancel" || t === "touchend" || t === "mouseup")) {
+    WALL.pressing = false;
+    WALL.swallowTill = Date.now() + WALL_WAKE_MS;
+  } else if (!WALL.pressing && t === "click") WALL.swallowTill = 0;
   e.stopPropagation();
   if (e.cancelable && e.type !== "touchstart" && e.type !== "touchend") e.preventDefault();
 }
@@ -777,9 +808,11 @@ function wallIdleArm() {
   wallShow();
 }
 
-/* What the wall screen is drawn for: the screen it can show now and the settings that change its drawing. */
+/* What the wall screen is drawn for: the screen it can show now, the weather entity it uses (another once the chosen one goes away) and the settings
+   that change its drawing. */
 function wallShownKey(s) {
-  return JSON.stringify([wallScreenFor(s, wallActive().length, wallWeatherId(s)), s.protect, s.weather, s.button && s.on]);
+  var wid = wallWeatherId(s);
+  return JSON.stringify([wallScreenFor(s, wallActive().length, wid), wid, s.protect, s.button && s.on]);
 }
 
 /* Shows the wall screen (after Start after, or as a preview). */
@@ -809,7 +842,7 @@ function wallShow() {
 }
 
 /* The brightness button of the light popup, at the bottom right of the wall screen, moving within the corner with screen protection. Its value is the
-   device's level now, never above Maximum, until presence next changes. */
+   device's level now, never above Maximum, while it holds (wallManual). */
 function wallButton(el) {
   var box = mk("div", "wall-bri"),
     prev = CUR;
@@ -826,6 +859,8 @@ function wallButton(el) {
         },
         live: wallManual,
         commit: wallManual,
+        /* an open slider is lit: it closes by itself after 5 s without a touch */
+        idleMs: 5000,
       })
     );
   } finally {
@@ -842,10 +877,12 @@ function wallButtonPlace() {
   WALL.bri.style.transform = "translate(" + o.x + "px," + o.y + "px)";
 }
 
-/* The brightness button's value (0–100 from its slider): 1 % to Maximum, held until presence next changes. */
+/* The brightness button's value (0–100 from its slider): 1 % to Maximum, held until presence next changes, night or day comes, the room's light moves
+   by 0.15 or more, or 30 minutes have passed (wallManualHolds). */
 function wallManual(v) {
   var s = wallMine();
   WALL.manual = Math.max(1, Math.min(Math.round(v), s.max));
+  WALL.manualFrom = { at: Date.now(), night: !!isNight(), room: wallRoomLevel(wallLight(s)) };
   wallLoop();
 }
 
@@ -863,10 +900,11 @@ function wallTick() {
   if (b && b.refresh) b.refresh();
 }
 
-/* Takes the wall screen away (its drawing, timers and sky end). */
+/* Takes the wall screen away (its drawing, timers and sky end, and the brightness slider closes without leaving anything listening on the page). */
 function wallClose() {
   if (!WALL.el) return;
   clearInterval(WALL.tick);
+  if (WALL.bri) WALL.bri.firstChild.destroy();
   if (WALL.screen) WALL.screen.stop();
   WALL.el.remove();
   WALL.el = WALL.screen = WALL.bri = null;
@@ -885,7 +923,7 @@ function wallBoot() {
   if (WALL.booted) return;
   WALL.booted = true;
   WALL.inputAt = Date.now();
-  ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "keydown"].forEach(function (ev) {
+  ["pointerdown", "pointerup", "pointercancel", "mousedown", "mouseup", "click", "keydown"].forEach(function (ev) {
     window.addEventListener(ev, wallSwallow, true);
   });
   ["touchstart", "touchend"].forEach(function (ev) {

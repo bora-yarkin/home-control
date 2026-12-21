@@ -9,6 +9,9 @@ import vm from "node:vm";
 
 const APP = new URL("../../custom_components/home_control/frontend/app/", import.meta.url);
 const plain = (value) => JSON.parse(JSON.stringify(value));
+const settle = async () => {
+  for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r));
+};
 
 const DEFAULTS = {
   on: false, idle: 120, screen: "clock", weather: "", protect: true, auto: true, max: 80, level: 60, button: false,
@@ -16,20 +19,25 @@ const DEFAULTS = {
 };
 
 /* app/walldevices.js on a pretend page: a shared local storage (two dashboards on one device share it), and a pretend integration. */
-function device(storage = new Map(), store = { devices: [], hashes: {} }) {
+function device(storage = new Map(), store = { devices: [], hashes: {} }, { admin = true } = {}) {
   const calls = [];
   const subscribers = [];
-  const push = () => subscribers.forEach((cb) => cb({ devices: plain(store.devices) }));
+  /* the list as the integration sends it: whether each device has a secret, never the secret */
+  const listed = () => plain(store.devices.map((d) => ({ ...d, has_secret: !!store.hashes[d.id] })));
+  const push = () => subscribers.forEach((cb) => cb({ devices: listed() }));
   const HA = {
     wall: {
-      devices: () => Promise.resolve({ devices: plain(store.devices) }),
-      subscribe: (cb) => { subscribers.push(cb); cb({ devices: plain(store.devices) }); return Promise.resolve(() => {}); },
+      devices: () => Promise.resolve({ devices: listed() }),
+      subscribe: (cb) => { subscribers.push(cb); cb({ devices: listed() }); return Promise.resolve(() => {}); },
+      /* as wall.py: a new device gets a secret; one listed without a secret gets one only from an administrator; every call touches last_seen */
       register: (id, name, kind, os, seed) => {
         calls.push(["register", id, name, kind, os, plain(seed)]);
         let d = store.devices.find((x) => x.id === id);
+        const fresh = !d;
         if (!d) { d = { id, name, kind, os_hint: os, last_seen: "now", settings: { ...DEFAULTS, ...seed, on: false } }; store.devices.push(d); }
+        d.last_seen = "seen " + calls.length;
         let result = {};
-        if (!store.hashes[id]) { store.hashes[id] = "s-" + id; result = { secret: "s-" + id }; }
+        if (!store.hashes[id] && (fresh || admin)) { store.hashes[id] = "s-" + id; result = { secret: "s-" + id }; }
         push();
         return Promise.resolve(result);
       },
@@ -133,7 +141,9 @@ test("a second dashboard on the same device uses the same id and does not regist
   await second.sandbox.wallDevicesBoot();
   await second.sandbox.wallRegister({});
   assert.equal(second.sandbox.WALLDEV.id, first.sandbox.WALLDEV.id);
-  assert.equal(second.calls.filter((c) => c[0] === "register").length, 0);
+  assert.equal(second.calls.filter((c) => c[0] === "register").length, 1, "only the touch of its boot");
+  assert.equal(store.devices.length, 1, "no second device");
+  assert.equal(JSON.parse(storage.get("hc_wall_device")).secret, "s-" + first.sandbox.WALLDEV.id, "the same secret");
 });
 
 test("a stale id unknown to the integration registers again", async () => {
@@ -178,4 +188,43 @@ test("this device saves with its secret; another device saves without one", asyn
   assert.equal(sets[0][3], "s-" + d.sandbox.WALLDEV.id);
   assert.equal(sets[1][3], undefined);
   assert.equal(d.sandbox.wallMine().on, true);
+});
+
+test("a registered device touches its entry once at boot, so when it was last seen moves on", async () => {
+  const id = "0123456789abcdef01234567";
+  const storage = new Map([["hc_wall_device", JSON.stringify({ id, secret: "s-" + id })]]);
+  const store = { devices: [{ id, name: "Hall", kind: "tablet", os_hint: "android", last_seen: "long ago", settings: { ...DEFAULTS, on: true } }], hashes: { [id]: "s-" + id } };
+  const d = device(storage, store);
+  await d.sandbox.wallDevicesBoot();
+  await settle();
+  const registers = d.calls.filter((c) => c[0] === "register");
+  assert.equal(registers.length, 1, "touched at boot");
+  assert.equal(registers[0][1], id);
+  assert.notEqual(store.devices[0].last_seen, "long ago");
+  d.push();
+  d.push();
+  await settle();
+  assert.equal(d.calls.filter((c) => c[0] === "register").length, 1, "once per boot, not on every list");
+  assert.equal(store.devices[0].name, "Hall", "nothing but last seen changes");
+  assert.equal(JSON.parse(storage.get("hc_wall_device")).secret, "s-" + id);
+});
+
+test("a device listed without a secret (restored from a backup) asks for one at boot: an administrator's dashboard gets it, another's does not", async () => {
+  const id = "0123456789abcdef01234567";
+  const restored = () => ({ devices: [{ id, name: "Hall", kind: "tablet", os_hint: "android", last_seen: "", settings: { ...DEFAULTS, on: true } }], hashes: {} });
+  const storage = new Map([["hc_wall_device", JSON.stringify({ id, secret: "old" })]]);
+  const d = device(storage, restored());
+  await d.sandbox.wallDevicesBoot();
+  await settle();
+  assert.equal(JSON.parse(storage.get("hc_wall_device")).secret, "s-" + id, "the new secret is kept");
+  assert.equal(d.sandbox.WALLDEV.secret, "s-" + id);
+  await d.sandbox.wallSave(id, { settings: { screen: "weather" } });
+  assert.equal(d.calls.filter((c) => c[0] === "set")[0][3], "s-" + id, "and sent with its changes");
+
+  const userStorage = new Map([["hc_wall_device", JSON.stringify({ id, secret: "old" })]]);
+  const u = device(userStorage, restored(), { admin: false });
+  await u.sandbox.wallDevicesBoot();
+  await settle();
+  assert.equal(u.calls.filter((c) => c[0] === "register").length, 1, "it asked");
+  assert.equal(JSON.parse(userStorage.get("hc_wall_device")).secret, "old", "nothing was given, nothing changes");
 });

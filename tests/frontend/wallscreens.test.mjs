@@ -416,3 +416,34 @@ test("without protection nothing moves and nothing is greyed", () => {
     if (screen === "weather") assert.equal(el.one("wall-sky").style.filter || "", "");
   }
 });
+
+test("with one photo on and protection on, the photo keeps moving: a new zoom point every 30 s; without protection it stays still", () => {
+  const p = page({ photos: ["https://x/1.jpg"] });
+  const { el, w } = build(p, "photos");
+  const img = el.one("wall-ph").children[0];
+  const t0 = Math.floor(NOW / 30000) * 30000;
+  const origins = [];
+  for (let k = 0; k < 4; k++) {
+    w.tick(t0 + k * 30000);
+    if (k) assert.ok(img.classList.contains("out"), "it fades out to start its next zoom, " + k);
+    p.runTimers();
+    assert.equal(img.src, "https://x/1.jpg");
+    img.onload();
+    assert.ok(img.classList.contains("in"));
+    origins.push(img.style.transformOrigin);
+  }
+  assert.equal(new Set(origins).size, 4, "each 30 s towards another of the four points: " + origins.join(" | "));
+  w.stop();
+
+  const q = page({ photos: ["https://x/1.jpg"] });
+  const still = build(q, "photos", { protect: false });
+  still.w.tick(t0);
+  q.runTimers();
+  const one = still.el.one("wall-ph").children[0];
+  one.onload();
+  const timers = q.log.timers.length;
+  still.w.tick(t0 + 30000);
+  still.w.tick(t0 + 60000);
+  assert.equal(q.log.timers.length, timers, "no protection: the one photo is left as it is");
+  assert.ok(one.classList.contains("in"));
+});

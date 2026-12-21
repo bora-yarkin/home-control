@@ -220,11 +220,17 @@ test("setup and teardown on android", () => {
     ["notify", "mobile_app_tab", { message: "command_screen_on" }],
   ]);
   p.calls.length = 0;
-  p.sandbox.wallDeviceSetup(IOS, true);
-  p.sandbox.wallDeviceSetup(IOS, false);
   p.sandbox.wallDeviceSetup({ ...ANDROID, app: "" }, true);
   p.sandbox.wallDeviceSetup({ ...ANDROID, os: "" }, false);
+  assert.equal(p.calls.length, 0, "no app link: nothing");
+});
+
+test("iOS has nothing to set up; its teardown sets the screen to the device's Maximum, which wall mode may have left at its lowest", () => {
+  const p = page();
+  p.sandbox.wallDeviceSetup(IOS, true);
   assert.equal(p.calls.length, 0);
+  p.sandbox.wallDeviceSetup({ ...IOS, max: 70 }, false);
+  assert.deepEqual(p.calls, [["notify", IOS.app, { message: "kiosk_set_brightness", data: { level: 70 } }]]);
 });
 
 test("no app link sends nothing", () => {

@@ -276,13 +276,20 @@ function presenceHalt() {
   PRES.timer = PRES.stream = PRES.track = PRES.video = PRES.ctx = PRES.prev = PRES.st = null;
 }
 
-/* Starts presence on this device: the front camera, 4 frames a second, onChange(state) when the state changes. A start while one runs (or tried and
-   failed) only takes the new settings and callback; to try the camera again, stop first. The promise resolves when the camera runs or is known not to
-   be available; it never rejects. */
+/* Why a camera that is not available may work if it is opened again: it ended (taken away, or a web view ended it in the background), or opening it
+   or loading the face finder failed. Refused, missing and unsupported cameras stay as they are until presence is stopped and started. */
+var PRESENCE_RETRY = ["ended", "failed", "load"];
+
+/* Starts presence on this device: the front camera, 4 frames a second, onChange(state) when the state changes. A start while one runs or opens (or
+   was refused, or found no camera) only takes the new settings and callback; a start after the camera ended or failed (PRESENCE_RETRY) opens it
+   again. The promise resolves when the camera runs or is known not to be available; it never rejects. */
 function presenceStart(settings, onChange) {
   PRES.settings = settings || null;
   PRES.onChange = onChange || null;
-  if (PRES.starting) return PRES.starting;
+  var again = !!PRES.starting && !PRESENCE.available && PRESENCE_RETRY.indexOf(PRESENCE.reason) >= 0;
+  if (PRES.starting && !again) return PRES.starting;
+  /* the camera that ended (it may still be held, when a frame found it ended) is let go before another is opened */
+  if (again) presenceHalt();
   var run = ++PRES.run,
     md = navigator.mediaDevices,
     stream = null;

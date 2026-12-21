@@ -50,7 +50,7 @@ function wallGreys(night) {
 
 /* ---- the screens ---- */
 
-/* Where each photo zooms towards while it shows (a slow pan and zoom, so no edge of a photo stays put): one of four, in turn. */
+/* Where each photo zooms towards while it shows (a slow pan and zoom, so no edge of a photo stays put): one of four, the next every 30 s. */
 var WALL_PAN = ["20% 30%", "80% 70%", "75% 25%", "25% 75%"];
 
 /* Whether a weather entity is there and says something: one that was deleted, or is unavailable or unknown, cannot draw a screen. */
@@ -173,13 +173,16 @@ function wallBuild(el, screen, settings) {
     box.style.transform = "translate(calc(" + -at[0] * 100 + "% + " + d.x + "px), calc(" + -at[1] * 100 + "% + " + d.y + "px))";
   }
 
-  /* a photo every 30 s: the one shown fades out (still zooming), then the next one is put in from its start and fades in once it has loaded */
+  /* a photo every 30 s: the one shown fades out (still zooming), then the next one is put in from its start, zooming towards the next point, and fades
+     in once it has loaded. With protection a single photo goes through the same every 30 s, so its zoom keeps moving; without it, it stays still. */
   function photo(now) {
-    var i = wallMod(Math.floor(now / 30000), photos.length),
+    var step = Math.floor(now / 30000),
+      i = wallMod(step, photos.length),
+      key = protect ? step : i,
       img = parts.img,
       first = shown.photo === undefined;
-    if (shown.photo === i) return;
-    shown.photo = i;
+    if (shown.photo === key) return;
+    shown.photo = key;
     img.classList.add("out");
     clearTimeout(photoTimer);
     photoTimer = setTimeout(
@@ -190,7 +193,7 @@ function wallBuild(el, screen, settings) {
         img.onload = function () {
           if (!stopped) img.classList.add("in");
         };
-        img.style.transformOrigin = WALL_PAN[i % WALL_PAN.length];
+        img.style.transformOrigin = WALL_PAN[wallMod(step, WALL_PAN.length)];
         img.src = photos[i];
       },
       first ? 0 : 1500

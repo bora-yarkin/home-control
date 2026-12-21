@@ -466,6 +466,10 @@ body.light .hbar.z,body.light .hdot{background:rgba(20,24,31,.1);border-color:rg
 /* the brightness button of the light popup at the bottom right of the wall screen (wall.js moves it a little with screen protection); black, as the screen */
 .wall-bri{position:absolute;z-index:3;right:calc(max(20px,3vmin) + var(--sar,0px));bottom:calc(max(20px,3vmin) + var(--sab,0px));transition:transform 3s ease-in-out}
 .wall-bri .lp-bri-btn{background:#000}
+/* its slider in the wall's greys on black whatever the theme (the light theme's raised colour is near white), open or closing; no shadow on black */
+.wall .lp-bri-sl,.wall .lp-bri.open .lp-bri-sl{background:#000;border-color:rgba(255,255,255,.14);box-shadow:none}
+.wall .lp-bri-fill{background:linear-gradient(180deg,#6e6e6e,#3a3a3a)}
+.wall .lp-bri-val{background:#000;color:#9a9a9a;border:1px solid rgba(255,255,255,.14)}
 /* the content block stands at a spot of the stage (wallscreens.js sets left, top and the translate that takes its own size off), gliding 3 s between spots;
    the stage keeps more than the 12 px drift from the edges */
 .wall-stage{position:absolute;z-index:1;top:calc(max(28px,4vmin) + var(--sat));bottom:calc(max(28px,4vmin) + var(--sab));left:max(28px,4vmin);right:max(28px,4vmin)}

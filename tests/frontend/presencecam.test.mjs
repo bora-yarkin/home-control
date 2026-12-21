@@ -585,3 +585,54 @@ test("the vendored pico.js and facefinder load and find nothing in a blank frame
   for (const [r, c, s] of [[60, 80, 40], [30, 30, 20], [70, 100, 60], [50, 50, 12]])
     assert.equal(unsigned(r, c, s, pixels, W), signed(r, c, s, pixels, W));
 });
+
+test("a camera that ended or failed can be started again; one that was refused or is missing is not asked again", async () => {
+  /* ended: the track's own end, or found ended by a frame */
+  for (const end of ["onended", "frame"]) {
+    const d = device();
+    const s = states();
+    await d.sandbox.presenceStart(SETTINGS, s.onChange);
+    d.advance(500);
+    if (end === "onended") d.tracks[0].onended();
+    else d.tracks[0].readyState = "ended";
+    d.advance(250);
+    const P = d.sandbox.PRESENCE;
+    assert.equal(P.available, false, end);
+    assert.equal(P.reason, "ended", end);
+    await d.sandbox.presenceStart(SETTINGS, s.onChange);
+    await flush();
+    d.advance(500);
+    assert.equal(d.constraints.length, 2, end + ": the camera is opened again");
+    assert.equal(P.available, true, end);
+    assert.ok(d.tracks[0].stopped, end + ": the old one is closed");
+    assert.equal(d.timers.size, 1, end + ": one frame timer");
+    d.sandbox.presenceStop();
+  }
+  /* the face finder failed to load: tried again, and loaded this time */
+  const l = device({ picoLoads: false });
+  await l.sandbox.presenceStart(SETTINGS, () => {});
+  await flush();
+  assert.equal(l.sandbox.PRESENCE.reason, "load");
+  await l.sandbox.presenceStart(SETTINGS, () => {});
+  await flush();
+  assert.equal(l.constraints.length, 2);
+  /* refused or missing: a start only takes the new settings */
+  for (const camera of ["NotAllowedError", "NotFoundError"]) {
+    const d = device({ camera });
+    await d.sandbox.presenceStart(SETTINGS, () => {});
+    await flush();
+    await d.sandbox.presenceStart(SETTINGS, () => {});
+    await flush();
+    assert.equal(d.constraints.length, 1, camera);
+  }
+  /* running, or paused in the background: one camera */
+  const r = device();
+  await r.sandbox.presenceStart(SETTINGS, () => {});
+  r.advance(500);
+  r.sandbox.document.hidden = true;
+  r.advance(250);
+  assert.equal(r.sandbox.PRESENCE.reason, "paused");
+  await r.sandbox.presenceStart(SETTINGS, () => {});
+  await flush();
+  assert.equal(r.constraints.length, 1, "a paused camera is still open: not opened twice");
+});

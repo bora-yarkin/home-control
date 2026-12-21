@@ -48,6 +48,15 @@ function wallLevel(settings, presence, room, night, manual) {
   return presence === "room" ? Math.max(0.06, 0.4 * close) : close;
 }
 
+/* The brightness button's value holds from when it was set (`from`: {at, night, room}) until night or day comes, the room's light (wallRoomLevel)
+   moves by WALL_MANUAL_ROOM or more, or WALL_MANUAL_MS have passed, whichever is first; wall.js also ends it when presence changes. */
+var WALL_MANUAL_MS = 1800000;
+var WALL_MANUAL_ROOM = 0.15;
+
+function wallManualHolds(from, now, room, night) {
+  return !!from && now - from.at < WALL_MANUAL_MS && from.night === night && Math.abs(room - from.room) < WALL_MANUAL_ROOM;
+}
+
 /* The opacity of the black layer over the page. With an app link the device's real brightness does the dimming and the layer only makes the black
    screen; without one the layer does all of it. */
 function wallDarkness(level, linked) {
@@ -109,11 +118,14 @@ function wallSender(now) {
   return s;
 }
 
-/* The device's own settings while wall mode is on (Android with an app link only): Android's automatic brightness off, so it does not fight the level,
-   and Keep screen on, so it never turns the screen off by itself; both back when wall mode is switched off. Returns the calls' promise, or null. */
+/* The device's own settings while wall mode is on: on Android, its automatic brightness off, so it does not fight the level, and Keep screen on, so it
+   never turns the screen off by itself; both back when wall mode is switched off (or the device removed, or its app link cleared or changed). iOS has
+   nothing to restore, so its screen is set to the device's Maximum then: wall mode may have left it at its lowest. Returns the calls' promise, or
+   null. */
 function wallDeviceSetup(settings, on) {
   var link = wallLink(settings);
-  if (!link || link.os !== "android") return null;
+  if (!link) return null;
+  if (link.os === "ios") return on ? null : wallBrightnessCall(link, wallAppValue(settings.max / 100, "ios"));
   var notify = function (data) {
     return window.HA.callService("notify", link.app, data);
   };

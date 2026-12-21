@@ -22,6 +22,16 @@ const DEFAULTS = {
   app: "", os: "", light: "", presence: false, off_after: 600, dim_night: true, calib: null,
 };
 
+function removeListener(o, type, fn, opt) {
+  const capture = opt === true || !!(opt && opt.capture);
+  const i = o.listeners.findIndex((l) => l.type === type && l.fn === fn && l.capture === capture);
+  if (i >= 0) o.listeners.splice(i, 1);
+}
+
+/* The light popup's brightness button (app/lightpanel.js), for the tests that use the real one. */
+const LIGHTPANEL = read("lightpanel.js");
+const BRI_CONTROL = LIGHTPANEL.slice(LIGHTPANEL.indexOf("function briControl("), LIGHTPANEL.indexOf("/* The brightness button at the bottom right of the light popup"));
+
 /* A small element: children, classes, style, listeners with capture, and whether it is on the page. */
 class El {
   constructor(tag) {
@@ -99,6 +109,9 @@ class El {
   addEventListener(type, fn, opt) {
     this.listeners.push({ type, fn, capture: opt === true || !!(opt && opt.capture) });
   }
+  removeEventListener(type, fn, opt) {
+    removeListener(this, type, fn, opt);
+  }
   all(cls) {
     const out = [];
     const walk = (e) => e.children.forEach((c) => {
@@ -115,7 +128,7 @@ class El {
 
 /* app/wall.js and the files it stands on, on a pretend page: this device (registered or not) in a pretend integration, a pretend Home Assistant app,
    pretend presence and a pretend clock that the test moves on. */
-function page({ settings = null, others = [], prefs = {}, states = {}, presence = { state: "room", available: false, luma: null, reason: "off" } } = {}) {
+function page({ settings = null, others = [], prefs = {}, states = {}, presence = { state: "room", available: false, luma: null, reason: "off" }, realBri = false } = {}) {
   const clock = { t: Date.parse("2030-01-10T12:00:00") };
   const timers = [];
   let seq = 0;
@@ -148,7 +161,7 @@ function page({ settings = null, others = [], prefs = {}, states = {}, presence 
     clock.t = end;
   };
 
-  const log = { calls: [], sets: [], registers: [], presence: [], bri: [], skyStop: [] };
+  const log = { calls: [], sets: [], registers: [], presence: [], presenceStarts: 0, bri: [], skyStop: [] };
   const store = { devices: [] };
   if (settings) store.devices.push({ id: ID, name: "Android tablet", kind: "tablet", os_hint: "android", last_seen: "2030-01-10T11:00:00Z", settings: { ...DEFAULTS, ...settings } });
   others.forEach((d) => store.devices.push(d));
@@ -162,11 +175,14 @@ function page({ settings = null, others = [], prefs = {}, states = {}, presence 
         cb({ devices: plain(store.devices) });
         return Promise.resolve(() => {});
       },
+      /* as the integration: a new device is added with a secret; one that is listed is only seen now */
       register: (id, name, kind, os, seed) => {
         log.registers.push({ id, seed: plain(seed) });
-        store.devices.push({ id, name, kind, os_hint: os, last_seen: "now", settings: { ...DEFAULTS, ...seed, on: false } });
+        const known = store.devices.find((x) => x.id === id);
+        if (known) known.last_seen = "now";
+        else store.devices.push({ id, name, kind, os_hint: os, last_seen: "now", settings: { ...DEFAULTS, ...seed, on: false } });
         push();
-        return Promise.resolve({ secret: "secret-1" });
+        return Promise.resolve(known ? {} : { secret: "secret-1" });
       },
       set: (id, patch, secret) => {
         log.sets.push({ id, patch: plain(patch), secret });
@@ -182,9 +198,18 @@ function page({ settings = null, others = [], prefs = {}, states = {}, presence 
     },
   };
   const storage = new Map([["hc_wall_device", JSON.stringify({ id: ID, secret: settings ? "secret-1" : "" })]]);
-  const win = { HA, listeners: [], addEventListener(type, fn, opt) { this.listeners.push({ type, fn, capture: opt === true || !!(opt && opt.capture) }); } };
+  const win = {
+    HA,
+    listeners: [],
+    addEventListener(type, fn, opt) {
+      this.listeners.push({ type, fn, capture: opt === true || !!(opt && opt.capture) });
+    },
+    removeEventListener(type, fn, opt) {
+      removeListener(this, type, fn, opt);
+    },
+  };
   const body = new El("body");
-  const doc = { body, listeners: [], activeElement: null, addEventListener: win.addEventListener, createElement: (t) => new El(t) };
+  const doc = { body, listeners: [], activeElement: null, addEventListener: win.addEventListener, removeEventListener: win.removeEventListener, createElement: (t) => new El(t) };
   body.parentNode = null;
   const pageButton = body.appendChild(new El("div"));
   pageButton.className = "pill";
@@ -222,6 +247,7 @@ function page({ settings = null, others = [], prefs = {}, states = {}, presence 
     reg: (f) => sandbox.CUR.push(f),
     /* as the real one: a start while it runs only takes the new settings and callback */
     presenceStart: (s, cb) => {
+      log.presenceStarts++;
       if (!sandbox.__presenceOn) log.presence.push("start");
       sandbox.__presenceOn = true;
       sandbox.__presenceCb = cb;
@@ -236,9 +262,16 @@ function page({ settings = null, others = [], prefs = {}, states = {}, presence 
       e.className = "lp-bri";
       e.o = o;
       e.refresh = () => {};
+      e.destroy = () => {};
       log.bri.push(e);
       return e;
     },
+    svg: () => "",
+    capturePointer: () => {},
+    /* the weather words the clock screen's line uses */
+    wxNum: (v) => (typeof v === "number" ? v : null),
+    wxDeg: (t) => t + "°",
+    wxWord: (s) => s,
   };
   sandbox.H = () => ({ states, entities: {}, devices: {}, services: {} });
   sandbox.S = (id) => states[id];
@@ -251,6 +284,7 @@ function page({ settings = null, others = [], prefs = {}, states = {}, presence 
   };
   vm.createContext(sandbox);
   for (const f of ["walldevices.js", "wallbright.js", "wallscreens.js", "wall.js"]) vm.runInContext(read(f), sandbox, { filename: f });
+  if (realBri) vm.runInContext(BRI_CONTROL, sandbox, { filename: "lightpanel.js" });
 
   /* an event through the window, the document and the element's ancestors (capture, then bubble), as the browser sends it */
   const fire = (target, type, extra = {}) => {
@@ -400,12 +434,14 @@ test("the loop sends the level for presence and the room's light; the button's v
   assert.equal(p.brightness().at(-1), 128);
   assert.equal(dark(p).style.opacity, "0", "with an app link the page is not darkened");
 
+  /* no touch since the page loaded for Turn off after (600 s): the camera's word counts (a recent touch counts as close) */
+  p.advance(601000);
   p.sandbox.PRESENCE.state = "room";
   p.sandbox.__presenceCb("room");
-  assert.equal(p.brightness().at(-1), 128, "a change is not sent within 5 s of the last");
-  p.advance(6000);
   assert.equal(p.brightness().at(-1), expect("room"), "in the room: dimmer");
   assert.equal(p.brightness().at(-1), Math.round(0.4 * 0.5 * 255));
+  p.sandbox.wallManual(45);
+  assert.equal(p.brightness().at(-1), Math.round(0.4 * 0.5 * 255), "a change is not sent within 5 s of the last");
 
   p.sandbox.wallManual(90);
   assert.equal(p.sandbox.WALL.manual, 50, "never above Maximum");
@@ -507,4 +543,203 @@ test("the account's old wall choices are no longer choices of the account but ar
   sandbox.savePrefsLocal();
   assert.equal(saved[0][1].wallIdle, 300, "carried in what is saved, so a later save does not lose them");
   assert.equal(saved[0][1].wall, undefined, "wall mode itself is not");
+});
+
+/* ---- the whole-branch review's findings ---- */
+
+test("the brightness button's value also ends when night or day comes, when the room's light moves by 0.15 or more, and after 30 minutes", async () => {
+  const states = { "sensor.tab_light": { state: "100", attributes: {} }, "sun.sun": { state: "above_horizon", attributes: { elevation: 30 } } };
+  const p = page({ settings: { on: true, idle: 600, light: "sensor.tab_light", max: 100 }, states });
+  await p.boot();
+  const W = p.sandbox.WALL;
+  p.sandbox.wallManual(30);
+  p.advance(60000);
+  assert.equal(W.manual, 30, "presence off: it holds while nothing changes");
+  states["sun.sun"] = { state: "below_horizon", attributes: { elevation: -10 } };
+  p.advance(2000);
+  assert.equal(W.manual, null, "night came: Dim at night applies again");
+
+  p.sandbox.wallManual(30);
+  states["sensor.tab_light"] = { state: "110", attributes: {} };
+  p.advance(2000);
+  assert.equal(W.manual, 30, "a small change of the room's light: it holds");
+  states["sensor.tab_light"] = { state: "1000", attributes: {} };
+  p.advance(2000);
+  assert.equal(W.manual, null, "the room's light moved by more than 0.15");
+
+  p.sandbox.wallManual(30);
+  p.advance(29 * 60000);
+  assert.equal(W.manual, 30);
+  p.advance(62000);
+  assert.equal(W.manual, null, "30 minutes at most");
+  assert.equal(p.sandbox.WALL.level, p.sandbox.wallLevel(p.sandbox.wallMine(), "close", 1, true, undefined), "back to the level for now");
+});
+
+test("a recent touch counts as close: someone tapping the dashboard is not dimmed to the room's level, nor is the button's value", async () => {
+  const p = page({
+    settings: { on: true, idle: 600, presence: true, auto: false, level: 50, max: 100, dim_night: false, off_after: 600 },
+    presence: { state: "room", available: true, luma: 90, reason: "" },
+  });
+  await p.boot();
+  p.advance(601000);
+  const W = p.sandbox.WALL;
+  assert.ok(Math.abs(W.level - 0.2) < 1e-9, "no touch for Turn off after, the camera says the room: dimmed");
+  p.fire(p.pageButton, "pointerdown");
+  p.advance(2000);
+  assert.ok(Math.abs(W.level - 0.5) < 1e-9, "a touch: close, though the camera does not see the face");
+  p.sandbox.wallManual(30);
+  assert.ok(Math.abs(W.level - 0.3) < 1e-9, "the button's value as it was set, not 0.4 of it");
+  p.advance(600000);
+  assert.ok(Math.abs(W.level - 0.12) < 1e-9, "Turn off after without a touch: the room again");
+});
+
+test("on the Weather screens, a chosen weather entity that goes away is replaced by the next one that works while the screen shows", async () => {
+  const states = {
+    "weather.a": { state: "cloudy", attributes: { temperature: 5 } },
+    "weather.b": { state: "sunny", attributes: { temperature: 9 } },
+  };
+  const p = page({ settings: { on: true, idle: 60, screen: "clock", weather: "weather.a" }, states });
+  await p.boot();
+  p.advance(61000);
+  assert.equal(wall(p).one("wall-w").textContent, "5° · cloudy");
+  states["weather.a"] = { state: "unavailable", attributes: {} };
+  p.advance(1000);
+  assert.equal(wall(p).one("wall-w").textContent, "9° · sunny", "the next weather entity that works");
+  delete states["weather.a"];
+  states["weather.a"] = { state: "rainy", attributes: { temperature: 3 } };
+  p.advance(1000);
+  assert.equal(wall(p).one("wall-w").textContent, "3° · rainy", "and the chosen one again once it works");
+});
+
+test("when the camera stops for a reason that may pass, presence is started again every 30 s; never when it was refused or is missing", async () => {
+  for (const reason of ["ended", "paused", "failed", "load"]) {
+    const p = page({ settings: { on: true, idle: 600, presence: true }, presence: { state: "room", available: false, luma: null, reason } });
+    await p.boot();
+    const after = p.log.presenceStarts;
+    p.advance(28000);
+    assert.equal(p.log.presenceStarts, after, reason + ": not at once");
+    p.advance(4000);
+    assert.equal(p.log.presenceStarts, after + 1, reason + ": again after 30 s");
+    p.advance(30000);
+    assert.equal(p.log.presenceStarts, after + 2, reason + ": and every 30 s");
+    p.sandbox.PRESENCE.available = true;
+    p.sandbox.PRESENCE.reason = "";
+    p.advance(120000);
+    assert.equal(p.log.presenceStarts, after + 2, reason + ": not while the camera works");
+    assert.equal(p.sandbox.WALL.black, false);
+  }
+  for (const reason of ["denied", "unsupported", "no_camera"]) {
+    const p = page({ settings: { on: true, idle: 600, presence: true }, presence: { state: "nobody", available: false, luma: null, reason } });
+    await p.boot();
+    const after = p.log.presenceStarts;
+    p.advance(600000);
+    assert.equal(p.log.presenceStarts, after, reason + ": not tried again");
+    assert.equal(p.sandbox.WALL.black, false, reason + ": never black without a working camera");
+  }
+  const off = page({ settings: { on: true, idle: 600, presence: false }, presence: { state: "room", available: false, luma: null, reason: "off" } });
+  await off.boot();
+  off.advance(600000);
+  assert.equal(off.log.presenceStarts, 0, "presence off: never");
+});
+
+test("a long press on the black screen wakes it and goes no further, however long it is held", async () => {
+  const p = page({ settings: { on: true, idle: 600, presence: true, off_after: 300 }, presence: { state: "room", available: true, luma: 90, reason: "" } });
+  await p.boot();
+  p.advance(301000);
+  p.sandbox.PRESENCE.state = "nobody";
+  p.sandbox.__presenceCb("nobody");
+  assert.equal(p.sandbox.WALL.black, true);
+  const before = p.pageClicks();
+  assert.ok(p.fire(p.pageButton, "pointerdown").stopped);
+  assert.equal(p.sandbox.WALL.black, false, "awake");
+  p.advance(2500);
+  assert.ok(p.fire(p.pageButton, "pointerup").stopped, "the lift of a press held 2.5 s");
+  assert.ok(p.fire(p.pageButton, "click").stopped, "and its click");
+  assert.equal(p.pageClicks(), before);
+  p.advance(100);
+  p.tap(p.pageButton);
+  assert.equal(p.pageClicks(), before + 2, "the next tap acts on the page");
+
+  /* a press whose lift never comes does not keep the page from taps for ever */
+  p.advance(302000);
+  assert.equal(p.sandbox.WALL.black, true);
+  p.fire(p.pageButton, "pointerdown");
+  p.advance(15000);
+  p.tap(p.pageButton);
+  assert.equal(p.pageClicks(), before + 4);
+});
+
+test("on iOS, stopping wall mode, removing the device or changing its app link sends the device's Maximum, so an iPad is not left dark", async () => {
+  const ios = { on: true, idle: 600, presence: true, off_after: 300, app: "mobile_app_hall_ipad", os: "ios", max: 70 };
+  const kiosk = (p) => p.log.calls.filter((c) => c.data.message === "kiosk_set_brightness").map((c) => [c.service, c.data.data.level]);
+  const black = async () => {
+    const p = page({ settings: ios, presence: { state: "room", available: true, luma: 90, reason: "" } });
+    await p.boot();
+    p.advance(301000);
+    p.sandbox.PRESENCE.state = "nobody";
+    p.sandbox.__presenceCb("nobody");
+    assert.deepEqual(kiosk(p).at(-1), ["mobile_app_hall_ipad", 0], "black: the lowest brightness");
+    return p;
+  };
+  const stopped = await black();
+  stopped.store.devices[0].settings.on = false;
+  stopped.push();
+  assert.deepEqual(kiosk(stopped).at(-1), ["mobile_app_hall_ipad", 70], "wall mode switched off");
+
+  const unlinked = await black();
+  unlinked.store.devices[0].settings.app = "";
+  unlinked.push();
+  assert.deepEqual(kiosk(unlinked).at(-1), ["mobile_app_hall_ipad", 70], "app link cleared");
+
+  const moved = await black();
+  moved.store.devices[0].settings.app = "mobile_app_kitchen_ipad";
+  moved.push();
+  assert.ok(kiosk(moved).some((k) => k[0] === "mobile_app_hall_ipad" && k[1] === 70), "the app it was linked to is given its Maximum");
+
+  const removed = await black();
+  removed.store.devices.length = 0;
+  removed.push();
+  assert.deepEqual(kiosk(removed).at(-1), ["mobile_app_hall_ipad", 70], "removed (or restored away)");
+});
+
+test("the wall's brightness slider closes by itself after 5 s without a touch", async () => {
+  const p = page({ settings: { on: true, idle: 60, button: true }, realBri: true });
+  await p.boot();
+  p.advance(61000);
+  const bri = wall(p).one("lp-bri");
+  p.tap(bri.one("lp-bri-btn"));
+  assert.ok(bri.cls.has("open"), "a tap opens it");
+  assert.ok(wall(p), "and leaves the wall screen");
+  p.advance(4000);
+  p.tap(bri.one("lp-bri-sl"));
+  p.advance(4000);
+  assert.ok(bri.cls.has("open"), "a touch on it keeps it open");
+  p.advance(1500);
+  assert.ok(!bri.cls.has("open"), "5 s without a touch: closed");
+  assert.ok(wall(p), "the wall screen stays");
+});
+
+test("a door call or a redraw while the wall's slider is open leaves nothing behind: the next tap reaches the page", async () => {
+  const p = page({ settings: { on: true, idle: 60, button: true }, realBri: true });
+  await p.boot();
+  p.advance(61000);
+  p.tap(wall(p).one("lp-bri-btn"));
+  assert.ok(wall(p).one("lp-bri").cls.has("open"));
+  p.sandbox.wallHide();
+  assert.equal(wall(p), null, "a door call closes the wall screen");
+  p.advance(1000);
+  const before = p.pageClicks();
+  const events = p.tap(p.pageButton);
+  assert.ok(events.every((e) => !e.stopped), "nothing swallows the tap");
+  assert.equal(p.pageClicks(), before + 2, "the door call's Answer would get it");
+
+  p.advance(61000);
+  p.tap(wall(p).one("lp-bri-btn"));
+  p.store.devices[0].settings.protect = false;
+  p.push();
+  assert.ok(wall(p) && !wall(p).one("lp-bri").cls.has("open"), "drawn again, the slider closed");
+  p.sandbox.wallHide();
+  p.advance(1000);
+  p.tap(p.pageButton);
+  assert.equal(p.pageClicks(), before + 4);
 });

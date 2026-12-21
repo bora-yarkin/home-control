@@ -2,6 +2,9 @@
 """Wall devices (decision D-79): each device that shows wall mode keeps its own settings, kept by the integration so a device signed in
 with any account can add itself, change its own settings with its secret, and an administrator can change any device from anywhere."""
 
+import hashlib
+import json
+
 from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE
 from homeassistant.helpers.storage import Store
 
@@ -190,3 +193,47 @@ async def test_there_is_a_limit_of_fifty_devices(hass, hass_ws_client):
         assert (await register(client, device_id=f"{i:024x}"))["success"]
     over = await register(client, device_id="f" * 24)
     assert not over["success"] and over["error"]["code"] == "too_many"
+
+
+async def test_a_device_without_a_secret_is_claimed_only_by_an_administrator(hass, hass_ws_client, hass_read_only_access_token):
+    """A device restored from a backup has no secret: one signed-in user who is not an administrator, who can read its id in the list,
+    must not get a secret for it (they could then change its settings); an administrator, on the device itself, does."""
+    await setup_home_control(hass)
+    admin = await hass_ws_client(hass)
+    backup = [{"id": PHONE, "name": "Kitchen phone", "kind": "phone", "os_hint": "ios", "last_seen": "2030-01-01T00:00:00+00:00"}]
+    assert (await ask(admin, type=f"{DOMAIN}/wall_restore", devices=backup))["success"]
+    reader = await hass_ws_client(hass, hass_read_only_access_token)
+    claimed = await register(reader, device_id=PHONE)
+    assert claimed["success"] and claimed["result"] == {}
+    listed = (await ask(reader, type=f"{DOMAIN}/wall_devices"))["result"]["devices"][0]
+    assert listed["has_secret"] is False
+    assert listed["last_seen"] != "2030-01-01T00:00:00+00:00", "the touch still counts as seen"
+    assert listed["name"] == "Kitchen phone" and listed["kind"] == "phone" and listed["settings"] == DEFAULTS, "nothing else changed"
+    refused = await ask(reader, type=f"{DOMAIN}/wall_set", device_id=PHONE, secret="x" * 43, settings={"presence": True})
+    assert not refused["success"] and refused["error"]["code"] == "unauthorized"
+    issued = await register(admin, device_id=PHONE)
+    assert issued["success"] and len(issued["result"]["secret"]) >= 43
+    assert (await ask(reader, type=f"{DOMAIN}/wall_devices"))["result"]["devices"][0]["has_secret"] is True
+    own = await ask(reader, type=f"{DOMAIN}/wall_set", device_id=PHONE, secret=issued["result"]["secret"], settings={"presence": True})
+    assert own["success"], "the secret the administrator's registration gave works from then on, whoever is signed in"
+    assert (await register(admin, device_id=PHONE))["result"] == {}, "and is given once"
+
+
+async def test_every_answer_says_whether_a_device_has_a_secret_and_never_shows_its_hash(hass, hass_ws_client):
+    await setup_home_control(hass)
+    watcher = await hass_ws_client(hass)
+    await watcher.send_json_auto_id({"type": f"{DOMAIN}/wall_subscribe"})
+    assert (await watcher.receive_json())["success"]
+    await watcher.receive_json()
+    client = await hass_ws_client(hass)
+    secret = (await register(client))["result"]["secret"]
+    answers = [await watcher.receive_json(), await ask(client, type=f"{DOMAIN}/wall_devices")]
+    answers.append(await ask(client, type=f"{DOMAIN}/wall_set", device_id=TABLET, secret=secret, settings={"idle": 300}))
+    backup = [{"id": TABLET, "name": "Hall"}, {"id": PHONE, "name": "Kitchen phone"}]
+    answers.append(await ask(client, type=f"{DOMAIN}/wall_restore", devices=backup))
+    assert answers[0]["event"]["devices"][0]["has_secret"] is True
+    assert answers[1]["result"]["devices"][0]["has_secret"] is True
+    assert answers[2]["result"]["device"]["has_secret"] is True
+    assert {d["id"]: d["has_secret"] for d in answers[3]["result"]["devices"]} == {TABLET: True, PHONE: False}
+    text = json.dumps(answers)
+    assert "secret_hash" not in text and hashlib.sha256(secret.encode()).hexdigest() not in text and secret not in text

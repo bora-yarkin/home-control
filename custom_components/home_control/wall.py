@@ -148,9 +148,13 @@ class WallDevices:
             record["secret_hash"] = raw["secret_hash"]
         return record
 
+    @staticmethod
+    def _shown(device: dict[str, Any]) -> dict[str, Any]:
+        """A device as it is shown: whether it has a secret, never the secret's hash."""
+        return {**{k: v for k, v in device.items() if k != "secret_hash"}, "has_secret": "secret_hash" in device}
+
     def devices(self) -> list[dict[str, Any]]:
-        """The list as it is shown: without the secrets' hashes."""
-        return [{k: v for k, v in d.items() if k != "secret_hash"} for d in self._devices.values()]
+        return [self._shown(d) for d in self._devices.values()]
 
     def has(self, device_id: str) -> bool:
         return device_id in self._devices
@@ -159,10 +163,12 @@ class WallDevices:
         kept = self._devices.get(device_id, {}).get("secret_hash")
         return isinstance(secret, str) and isinstance(kept, str) and hmac.compare_digest(kept, _hash(secret))
 
-    def register(self, device_id: str, name: str, kind: str, os_hint: str, seed: Any) -> str | None:
-        """Adds or touches a device; returns a new secret when it has none yet (first time, or listed by a restore)."""
+    def register(self, device_id: str, name: str, kind: str, os_hint: str, seed: Any, *, admin: bool) -> str | None:
+        """Adds or touches a device; returns a new secret when it is new, or when an administrator registers one that has none (listed by a
+        restore). Anyone can read the ids in the list, so a device that exists without a secret is never handed one for someone else."""
         now = dt_util.utcnow().isoformat()
         device = self._devices.get(device_id)
+        new = device is None
         if device is None:
             if len(self._devices) >= MAX_DEVICES:
                 raise ValueError("too_many")
@@ -179,7 +185,7 @@ class WallDevices:
             self._devices[device_id] = device
         device["last_seen"] = now
         secret = None
-        if "secret_hash" not in device:
+        if "secret_hash" not in device and (new or admin):
             secret = secrets.token_urlsafe(32)
             device["secret_hash"] = _hash(secret)
         self._changed()
@@ -192,14 +198,14 @@ class WallDevices:
         if settings is not None:
             device["settings"] = clean_settings({**device["settings"], **settings} if isinstance(settings, dict) else device["settings"])
         self._changed()
-        return {k: v for k, v in device.items() if k != "secret_hash"}
+        return self._shown(device)
 
     def remove(self, device_id: str) -> None:
         if self._devices.pop(device_id, None) is not None:
             self._changed()
 
     def restore(self, devices: list[Any]) -> None:
-        """Replaces the list with a backup's: a device that exists keeps its secret, one that does not gets one when it registers."""
+        """Replaces the list with a backup's: a device that exists keeps its secret, one that does not gets one when an administrator registers it."""
         kept = {}
         for raw in devices:
             if (
@@ -278,7 +284,9 @@ def wall_register(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
     if not (keeper := _keeper(hass, connection, msg)):
         return
     try:
-        secret = keeper.register(msg["device_id"], msg["name"], msg["kind"], msg["os_hint"], msg.get("seed"))
+        secret = keeper.register(
+            msg["device_id"], msg["name"], msg["kind"], msg["os_hint"], msg.get("seed"), admin=connection.user.is_admin
+        )
     except ValueError:
         connection.send_error(msg["id"], "too_many", f"No more than {MAX_DEVICES} wall devices")
         return

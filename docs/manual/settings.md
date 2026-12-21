@@ -35,7 +35,7 @@ Wall mode turns a tablet or a phone on the wall into a screen worth looking at w
 
 ### The list of devices
 
-Settings → Wall mode lists **This device** first, then the other wall devices with their name, kind (tablet, phone, browser) and when they were last seen. Each line says its screen, or Off. A device appears in the list once wall mode has been switched on on it, from its own *This device* page; phones and computers where you never switched it on aren't listed.
+Settings → Wall mode lists **This device** first, then the other wall devices with their name, kind (tablet, phone, browser) and when they were last seen (each time the dashboard is opened on them). Each line says its screen, or Off. A device appears in the list once wall mode has been switched on on it, from its own *This device* page; phones and computers where you never switched it on aren't listed.
 
 Tap a device to open its page. Settings is for administrators, so set wall mode up while signed in as one: from the wall device itself, from your phone or from the Home Assistant website. A change made on one device reaches the wall device at once.
 
@@ -47,10 +47,10 @@ Tap a device to open its page. Settings is for administrators, so set wall mode 
 | Wall mode | On or off for this device. Off by default. The rows below show while it is on |
 | Start after | How long the dashboard has to be idle before the wall screen shows: 1, 2, 5 or 10 minutes |
 | Screen | *Clock*: the time, the date and today's weather on black. *Weather*: the weather popup's live sky across the screen with a large clock, the weather now, the next hours and the next days. *Photos*: the gallery's photos, a new one every 30 seconds. *Photos + clock*. *Photos + clock + forecast*: the temperature now and the next four days beside the clock |
-| Weather | On the screens that show weather: which weather entity they use. If it's missing or unavailable, the first weather entity that works is used |
-| Screen protection | On by default. Text and icons are grey (greyer at night), photos and the sky are dimmed, the background stays black where nothing is drawn, and the clock and forecast move to another of six places every four minutes, drifting a few pixels each minute in between. Photos slowly zoom while they show. Switch it off only for a screen that can't burn in |
+| Weather | On the screens that show weather: which weather entity they use. If it's missing or unavailable, the first weather entity that works is used, straight away |
+| Screen protection | On by default. Text and icons are grey (greyer at night), photos and the sky are dimmed, the background stays black where nothing is drawn, and the clock and forecast move to another of six places every four minutes, drifting a few pixels each minute in between. Photos slowly zoom while they show, towards another point every 30 seconds, also when only one photo is on. Switch it off only for a screen that can't burn in |
 | Brightness | *Maximum*: the brightest the screen ever gets. *Automatic*: follows the room's light. With Automatic off, a slider sets the level. Neither goes above Maximum |
-| Brightness button on the wall screen | Off by default. Shows the light popup's brightness button at the bottom right of the wall screen. Tapping it opens the same slider and doesn't close the wall screen. What you set holds until presence next changes, and never goes above Maximum |
+| Brightness button on the wall screen | Off by default. Shows the light popup's brightness button at the bottom right of the wall screen. Tapping it opens the same slider and doesn't close the wall screen. What you set holds until presence changes, night or day comes, the room's light changes clearly, or 30 minutes pass, and never goes above Maximum. The slider closes by itself after 5 seconds without a touch |
 | Home Assistant app | Which device in the Home Assistant app this is. Needed to set the screen's real brightness, and on Android to read its light sensor. With *None*, the page only darkens itself |
 | Presence | Off by default. Uses the device's front camera to tell whether someone is close, somewhere in the room, or nobody is there. See below |
 | Turn off after | With Presence on: how long nobody has to be there before the screen goes black: 5, 10, 15, 30 or 60 minutes |
@@ -67,9 +67,9 @@ A tap on the wall screen closes it and shows the dashboard. A door call closes i
 
 How bright the screen is depends on the room and on who is there:
 
-- **Someone close** (or Presence off): the Automatic level, or the level you set, never above Maximum.
+- **Someone close** (or Presence off, or someone has touched the screen within *Turn off after*): the Automatic level, or the level you set, never above Maximum.
 - **Someone in the room but not close**: a dimmer level that still follows the room's light.
-- **Nobody** for *Turn off after*: a black screen at the lowest brightness. This also covers the dashboard; a tap on the black screen only wakes it and doesn't press what's underneath. The screen isn't really turned off, because the camera has to keep watching for someone coming back.
+- **Nobody** for *Turn off after*: a black screen at the lowest brightness. This also covers the dashboard; a tap or a long press on the black screen only wakes it and doesn't press what's underneath. The screen isn't really turned off, because the camera has to keep watching for someone coming back.
 
 Automatic reads the room's light from the Android app's light sensor; on an iPad or a phone without one, from the camera while Presence is on (a rough reading), otherwise from the sun (day, dusk or night).
 
@@ -85,14 +85,14 @@ Without calibration, a face that fills about an eighth of the camera's width cou
 
 To cover another angle, calibrate again from there: each calibration adds to the angles already covered. Tap the screen to cancel. *Clear calibration* goes back to the default.
 
-Someone with their back to the device is noticed only by moving, and counts as in the room, not close. If the camera can't be used (no permission, no camera, the app doesn't allow it, or the dashboard isn't on screen), the device's page says why under Presence. Brightness then follows the light sensor or the sun, and the screen never goes black for lack of a camera.
+Someone with their back to the device is noticed only by moving, and counts as in the room, not close. If the camera can't be used (no permission, no camera, the app doesn't allow it, or the dashboard isn't on screen), the device's page says why under Presence. A camera that stopped (for example while the app was in the background) is tried again every 30 seconds. Brightness then follows the light sensor or the sun, and the screen never goes black for lack of a camera.
 
 ### Setting up a wall device
 
 - Use the **Home Assistant app** on the device, and pick it under *Home Assistant app* on the device's page.
 - Give the app **one address** for Home Assistant. The dashboard keeps the device's identity per address, so the same device reached at two addresses would be listed twice.
 - **Android**: make sure the app's light sensor is turned on in the app's sensor settings, so Automatic can read the room. While wall mode is on, Home Control turns off Android's own automatic brightness and keeps the screen on; it gives both back when you switch wall mode off. Keep the app open on the dashboard: Android keeps the screen on only while the app's page is in front.
-- **iPad**: turn off the screen's own automatic turn-off (Auto-Lock: Never), turn on Guided Access, and in the app's kiosk settings keep *Accept kiosk remote commands* on. The app only takes brightness commands while it's open in front, which Guided Access ensures.
+- **iPad**: turn off the screen's own automatic turn-off (Auto-Lock: Never), turn on Guided Access, and in the app's kiosk settings keep *Accept kiosk remote commands* on. The app only takes brightness commands while it's open in front, which Guided Access ensures. When you switch wall mode off, remove the device or change its app, Home Control sets the iPad back to its Maximum.
 - The first time Presence starts, the app asks for the camera. If it's refused, allow the camera for the Home Assistant app in the device's settings.
 
 ## Colours and shape
