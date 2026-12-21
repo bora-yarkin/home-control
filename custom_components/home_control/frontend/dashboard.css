@@ -451,14 +451,66 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:0}
 body.light .scrim{background:rgba(20,30,50,.35)}
 body.light .hbar.z,body.light .hdot{background:rgba(20,24,31,.1);border-color:rgba(20,24,31,.16)}
 body.wallnight::after{content:"";position:fixed;inset:0;background:rgba(0,0,0,.42);pointer-events:none;z-index:110}
-.wall{position:fixed;inset:0;z-index:130;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden}
+/* Wall mode (decision D-79): one full-screen layer, black wherever no photo or sky is drawn. Text and icons take one colour, --wall-ink (white, or the
+   screen protection's grey that wallscreens.js sets), the photos at most --wall-photo; the secondary lines are fainter, never brighter. */
+.wall{position:fixed;inset:0;z-index:130;background:#000;--wall-ink:#fff;--wall-photo:.55;--ink:var(--wall-ink);--ink2:var(--wall-ink);--f-line:rgba(255,255,255,.08);--f-line2:rgba(255,255,255,.14);color:var(--wall-ink);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.wall [hidden]{display:none!important}
 .wall img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1.5s}
-.wall img.in{opacity:.55}
+.wall img.in{opacity:var(--wall-photo)}
+.wall-ph img.in.out{opacity:0}
+/* with screen protection each photo zooms slowly towards one of four points while it shows */
+.wall-protect .wall-ph img.in{transform:scale(1.08);transition:opacity 1.5s,transform 30s linear}
 .wall-c{position:relative;text-align:center;transition:transform 2s;text-shadow:0 2px 20px rgba(0,0,0,.6)}
-.wall-t{font-size:min(26vw,190px);font-weight:200;line-height:1;font-variant-numeric:tabular-nums}
-.wall-d{font-size:min(5vw,28px);color:#d6d2cb;margin-top:6px}
-.wall-w{font-size:min(4.4vw,22px);color:#bdb8b0;margin-top:14px}
+.wall-t{font-size:min(24vmin,190px);font-weight:200;line-height:1;font-variant-numeric:tabular-nums}
+.wall-d{font-size:clamp(15px,3.6vmin,28px);opacity:.85;margin-top:6px}
+.wall-w{font-size:clamp(14px,3vmin,22px);opacity:.75;margin-top:14px}
 .wall.dim{filter:brightness(.4)}
+/* the content block stands at a spot of the stage (wallscreens.js sets left, top and the translate that takes its own size off), gliding 3 s between spots;
+   the stage keeps more than the 12 px drift from the edges */
+.wall-stage{position:absolute;z-index:1;top:calc(max(28px,4vmin) + var(--sat));bottom:calc(max(28px,4vmin) + var(--sab));left:max(28px,4vmin);right:max(28px,4vmin)}
+.wall-stage>.wall-c{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max-content;max-width:100%;transition:left 3s ease-in-out,top 3s ease-in-out,transform 3s ease-in-out}
+.wall-ph{position:absolute;inset:0;z-index:0;overflow:hidden}
+/* the Weather screen: the live sky across the screen (darkened by wallscreens.js), what settles on the cards above everything, the clock and now on
+   one side and the next hours and days on the other */
+.wall-sky{position:absolute;inset:0;z-index:0;opacity:0;transition:opacity 1s;pointer-events:none}
+.wall-sky.on{opacity:1}
+.wall-sky canvas,.wall-front canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.wall-sky::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,var(--scrim,.2))}
+.wall-front{position:absolute;inset:0;z-index:2;pointer-events:none}
+.wall-weather .wall-stage>.wall-c{width:min(100%,1040px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);column-gap:clamp(20px,4vmin,48px);align-items:center;text-align:left}
+.wall-weather .wall-t{font-size:min(17vmin,150px)}
+.wall-now{display:flex;align-items:center;gap:12px;margin-top:clamp(10px,2.4vmin,20px)}
+.wall-now .wxnt{flex:none}
+.wall-now .wxnt b{font-size:clamp(30px,6vmin,52px);font-weight:300}
+.wall .wxic{background:none;border:0;color:var(--wall-ink)}
+.wall-now>.wxic{width:clamp(44px,9vmin,72px);height:clamp(44px,9vmin,72px)}
+.wall-now>.wxic svg{width:80%;height:80%}
+.wall-fx{display:flex;flex-direction:column;gap:var(--sp);min-width:0}
+.wall-card{background:rgba(0,0,0,.38);border-radius:var(--r-row)}
+.wall-hours{display:flex;gap:2px;padding:10px 6px;overflow:hidden}
+.wall .wxh{flex:1 1 0;min-width:0}
+.wall-days{padding:2px 14px}
+.wall .wxday{min-height:clamp(36px,5.4vmin,46px)}
+.wall .wxhp{color:var(--wall-ink);opacity:.8}
+.wall .wxbar{background:rgba(255,255,255,.1)}
+.wall .wxbar i{background:var(--wall-ink);opacity:.6}
+/* the Photos + clock screens: a smaller clock in a corner; with the forecast, a strip of now and the next days beside it */
+.wall-photos_clock .wall-c,.wall-photos_clock_forecast .wall-c{text-align:left}
+.wall-photos_clock .wall-t,.wall-photos_clock_forecast .wall-t{font-size:min(13vmin,110px)}
+.wall-photos_clock_forecast .wall-stage>.wall-c{display:flex;align-items:center;gap:clamp(14px,3vmin,32px)}
+.wall-fc{display:flex;gap:4px;padding:8px 10px;text-shadow:none}
+.wall-fd{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:52px;font-size:var(--fs-s)}
+.wall-fd b{font-size:var(--fs-l);font-weight:500;font-variant-numeric:tabular-nums}
+.wall-fd .wxic{width:28px;height:28px}
+.wall-fd .wxic svg{width:22px;height:22px}
+.wall-fnow{padding-right:8px;margin-right:4px;border-right:1px solid var(--f-line2)}
+.wall-lo{opacity:.7}
+/* a phone, or any screen standing upright: the Weather screen in one column, the forecast strip under the clock; a phone shows fewer hours */
+@media (max-width:600px),(orientation:portrait){.wall-weather .wall-stage>.wall-c{grid-template-columns:minmax(0,1fr);row-gap:clamp(12px,2.4vmin,20px);width:min(100%,560px)}.wall-weather .wall-t{font-size:min(20vmin,150px)}.wall-photos_clock_forecast .wall-stage>.wall-c{flex-direction:column;align-items:flex-start}}
+@media (max-width:600px){.wall .wxh:nth-child(n+7){display:none}}
+/* a phone lying on its side: three days, so the days fit the height */
+@media (max-height:500px){.wall-weather .wxday:nth-child(n+4){display:none}}
+@media (prefers-reduced-motion:reduce){.wall-stage>.wall-c{transition:none}.wall-protect .wall-ph img.in{transform:none}}
 .inert{pointer-events:none}
 .dial{border-radius:var(--r-xl);padding:14px 10px 6px;margin:0 0 12px;text-align:center}
 .dial svg{width:100%;max-width:260px;display:block;margin:0 auto;touch-action:none;user-select:none}
@@ -1331,3 +1383,7 @@ body.hcomp .hdr .hstin{padding-top:8px}
 .hdr:has(.hsky.on) .title{font-weight:700}
 .hdr:has(.hsky.on) #dt{font-weight:500}
 .hdr:has(.hsky.on) .eyebrow{font-weight:600}
+.wallcal{position:fixed;inset:0;z-index:140;background:#000;color:#9a9a9a;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;-webkit-user-select:none;user-select:none}
+.wallcal-n{font-size:min(40vw,40vh,320px);font-weight:200;line-height:1;font-variant-numeric:tabular-nums;color:#d6d2cb;min-height:1em}
+.wallcal-t{font-size:min(6vw,32px);line-height:1.3;margin-top:16px;max-width:24ch;color:#d6d2cb}
+.wallcal-h{position:absolute;left:0;right:0;bottom:max(24px,env(safe-area-inset-bottom));font-size:min(4vw,16px);color:#6e6e6e}
