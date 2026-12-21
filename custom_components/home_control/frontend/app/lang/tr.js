@@ -1,6 +1,19 @@
 /* Turkish. One key for each text of app/strings.js (a test checks that none is missing and that every {place} is kept). */
 
 LANGS["tr"] = {
+  "wallcal_start": "Başlaması gereken yere gidin",
+  "wallcal_walk": "Cihaza doğru yavaşça yürüyün",
+  "wallcal_done": "Kalibrasyon tamamlandı",
+  "wallcal_no_face": "Yüz görülmedi. Önceki kalibrasyon korunuyor.",
+  "wallcal_tap_cancel": "İptal etmek için dokunun",
+  "presence_cam_unsupported": "Bu tarayıcı panonun kamera kullanmasına izin vermiyor",
+  "presence_cam_denied": "Pano için kameraya izin verilmedi",
+  "presence_cam_none": "Kamera bulunamadı",
+  "presence_cam_load": "Yüz bulucu yüklenemedi",
+  "presence_cam_ended": "Kamera durdu",
+  "presence_cam_paused": "Pano ekranda değilken kamera duraklatılır",
+  "presence_cam_failed": "Kamera başlatılamadı",
+  "backup_part_wall": "duvar cihazları",
   "vacap_names": "Gösterilen adlar",
   "vacap_no_select": "Seçim varlığını kullanma",
   "vacap_offers": "Şu anki seçenekler: {x}",

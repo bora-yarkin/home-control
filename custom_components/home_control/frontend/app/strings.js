@@ -1,6 +1,19 @@
 /* Text shown to the user: the English strings and the lookup function _T(). */
 
 var EN = {
+  "wallcal_start": "Go to where it should start",
+  "wallcal_walk": "Walk slowly towards the device",
+  "wallcal_done": "Calibration done",
+  "wallcal_no_face": "No face was seen. The earlier calibration is kept.",
+  "wallcal_tap_cancel": "Tap to cancel",
+  "presence_cam_unsupported": "This browser does not let the dashboard use a camera",
+  "presence_cam_denied": "The camera is not allowed for the dashboard",
+  "presence_cam_none": "No camera was found",
+  "presence_cam_load": "The face finder could not be loaded",
+  "presence_cam_ended": "The camera stopped",
+  "presence_cam_paused": "The camera is paused while the dashboard is not on screen",
+  "presence_cam_failed": "The camera could not be started",
+  "backup_part_wall": "wall devices",
   "vacap_names": "Names shown",
   "vacap_no_select": "Stop using the select",
   "vacap_offers": "Choices now: {x}",

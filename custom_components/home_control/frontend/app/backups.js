@@ -1,7 +1,7 @@
 /* Backups: the file a backup is saved as, and restoring from it. docs/manual/backup.md says what is in one. */
 
 /* A backup is {app, version, exported, data, extras}. `data` is the shared dashboard. `extras` is what the dashboard keeps elsewhere: the administrator's own appearance, this
-   device's settings, the pictures of image remotes, the published scenes, the TV Home keys and the imported effect files. A part that is not there is left as it is on restore. */
+   device's settings, the pictures of image remotes, the published scenes, the TV Home keys, the imported effect files and the wall devices. A part that is not there is left as it is on restore. */
 var BACKUP_APP = "dashboard",
   BACKUP_VERSION = 1,
   BACKUP_MAX = 60 * 1024 * 1024,
@@ -34,6 +34,18 @@ function backupDataUrl(url) {
       return r.blob();
     })
     .then(blobDataUrl);
+}
+
+/* The wall devices as a backup holds them: id, name, kind, os_hint and settings (calibration included). A secret or its hash is never kept, on export or
+   on restore; the integration keeps each existing device's own secret, and a device that is not in the list registers again (D-79). */
+function backupWallDevices(list) {
+  return (Array.isArray(list) ? list : [])
+    .filter(function (d) {
+      return d && typeof d === "object" && typeof d.id === "string";
+    })
+    .map(function (d) {
+      return { id: d.id, name: d.name, kind: d.kind, os_hint: d.os_hint, settings: d.settings && typeof d.settings === "object" ? d.settings : {} };
+    });
 }
 
 /* Gathers what is kept outside the shared dashboard. A part that cannot be read is named in `missing`; the backup is made without it. */
@@ -81,6 +93,11 @@ function backupExtras() {
   });
   part("effects", "backup_part_effects", function () {
     return HA.effects.exportFiles();
+  });
+  part("wall", "backup_part_wall", function () {
+    return HA.wall.devices().then(function (r) {
+      return backupWallDevices(r && r.devices);
+    });
   });
   return Promise.all(jobs).then(function () {
     return { extras: extras, missing: missing };
@@ -305,6 +322,10 @@ function backupOutside(extras, problems) {
             )
         );
       });
+    });
+  if (Array.isArray(extras.wall))
+    step("backup_part_wall", function () {
+      return HA.wall.restore(backupWallDevices(extras.wall));
     });
   (Array.isArray(extras.effects) ? extras.effects.slice(0, 12) : []).forEach(function (file) {
     step("backup_part_effects", function () {

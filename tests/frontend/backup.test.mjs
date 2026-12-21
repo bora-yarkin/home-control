@@ -20,6 +20,17 @@ const store = (extra) => ({
   ...extra,
 });
 
+const CALIB = { min: 0.1, x0: 0.2, x1: 0.6, y0: 0.1, y1: 0.9, at: "2026-12-20" };
+const WALL_SETTINGS = { on: true, idle: 300, screen: "photos_clock", protect: true, max: 70, calib: CALIB };
+const WALL_DEVICES = [
+  { id: "a1b2c3d4e5f6a7b8", name: "Hall tablet", kind: "tablet", os_hint: "android", last_seen: "2026-12-21T08:00:00Z", settings: WALL_SETTINGS, secret: "s3cret", secret_hash: "f".repeat(64) },
+  { id: "0011223344556677", name: "Kitchen", kind: "browser", os_hint: "other", last_seen: "", settings: { on: false } },
+];
+const WALL_KEPT = [
+  { id: "a1b2c3d4e5f6a7b8", name: "Hall tablet", kind: "tablet", os_hint: "android", settings: WALL_SETTINGS },
+  { id: "0011223344556677", name: "Kitchen", kind: "browser", os_hint: "other", settings: { on: false } },
+];
+
 function world(over = {}) {
   const log = [];
   const local = new Map(Object.entries(over.local || {}));
@@ -75,6 +86,7 @@ function world(over = {}) {
     },
     effects: { exportFiles: () => Promise.resolve([{ schema: 1 }]), importFile: (f) => note("effect", f.schema).then(() => ({ ok: true })) },
     remotePictures: { upload: () => note("upload").then(() => NEW_PIC) },
+    wall: { devices: () => Promise.resolve({ devices: plain(WALL_DEVICES) }), restore: (devices) => note("wall", plain(devices)) },
   };
   vm.runInContext(read("backups.js"), ctx);
   ctx.log = log;
@@ -164,5 +176,43 @@ test("a part that cannot be restored is named and the rest still is", async () =
   w.HA.sharing.publish = () => Promise.reject(new Error("no such scene"));
   const problems = await w.backupApply(w.backupRead(file(store(), { published: ["x"], effects: [{ schema: 1 }] })));
   assert.deepEqual(plain(problems), ["backup_part_published"]);
+  assert.ok(w.log.some((x) => x[0] === "effect"));
+});
+
+test("a backup holds the wall devices and their settings, and never a secret", async () => {
+  const w = world();
+  const { extras, missing } = await w.backupExtras();
+  assert.deepEqual(plain(missing), []);
+  assert.deepEqual(plain(extras.wall), WALL_KEPT, "id, name, kind, os_hint and settings, calibration included");
+  const text = w.exportJSON(extras);
+  assert.equal(/secret/.test(text), false, "neither a secret nor its hash is written to the file");
+});
+
+test("wall devices that cannot be read are named, and the backup is made without them", async () => {
+  const w = world();
+  w.HA.wall.devices = () => Promise.reject(new Error("old integration"));
+  const { extras, missing } = await w.backupExtras();
+  assert.deepEqual(plain(missing), ["backup_part_wall"]);
+  assert.equal("wall" in extras, false);
+});
+
+test("a restore gives the wall devices back, without any secret the file holds", async () => {
+  const w = world();
+  const problems = await w.backupApply(w.backupRead(file(store(), { wall: plain(WALL_DEVICES) })));
+  assert.deepEqual(plain(problems), []);
+  assert.deepEqual(w.log.filter((x) => x[0] === "wall").map((x) => x[1]), [WALL_KEPT]);
+});
+
+test("a backup without wall devices leaves them as they are", async () => {
+  const w = world();
+  await w.backupApply(w.backupRead(file(store(), { published: [] })));
+  assert.equal(w.log.some((x) => x[0] === "wall"), false);
+});
+
+test("wall devices that cannot be restored are named and the rest still is", async () => {
+  const w = world();
+  w.HA.wall.restore = () => Promise.reject(new Error("not an administrator"));
+  const problems = await w.backupApply(w.backupRead(file(store(), { wall: plain(WALL_DEVICES), effects: [{ schema: 1 }] })));
+  assert.deepEqual(plain(problems), ["backup_part_wall"]);
   assert.ok(w.log.some((x) => x[0] === "effect"));
 });
