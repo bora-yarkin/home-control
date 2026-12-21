@@ -4,6 +4,26 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+Wall mode for each wall device: five screens, screen protection for OLED screens, brightness that follows the room and whoever is there, and presence from the device's own camera (decision D-79).
+
+**After updating, wall mode is off on every device.** Switch it on again on each wall device, from that device: Settings → Wall mode → This device. Its first settings come from your account's earlier wall choices.
+
+### Changed
+
+- **Wall mode is set per device, not per account.** One account can be signed in on two wall tablets and a phone that never shows wall mode. Settings → Wall mode lists This device first, then the other wall devices with when they were last seen; tap one to change its settings. Any device can change its own settings, whoever is signed in; an administrator can change or remove any wall device from any device, a phone or the Home Assistant website included, and the change reaches the device at once. A device is listed only once wall mode has been switched on on it.
+- **Screen protection on every screen**, on by default: the background is black wherever nothing is drawn, text and icons are grey (greyer at night), photos and the sky are dimmed, and the clock and forecast move to another of six places every four minutes and drift a few pixels each minute in between. It can be switched off per device, for an LCD.
+
+### Added
+
+- **Five wall screens**: *Clock*; *Weather*, the weather popup's live sky across the whole screen with a large clock, now, the next hours and the next days; *Photos*; *Photos + clock*; *Photos + clock + forecast*. A Photos screen without photos switched on shows the Clock; each device can pick its weather entity.
+- **Brightness for a wall device**: *Automatic* follows the room's light (the Android app's light sensor, else the camera while presence is on, else the sun), or a level you set; *Maximum* caps both, so a dark room never gets a full-brightness screen. With the device's Home Assistant app linked on its page, Home Control sets the device's real brightness; without it, the page darkens itself. On Android, while wall mode is on, Home Control turns off Android's own automatic brightness and keeps the screen on, and gives both back when wall mode is switched off. On the iPad it uses the app's kiosk brightness command.
+- **A brightness button on the wall screen** (off unless switched on): the light popup's brightness button and slider at the bottom right, moving a little within the corner. A tap on it does not close the wall screen; the brightness set holds until presence next changes, never above Maximum.
+- **Presence** (off unless switched on): the device's front camera, read on the device, tells whether someone is close, somewhere in the room or nobody is there. Close gives the full level, someone further away a dimmer one that still follows the room, and nobody for *Turn off after* (5 to 60 minutes) a black screen, over the dashboard too; a tap on it only wakes it. While someone is close the wall screen does not come over the dashboard. *Calibrate*, on the device itself: a big 10-second countdown to go where it should start, then 10 seconds walking slowly towards the device; walking again from another angle adds that angle. No picture is kept, sent or shown, and nothing about presence goes to Home Assistant. Without a camera, or when the app does not allow it, the device's page says why and the screen never goes black.
+- **Backups hold the wall devices** and their settings, calibrations included (never a device's secret).
+- **pico.js** (face finder, MIT, by Nenad Markuš) and its face cascade are included in `frontend/vendor/` with their licence (`vendor/pico-LICENSE`), loaded only on a device with presence on.
+
+Not yet tried on a real device: the camera inside the Home Assistant apps, the light sensor, the brightness commands and how far away the face finder counts someone as close.
+
 ## [0.54.0] - 2026-12-19
 
 Scenes bring their effect, several colours for an effect, one Effects row per group, and remote buttons that show a switch's state.
