@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+## [0.55.0] - 2026-12-21
+
 Wall mode for each wall device: five screens, screen protection for OLED screens, brightness that follows the room and whoever is there, and presence from the device's own camera (decision D-79).
 
 **After updating, wall mode is off on every device.** Switch it on again on each wall device, from that device: Settings → Wall mode → This device. Its first settings come from your account's earlier wall choices.
