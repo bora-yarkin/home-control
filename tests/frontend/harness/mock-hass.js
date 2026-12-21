@@ -215,6 +215,11 @@ export function makeHass(query, home = null) {
   }
   const groups = {};
   const stored = { user: {}, system: {} };
+  /* The wall devices (decision D-79), in memory only: what home_control/wall_* answer, and the subscription that sends the list on every change. */
+  const wall = { devices: [], subs: new Set(), issued: new Set() };
+  const wallList = () => ({ devices: wall.devices.map((d) => ({ ...d, settings: { ...d.settings } })) });
+  const wallPush = () => wall.subs.forEach((cb) => cb(wallList()));
+  const wallFind = (id) => wall.devices.find((d) => d.id === id);
   /* the chosen language outlives the reload that applies it, as an account's would */
   const kept = sessionStorage.getItem("harness_language");
   if (kept !== null) stored.user.home_control_language = kept;
@@ -370,6 +375,11 @@ export function makeHass(query, home = null) {
       /* a template is answered with its text, {{ states('x') }} filled in */
       if (msg.type === "render_template") setTimeout(() => callback(/\{%\s*bad/.test(msg.template) ? { error: "TemplateSyntaxError", level: "ERROR" } : { result: msg.template.replace(/\{\{\s*states\('([^']+)'\)\s*\}\}/g, (all, id) => (states[id] ? states[id].state : "unknown")) }), 20);
       if (msg.type.startsWith("frontend/subscribe_")) callback({ value: stored[msg.type.includes("system") ? "system" : "user"][msg.key] });
+      if (msg.type === "home_control/wall_subscribe") {
+        wall.subs.add(callback);
+        setTimeout(() => wall.subs.has(callback) && callback(wallList()), 0);
+        return Promise.resolve(() => wall.subs.delete(callback));
+      }
       if (msg.type === "weather/subscribe_forecast") {
         if (!states[msg.entity_id] || !msg.entity_id.startsWith("weather.")) return Promise.reject({ code: "invalid_entity_id", message: "Weather entity not found" });
         const sub = { msg, callback };
@@ -407,6 +417,26 @@ export function makeHass(query, home = null) {
         case "home_control/effects": return home && home.effects ? Promise.resolve(home.effects) : effectSources().then((sources) => ({ sources }));
         case "home_control/plugins": return home && home.plugins ? Promise.resolve(home.plugins) : Promise.resolve({ plugins: withSync ? [{ id: "hue_plus", name: "Hue Plus", menu: "/home_control_static/hueplus.js", version: "harness" }] : [] });
         case "home_control/effects_import": return importEffects(msg.content);
+        case "home_control/wall_devices": return Promise.resolve(wallList());
+        case "home_control/wall_register": {
+          let d = wallFind(msg.device_id);
+          if (!d) wall.devices.push((d = { id: msg.device_id, name: msg.name, kind: msg.kind, os_hint: msg.os_hint, settings: { ...(msg.seed || {}), on: false } }));
+          d.last_seen = new Date().toISOString();
+          const fresh = !wall.issued.has(d.id);
+          wall.issued.add(d.id);
+          wallPush();
+          return Promise.resolve(fresh ? { secret: "harness-secret" } : {});
+        }
+        case "home_control/wall_set": {
+          const d = wallFind(msg.device_id);
+          if (!d) return Promise.reject({ code: "not_found", message: "No such wall device" });
+          if (msg.name) d.name = msg.name;
+          if (msg.settings) d.settings = { ...d.settings, ...msg.settings };
+          wallPush();
+          return Promise.resolve({ device: wallList().devices.find((x) => x.id === d.id) });
+        }
+        case "home_control/wall_remove": wall.devices = wall.devices.filter((d) => d.id !== msg.device_id); wallPush(); return Promise.resolve({});
+        case "home_control/wall_restore": wall.devices = (msg.devices || []).map((d) => ({ ...d })); wallPush(); return Promise.resolve(wallList());
         // Sharing scenes (the Siri and HomeKit page): a HomeKit Bridge whose list the page changes, and the entities of published live scenes.
         case "home_control/published": return Promise.resolve({ scenes: { ...sharing.published } });
         case "home_control/publish": {
@@ -487,6 +517,8 @@ export function makeHass(query, home = null) {
     services: {
       light: { turn_on: {}, turn_off: {} }, switch: { turn_on: {}, turn_off: {} }, select: { select_option: {} },
       number: { set_value: {} }, button: { press: {} }, scene: { turn_on: {} },  update: { install: {} },
+      /* the Home Assistant app on an invented wall tablet: wall mode's brightness commands go to it (and are recorded in __calls) */
+      notify: { mobile_app_harness_tablet: {} },
       ...(withSync ? { hue_plus: Object.fromEntries(["get_resources", "set_effect", "set_style", "configure_light", "timed_effect", "signal", "create_routine", "configure_button", "set_streaming_end_state", "stream_colors", "stop_streaming", "trigger_automation", "set_motion_area", "create_motion_area", "set_motion_area_lights", "delete_motion_area", "update_routine", "update_automation", "delete_automation", "set_auto_update", "check_for_update", "install_bridge_update", "set_zigbee_channel", "search_for_devices", "remove_matter_fabric", "revoke_app", "update_entertainment_area", "import_hue_scene", "create_scene", "update_scene", "delete_scene", "create_daily_smart_scene", "set_name"].map((s) => [s, {}])) } : {}),
       home_control: Object.fromEntries(["scene_start", "scene_update", "scene_freeze", "scene_play", "scene_stop", "scene_save", "scene_delete", "area_save", "area_delete", "locate_light", "get_library"].map((s) => [s, {}])),
     },

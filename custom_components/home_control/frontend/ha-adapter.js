@@ -491,6 +491,8 @@ window.HA={
  ready:function(){return ready},
  registriesLoaded:function(){return registriesLoaded},
  hass:function(){return hass?facade:null},
+ /* A service call made from the page itself, such as wall mode's commands to this device's Home Assistant app (decision D-79). */
+ callService:function(domain,service,data){return hass.callService(domain,service,data)},
  onConnection:onConnection,
  isTransportError:isTransportError,
  data:data,

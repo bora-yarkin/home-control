@@ -450,7 +450,6 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:0}
 /* Light theme */
 body.light .scrim{background:rgba(20,30,50,.35)}
 body.light .hbar.z,body.light .hdot{background:rgba(20,24,31,.1);border-color:rgba(20,24,31,.16)}
-body.wallnight::after{content:"";position:fixed;inset:0;background:rgba(0,0,0,.42);pointer-events:none;z-index:110}
 /* Wall mode (decision D-79): one full-screen layer, black wherever no photo or sky is drawn. Text and icons take one colour, --wall-ink (white, or the
    screen protection's grey that wallscreens.js sets), the photos at most --wall-photo; the secondary lines are fainter, never brighter. */
 .wall{position:fixed;inset:0;z-index:130;background:#000;--wall-ink:#fff;--wall-photo:.55;--ink:var(--wall-ink);--ink2:var(--wall-ink);--f-line:rgba(255,255,255,.08);--f-line2:rgba(255,255,255,.14);color:var(--wall-ink);display:flex;align-items:center;justify-content:center;overflow:hidden}
@@ -464,7 +463,9 @@ body.wallnight::after{content:"";position:fixed;inset:0;background:rgba(0,0,0,.4
 .wall-t{font-size:min(24vmin,190px);font-weight:200;line-height:1;font-variant-numeric:tabular-nums}
 .wall-d{font-size:clamp(15px,3.6vmin,28px);opacity:.85;margin-top:6px}
 .wall-w{font-size:clamp(14px,3vmin,22px);opacity:.75;margin-top:14px}
-.wall.dim{filter:brightness(.4)}
+/* the brightness button of the light popup at the bottom right of the wall screen (wall.js moves it a little with screen protection); black, as the screen */
+.wall-bri{position:absolute;z-index:3;right:calc(max(20px,3vmin) + var(--sar,0px));bottom:calc(max(20px,3vmin) + var(--sab,0px));transition:transform 3s ease-in-out}
+.wall-bri .lp-bri-btn{background:#000}
 /* the content block stands at a spot of the stage (wallscreens.js sets left, top and the translate that takes its own size off), gliding 3 s between spots;
    the stage keeps more than the 12 px drift from the edges */
 .wall-stage{position:absolute;z-index:1;top:calc(max(28px,4vmin) + var(--sat));bottom:calc(max(28px,4vmin) + var(--sab));left:max(28px,4vmin);right:max(28px,4vmin)}
@@ -510,7 +511,11 @@ body.wallnight::after{content:"";position:fixed;inset:0;background:rgba(0,0,0,.4
 @media (max-width:600px){.wall .wxh:nth-child(n+7){display:none}}
 /* a phone lying on its side: three days, so the days fit the height */
 @media (max-height:500px){.wall-weather .wxday:nth-child(n+4){display:none}}
-@media (prefers-reduced-motion:reduce){.wall-stage>.wall-c{transition:none}.wall-protect .wall-ph img.in{transform:none}}
+/* wall mode darkens the whole page by its level (over the wall screen and the dashboard alike, under the calibration screen); at level 0 it is black and
+   takes the tap that wakes it */
+.walldark{position:fixed;inset:0;z-index:135;background:#000;opacity:0;pointer-events:none;transition:opacity .6s}
+.walldark.black{pointer-events:auto}
+@media (prefers-reduced-motion:reduce){.wall-stage>.wall-c,.wall-bri,.walldark{transition:none}.wall-protect .wall-ph img.in{transform:none}}
 .inert{pointer-events:none}
 .dial{border-radius:var(--r-xl);padding:14px 10px 6px;margin:0 0 12px;text-align:center}
 .dial svg{width:100%;max-width:260px;display:block;margin:0 auto;touch-action:none;user-select:none}
