@@ -289,9 +289,25 @@ test("the presence rows show only while presence is on; Calibrate keeps the earl
   const after = names();
   const at = after.indexOf("wall_presence");
   assert.deepEqual(after.slice(at, at + 4), ["wall_presence", "wall_off_after", "wall_calibrate", "wall_not_calibrated"], "no calibration: nothing to clear");
-  p.named(p.devicePage(ME).rows(), "wall_off_after").o.pick("1800");
+  /* Turn off after: a slider of whole minutes from 1 to 60, saved in seconds when the finger lets go (owner, 2026-12-21) */
+  const offAfter = p.named(p.devicePage(ME).rows(), "wall_off_after");
+  assert.equal(offAfter.kind, "slider");
+  assert.deepEqual([offAfter.o.min, offAfter.o.max, offAfter.o.step], [1, 60, 1]);
+  assert.equal(offAfter.o.get(), 10, "the default 600 s shows as 10 minutes");
+  assert.equal(offAfter.o.fmt(7), 'minutes_short{"n":7}');
+  assert.equal(offAfter.o.live, undefined, "nothing is saved while the finger moves");
+  const before = p.log.sets.length;
+  offAfter.o.commit(7);
   await settle();
-  assert.deepEqual(p.log.sets.at(-1).patch, { settings: { off_after: 1800 } });
+  assert.equal(p.log.sets.length, before + 1);
+  assert.deepEqual(p.log.sets.at(-1).patch, { settings: { off_after: 420 } });
+  assert.equal(p.named(p.devicePage(ME).rows(), "wall_off_after").o.get(), 7);
+  offAfter.o.commit(1);
+  await settle();
+  assert.deepEqual(p.log.sets.at(-1).patch, { settings: { off_after: 60 } });
+  offAfter.o.commit(60);
+  await settle();
+  assert.deepEqual(p.log.sets.at(-1).patch, { settings: { off_after: 3600 } });
 
   p.log.sets.length = 0;
   p.named(p.devicePage(ME).rows(), "wall_calibrate").o.tap();

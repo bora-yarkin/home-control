@@ -63,9 +63,9 @@ _CHOICES: dict[str, tuple[Any, ...]] = {
     "idle": (60, 120, 300, 600),
     "screen": SCREENS,
     "os": ("", "android", "ios"),
-    "off_after": (300, 600, 900, 1800, 3600),
 }
 _RANGES = {"max": (5, 100), "level": (1, 100)}
+_MINUTES = {"off_after": (1, 60)}  # whole minutes from low to high, kept in seconds
 _PATTERNS = {"app": _NOTIFY, "light": _SENSOR, "weather": _WEATHER}
 
 
@@ -102,6 +102,9 @@ def clean_settings(value: Any) -> dict[str, Any]:
             out[key] = given[key]
     for key, (low, high) in _RANGES.items():
         if _is_int(given.get(key)) and low <= given[key] <= high:
+            out[key] = given[key]
+    for key, (low, high) in _MINUTES.items():
+        if _is_int(given.get(key)) and given[key] % 60 == 0 and low * 60 <= given[key] <= high * 60:
             out[key] = given[key]
     for key, pattern in _PATTERNS.items():
         if isinstance(given.get(key), str) and pattern.match(given[key]):

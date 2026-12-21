@@ -13,7 +13,6 @@ var PRESENCE_W = 160,
   PRESENCE_DOWN_MS = 5000 /* close stays close this long after the close face was last counted */,
   PRESENCE_CLOSE = 0.125 /* close without a calibration: a face at least this share of the frame's width */,
   PRESENCE_MARGIN = 0.05 /* a calibration's range of face centres is widened by this when a face is checked */,
-  PRESENCE_OFF_AFTER = [300, 600, 900, 1800, 3600],
   CALIB_COUNT_S = 10 /* the countdown before recording, in seconds ... */,
   CALIB_RECORD_S = 10 /* ... and the recording */,
   CALIB_START_MS = 2000 /* the starting spot's size is read from the first 2 s that saw faces */;
@@ -51,7 +50,8 @@ function presenceClose(face, calib) {
 function presenceState(prevState, obs, now, settings) {
   var st = prevState || { state: "room", since: now, faceHits: [] };
   var calib = (settings && settings.calib) || null,
-    offMs = (PRESENCE_OFF_AFTER.indexOf(settings && settings.off_after) >= 0 ? settings.off_after : 600) * 1000;
+    off = settings && settings.off_after,
+    offMs = (typeof off === "number" && off % 60 === 0 && off >= 60 && off <= 3600 ? off : 600) * 1000; /* a whole minute from 1 to 60 */
   var faces = (obs && obs.faces) || [],
     hit = 0;
   for (var i = 0; i < faces.length; i++) {

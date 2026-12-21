@@ -69,6 +69,14 @@ def test_settings_are_cleaned_to_the_table():
     assert wall.clean_settings({"level": True})["level"] == 60  # a bool is not a number here
 
 
+def test_off_after_is_any_whole_minute_from_1_to_60():
+    """Turn off after this long without anyone: a slider from 1 to 60 minutes, kept in seconds (owner, 2026-12-21)."""
+    for seconds in (60, 120, 420, 600, 1800, 3540, 3600):
+        assert wall.clean_settings({"off_after": seconds})["off_after"] == seconds
+    for wrong in (0, 30, 90, 599, 3660, 7200, -60, 600.0, 600.5, "600", True, None):
+        assert wall.clean_settings({"off_after": wrong})["off_after"] == 600, wrong
+
+
 async def test_a_device_registers_once_and_gets_a_secret(hass, hass_ws_client):
     await setup_home_control(hass)
     client = await hass_ws_client(hass)

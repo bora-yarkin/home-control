@@ -115,12 +115,26 @@ test("nobody only after off_after seconds with neither movement nor a face", () 
   assert.equal(back.state, "room");
   assert.equal(back.since, 1000);
 
-  /* an off_after that is not one of the choices is read as the default 600 */
-  let odd = p.presenceState(null, NONE, 0, { ...SETTINGS, off_after: "x" });
-  odd = p.presenceState(odd, NONE, 599999, { ...SETTINGS, off_after: "x" });
-  assert.equal(odd.state, "room");
-  odd = p.presenceState(odd, NONE, 600000, { ...SETTINGS, off_after: "x" });
-  assert.equal(odd.state, "nobody");
+  /* an off_after that is not a whole minute from 1 to 60 is read as the default 600 */
+  for (const wrong of ["x", 90, 0, 3660, true, null]) {
+    let odd = p.presenceState(null, NONE, 0, { ...SETTINGS, off_after: wrong });
+    odd = p.presenceState(odd, NONE, 599999, { ...SETTINGS, off_after: wrong });
+    assert.equal(odd.state, "room", String(wrong));
+    odd = p.presenceState(odd, NONE, 600000, { ...SETTINGS, off_after: wrong });
+    assert.equal(odd.state, "nobody", String(wrong));
+  }
+});
+
+test("off_after is any whole minute from 1 to 60", () => {
+  const p = presence();
+  for (const minutes of [1, 7, 60]) {
+    const settings = { ...SETTINGS, off_after: minutes * 60 };
+    let st = p.presenceState(null, MOVED, 0, settings);
+    st = p.presenceState(st, NONE, minutes * 60000 - 1, settings);
+    assert.equal(st.state, "room", minutes + " min");
+    st = p.presenceState(st, NONE, minutes * 60000, settings);
+    assert.equal(st.state, "nobody", minutes + " min");
+  }
 });
 
 test("close goes down to the room only after 5 seconds; the room goes up to close at once", () => {

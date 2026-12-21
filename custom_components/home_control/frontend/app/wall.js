@@ -422,16 +422,24 @@ function wallDevicePage(b, id) {
   function presenceRows(s) {
     box.appendChild(toggle("person", _T("wall_presence"), "presence", _T("wall_presence_sub")));
     if (!s.presence) return;
-    segField(
-      box,
-      _T("wall_off_after"),
-      [300, 600, 900, 1800, 3600].map(function (n) {
-        return [String(n), _T("minutes_short", { n: n / 60 })];
-      }),
-      String(s.off_after),
-      function (v) {
-        set({ off_after: +v });
-      }
+    /* whole minutes from 1 to 60 on the slider, kept in seconds */
+    box.appendChild(
+      sliderRow({
+        icon: "clock",
+        name: _T("wall_off_after"),
+        min: 1,
+        max: 60,
+        step: 1,
+        get: function () {
+          return cur().off_after / 60;
+        },
+        fmt: function (v) {
+          return _T("minutes_short", { n: v });
+        },
+        commit: function (v) {
+          set({ off_after: Math.round(v) * 60 });
+        },
+      })
     );
     if (mine)
       box.appendChild(

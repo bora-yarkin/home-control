@@ -53,7 +53,7 @@ Tap a device to open its page. Settings is for administrators, so set wall mode 
 | Brightness button on the wall screen | Off by default. Shows the light popup's brightness button at the bottom right of the wall screen. Tapping it opens the same slider and doesn't close the wall screen. What you set holds until presence changes, night or day comes, the room's light changes clearly, or 30 minutes pass, and never goes above Maximum. The slider closes by itself after 5 seconds without a touch |
 | Home Assistant app | Which device in the Home Assistant app this is. Needed to set the screen's real brightness, and on Android to read its light sensor. With *None*, the page only darkens itself |
 | Presence | Off by default. Uses the device's front camera to tell whether someone is close, somewhere in the room, or nobody is there. See below |
-| Turn off after | With Presence on: how long nobody has to be there before the screen goes black: 5, 10, 15, 30 or 60 minutes |
+| Turn off after | With Presence on: how long nobody has to be there before the screen goes black: a slider for any time from 1 to 60 minutes |
 | Calibrate, Clear calibration | With Presence on, on the device itself: see below. The page says whether the device is calibrated; Clear calibration shows once it is |
 | Dim at night | Dims the screen to 60 % of its level while the sun is down |
 | Preview | Shows the wall screen now (on the device itself) |

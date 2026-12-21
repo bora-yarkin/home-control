@@ -99,6 +99,13 @@ test("settings are cleaned like the integration cleans them", () => {
   assert.equal(sandbox.wallClean({ level: true }).level, 60);
 });
 
+test("off_after is any whole minute from 1 to 60, kept in seconds, as the integration keeps it", () => {
+  const { sandbox } = device();
+  for (const seconds of [60, 120, 420, 600, 1800, 3540, 3600]) assert.equal(sandbox.wallClean({ off_after: seconds }).off_after, seconds);
+  for (const wrong of [0, 30, 90, 599, 3660, 7200, -60, 600.5, "600", true, null, NaN, Infinity])
+    assert.equal(sandbox.wallClean({ off_after: wrong }).off_after, 600, String(wrong));
+});
+
 test("the seed carries the old account choices but never turns wall mode on", () => {
   const { sandbox } = device();
   const seed = plain(sandbox.wallSeed({ wall: true, wallIdle: 300, wallMode: "photo", wallDim: false }));
