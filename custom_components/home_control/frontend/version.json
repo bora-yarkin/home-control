@@ -3,7 +3,7 @@
     "en": "English",
     "tr": "Türkçe"
   },
-  "version": 639,
+  "version": 640,
   "files": [
     "integrations.js",
     "app/core.js",
@@ -61,6 +61,7 @@
     "app/sharing.js",
     "app/homekit.js",
     "app/areas.js",
+    "app/walldevices.js",
     "app/wall.js",
     "app/backups.js",
     "app/security.js",
