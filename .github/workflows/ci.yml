@@ -29,7 +29,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with: {enable-cache: true, cache-dependency-glob: pyproject.toml}
-      - run: uv venv --python 3.14 && uv pip install pytest-homeassistant-custom-component home-assistant-frontend ruff
+      # Then again under Home Assistant's own pins (package_constraints.txt): without them a newer release of a package
+      # Home Assistant pins (habluetooth 10 on 2026-12-21) breaks the test plugin before any test runs.
+      - run: |
+          uv venv --python 3.14 && uv pip install pytest-homeassistant-custom-component home-assistant-frontend ruff
+          constraints="$(.venv/bin/python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).with_name("package_constraints.txt"))')"
+          uv pip install -c "$constraints" pytest-homeassistant-custom-component home-assistant-frontend ruff
       - run: .venv/bin/ruff check . && .venv/bin/ruff format --check .
       # pytest-xdist comes with pytest-homeassistant-custom-component: one worker for each core of the runner
       - run: .venv/bin/python -m pytest -q -n auto
