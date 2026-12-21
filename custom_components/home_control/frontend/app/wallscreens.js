@@ -85,6 +85,14 @@ function wallAdd(parent, tag, cls) {
   return parent.appendChild(mk(tag, cls));
 }
 
+/* A clock's text split into the time and the AM/PM word that a 12-hour clock puts before or after it ("10:35 PM", "오후 10:35"), so the
+   large time stays on one line and the word is drawn small beside it. A 24-hour clock has no word. */
+function wallClockParts(text) {
+  var m = /^([^0-9]*?)\s*([0-9][0-9:.\s]*[0-9])\s*([^0-9]*)$/.exec(String(text));
+  if (!m) return { time: String(text), period: "" };
+  return { time: m[2], period: (m[1] + " " + m[3]).trim() };
+}
+
 /* A text set only when it changes, so the sky does not measure the screen again for nothing. */
 function wallText(el, text) {
   if (el.textContent !== text) el.textContent = text;
@@ -118,7 +126,9 @@ function wallBuild(el, screen, settings) {
   if (screen !== "photos") {
     box = wallAdd(wallAdd(el, "div", "wall-stage"), "div", "wall-c");
     main = wallAdd(box, "div", "wall-main");
-    parts.time = wallAdd(main, "div", "wall-t");
+    var timeRow = wallAdd(main, "div", "wall-tr");
+    parts.time = wallAdd(timeRow, "div", "wall-t");
+    parts.ap = wallAdd(timeRow, "div", "wall-ap");
     parts.date = wallAdd(main, "div", "wall-d");
   }
   if (screen === "clock") parts.line = wallAdd(main, "div", "wall-w");
@@ -324,7 +334,10 @@ function wallBuild(el, screen, settings) {
     var d = new Date(now);
     shade(!!isNight());
     if (parts.time) {
-      wallText(parts.time, tfmt(d, { hour: "numeric", minute: "2-digit" }));
+      var clock = wallClockParts(tfmt(d, { hour: "numeric", minute: "2-digit" }));
+      wallText(parts.time, clock.time);
+      wallText(parts.ap, clock.period);
+      parts.ap.hidden = !clock.period;
       wallText(parts.date, d.toLocaleDateString(LOC(), { weekday: "long", day: "numeric", month: "long" }));
     }
     if (box) place(now);

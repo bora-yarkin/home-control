@@ -461,6 +461,8 @@ body.light .hbar.z,body.light .hdot{background:rgba(20,24,31,.1);border-color:rg
 .wall-protect .wall-ph img.in{transform:scale(1.08);transition:opacity 1.5s,transform 30s linear}
 .wall-c{position:relative;text-align:center;transition:transform 2s;text-shadow:0 2px 20px rgba(0,0,0,.6)}
 .wall-t{font-size:min(24vmin,190px);font-weight:200;line-height:1;font-variant-numeric:tabular-nums}
+.wall-tr{display:flex;align-items:baseline;gap:.25em;white-space:nowrap}
+.wall-ap{font-size:min(5vmin,34px);font-weight:300;opacity:.8}
 .wall-d{font-size:clamp(15px,3.6vmin,28px);opacity:.85;margin-top:6px}
 .wall-w{font-size:clamp(14px,3vmin,22px);opacity:.75;margin-top:14px}
 /* the brightness button of the light popup at the bottom right of the wall screen (wall.js moves it a little with screen protection); black, as the screen */

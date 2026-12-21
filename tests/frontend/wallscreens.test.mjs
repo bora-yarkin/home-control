@@ -247,6 +247,18 @@ test("the clock screen: the time, the date and today's weather line on black; no
   assert.equal(el.one("wall-t").textContent, "12:21");
 });
 
+test("a 12-hour clock keeps the time on one line: the AM or PM (before or after the time) is drawn small beside it, not wrapped under it", () => {
+  for (const [shown, time, period] of [["10:35 PM", "10:35", "PM"], ["오후 10:35", "10:35", "오후"], ["22:35", "22:35", ""]]) {
+    const p = page();
+    p.sandbox.tfmt = (d, o) => (o && o.minute ? shown : "10");
+    const { el, w } = build(p, "clock");
+    w.tick(NOW);
+    assert.equal(el.one("wall-t").textContent, time, shown);
+    assert.equal(el.one("wall-ap").textContent, period, shown);
+    assert.equal(el.one("wall-ap").hidden, !period, shown);
+  }
+});
+
 test("the weather screen: the sky under its own key across the screen, the clock, now, the next hours and the next days; stop ends the sky and both forecasts", async () => {
   const p = page();
   const { el, w } = build(p, "weather");
