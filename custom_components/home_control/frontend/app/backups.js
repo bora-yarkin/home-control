@@ -36,8 +36,8 @@ function backupDataUrl(url) {
     .then(blobDataUrl);
 }
 
-/* The wall devices as a backup holds them: id, name, kind, os_hint and settings (calibration included). A secret or its hash is never kept, on export or
-   on restore; the integration keeps each existing device's own secret, and a device that is not in the list registers again (D-79). */
+/* The wall devices as a backup holds them: id, name, kind, os_hint and settings (calibration included), never anything else the list may hold. The
+   integration keeps the sign-in each existing device is bound to; a device that did not exist is bound by an administrator's registration from it (D-79). */
 function backupWallDevices(list) {
   return (Array.isArray(list) ? list : [])
     .filter(function (d) {

@@ -175,17 +175,17 @@ function page({ settings = null, others = [], prefs = {}, states = {}, presence 
         cb({ devices: plain(store.devices) });
         return Promise.resolve(() => {});
       },
-      /* as the integration: a new device is added with a secret; one that is listed is only seen now */
+      /* as the integration: a new device is added; one that is listed is only seen now; nothing comes back */
       register: (id, name, kind, os, seed) => {
         log.registers.push({ id, seed: plain(seed) });
         const known = store.devices.find((x) => x.id === id);
         if (known) known.last_seen = "now";
         else store.devices.push({ id, name, kind, os_hint: os, last_seen: "now", settings: { ...DEFAULTS, ...seed, on: false } });
         push();
-        return Promise.resolve(known ? {} : { secret: "secret-1" });
+        return Promise.resolve({});
       },
-      set: (id, patch, secret) => {
-        log.sets.push({ id, patch: plain(patch), secret });
+      set: (id, patch, ...extra) => {
+        log.sets.push({ id, patch: plain(patch), extra });
         const d = store.devices.find((x) => x.id === id);
         Object.assign(d.settings, patch.settings || {});
         push();
@@ -197,7 +197,7 @@ function page({ settings = null, others = [], prefs = {}, states = {}, presence 
       return Promise.resolve();
     },
   };
-  const storage = new Map([["hc_wall_device", JSON.stringify({ id: ID, secret: settings ? "secret-1" : "" })]]);
+  const storage = new Map([["hc_wall_device", JSON.stringify({ id: ID })]]);
   const win = {
     HA,
     listeners: [],

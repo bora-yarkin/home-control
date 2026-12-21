@@ -61,17 +61,17 @@ function settingsPage({ me = null, others = [], admin = true, states = {}, servi
         cb({ devices: plain(store.devices) });
         return Promise.resolve(() => {});
       },
-      /* as the integration: a new device is added with a secret; one that is listed is only seen now (the page's touch at boot) */
+      /* as the integration: a new device is added; one that is listed is only seen now (the page's touch at boot); nothing comes back */
       register: (id, name, kind, os, seed) => {
         log.registers.push({ id, name, seed: plain(seed) });
         const known = store.devices.find((x) => x.id === id);
         if (known) known.last_seen = "now";
         else store.devices.push({ id, name, kind, os_hint: os, last_seen: "now", settings: { ...DEFAULTS, ...seed, on: false } });
         push();
-        return Promise.resolve(known ? {} : { secret: "secret-new" });
+        return Promise.resolve({});
       },
-      set: (id, patch, secret) => {
-        log.sets.push({ id, patch: plain(patch), secret });
+      set: (id, patch, ...extra) => {
+        log.sets.push({ id, patch: plain(patch), extra });
         const d = store.devices.find((x) => x.id === id);
         if (!d) return Promise.reject({ code: "not_found" });
         Object.assign(d.settings, patch.settings || {});
@@ -85,7 +85,7 @@ function settingsPage({ me = null, others = [], admin = true, states = {}, servi
       },
     },
   };
-  const storage = new Map([["hc_wall_device", JSON.stringify({ id: ME, secret: me ? "secret-me" : "" })]]);
+  const storage = new Map([["hc_wall_device", JSON.stringify({ id: ME })]]);
   const row = (kind) => (name, o) => new Row(kind, name, o);
   const sandbox = {
     window: { HA },
@@ -176,7 +176,7 @@ test("a non-administrator sees only This device, and no other device's page", as
   assert.deepEqual(page.map((r) => r.name), ["wall_device_gone"]);
 });
 
-test("switching wall mode on for this device registers it with the account's old choices, then turns it on with its secret", async () => {
+test("switching wall mode on for this device registers it with the account's old choices, then turns it on", async () => {
   const p = settingsPage({ prefs: { wallIdle: 300, wallMode: "photo", wallDim: false } });
   await p.boot();
   const page = p.devicePage(ME);
@@ -186,7 +186,7 @@ test("switching wall mode on for this device registers it with the account's old
   assert.equal(p.log.registers.length, 1);
   assert.equal(p.log.registers[0].id, ME);
   assert.deepEqual([p.log.registers[0].seed.idle, p.log.registers[0].seed.screen, p.log.registers[0].seed.dim_night], [300, "photos_clock", false]);
-  assert.deepEqual(p.log.sets, [{ id: ME, patch: { settings: { on: true } }, secret: "secret-new" }]);
+  assert.deepEqual(p.log.sets, [{ id: ME, patch: { settings: { on: true } }, extra: [] }]);
   assert.equal(p.sandbox.wallMine().on, true);
   assert.equal(p.sandbox.wallMine().idle, 300);
 });
@@ -224,7 +224,7 @@ test("the device page has the rows of the design in order, and each saves its ow
   assert.ok(level, "Automatic off: the level's slider");
   assert.equal(page.rows().indexOf(level), page.rows().indexOf(p.named(page.rows(), "wall_auto")) + 1, "under Automatic");
   assert.deepEqual(await save("brightness", (r) => r.o.commit(30)), [{ settings: { level: 30 } }]);
-  assert.ok(p.log.sets.length === 1 && p.log.sets[0].secret === "secret-me", "this device sends its secret");
+  assert.ok(p.log.sets.length === 1 && p.log.sets[0].extra.length === 0, "this device sends no secret");
   p.named(page.rows(), "preview_wall_mode").o.tap();
   assert.equal(p.log.closed, 1, "the preview closes Settings first");
 });
@@ -348,7 +348,7 @@ test("another device's page: its name, no Calibrate and no Preview, and Remove f
   assert.ok(!p.devicePage(ME).rows().some((r) => r.name === "wall_remove_device"), "this device is not removed from its own page");
   p.named(rows, "wall_max").o.commit(40);
   await settle();
-  assert.deepEqual(p.log.sets.at(-1), { id: OTHER, patch: { settings: { max: 40 } }, secret: undefined }, "another device's change goes without a secret");
+  assert.deepEqual(p.log.sets.at(-1), { id: OTHER, patch: { settings: { max: 40 } }, extra: [] }, "another device's change goes without a secret too");
   p.named(rows, "wall_remove_device").o.tap();
   assert.equal(p.log.removed.length, 0, "it asks first");
   assert.equal(p.log.confirms[0].label, "wg_remove");

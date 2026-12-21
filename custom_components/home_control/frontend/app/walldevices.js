@@ -1,6 +1,7 @@
-/* Wall devices (decision D-79): wall mode is set per device, not per account. This device's id and secret (kept in its local storage, shared by every
-   dashboard open on it), what kind of device it is, its settings as the integration keeps them (cleaned the same way here), registration when wall mode
-   is first switched on on it, and the list of wall devices the integration sends again whenever it changes. */
+/* Wall devices (decision D-79): wall mode is set per device, not per account. This device's id (the only thing kept in its local storage, shared by
+   every dashboard open on it), what kind of device it is, its settings as the integration keeps them (cleaned the same way here), registration when wall
+   mode is first switched on on it, and the list of wall devices the integration sends again whenever it changes. The integration binds the device to the
+   Home Assistant sign-in that registered it, so the device keeps nothing but its id. */
 
 var WALL_DEFAULTS = {
   on: false,
@@ -23,9 +24,9 @@ var WALL_DEFAULTS = {
 var WALL_SCREENS = ["clock", "weather", "photos", "photos_clock", "photos_clock_forecast"];
 var WALL_STORAGE = "hc_wall_device";
 
-/* This device: its id and secret, the list of wall devices, its own entry in it (null until it is registered), who listens for changes, and whether
-   it has told the integration it is here since this page was loaded (wallTouch). */
-var WALLDEV = { id: "", secret: "", list: [], me: null, listeners: [], touched: false };
+/* This device: its id, the list of wall devices, its own entry in it (null until it is registered), who listens for changes, and whether it has told
+   the integration it is here since this page was loaded (wallTouch). */
+var WALLDEV = { id: "", list: [], me: null, listeners: [], touched: false };
 
 /* What kind of device the user agent says this is, and the name it gets until it is renamed. An iPad that asks for desktop pages says Macintosh and has a
    touch screen. */
@@ -106,7 +107,7 @@ function wallReadLocal() {
 
 function wallWriteLocal() {
   try {
-    localStorage.setItem(WALL_STORAGE, JSON.stringify({ id: WALLDEV.id, secret: WALLDEV.secret }));
+    localStorage.setItem(WALL_STORAGE, JSON.stringify({ id: WALLDEV.id }));
   } catch (e) {
     /* a browser that keeps nothing still works this session */
   }
@@ -135,17 +136,12 @@ function wallTakeList(r) {
   });
 }
 
-/* Reads this device's id (making one the first time) and listens to the list of wall devices. Does not register the device. */
+/* Reads this device's id (making one the first time) and listens to the list of wall devices. Does not register the device. An entry that holds more
+   than the id (an older version kept more) is written again with the id alone. */
 function wallDevicesBoot() {
   var kept = wallReadLocal();
-  if (kept) {
-    WALLDEV.id = kept.id;
-    WALLDEV.secret = typeof kept.secret === "string" ? kept.secret : "";
-  } else {
-    WALLDEV.id = wallNewId();
-    WALLDEV.secret = "";
-    wallWriteLocal();
-  }
+  WALLDEV.id = kept ? kept.id : wallNewId();
+  if (!kept || Object.keys(kept).length > 1) wallWriteLocal();
   return Promise.resolve(window.HA.wall.subscribe(wallTakeList)).catch(function () {
     return window.HA.wall.devices().then(wallTakeList);
   });
@@ -154,17 +150,13 @@ function wallDevicesBoot() {
 function wallRegisterCall(prefs) {
   var k = wallKind(navigator.userAgent, navigator.maxTouchPoints || 0);
   WALLDEV.touched = true;
-  return window.HA.wall.register(WALLDEV.id, k.name, k.kind, k.os_hint, wallSeed(prefs)).then(function (r) {
-    if (r && r.secret) {
-      WALLDEV.secret = r.secret;
-      wallWriteLocal();
-    }
+  return window.HA.wall.register(WALLDEV.id, k.name, k.kind, k.os_hint, wallSeed(prefs)).then(function () {
     return WALLDEV.me;
   });
 }
 
-/* A registered device registers again once each time the page loads: the integration then counts it as seen now, and gives a device it lists without
-   a secret (one restored from a backup) a new one when an administrator is signed in here; for anyone else it only counts as seen. */
+/* A registered device registers again once each time the page loads: the integration then counts it as seen now, and when an administrator is signed in
+   here binds it to this sign-in (after signing in again, or for a device restored from a backup); for anyone else it only counts as seen. */
 function wallTouch() {
   if (WALLDEV.touched) return;
   wallRegisterCall({}).then(null, function () {
@@ -172,27 +164,22 @@ function wallTouch() {
   });
 }
 
-/* Registers this device, once: when wall mode is first switched on on it. `prefs` are the account's old wall choices, used as its first settings. Another
-   dashboard on this device may have registered it already: then the secret is in the shared local storage. */
+/* Registers this device, once: when wall mode is first switched on on it. `prefs` are the account's old wall choices, used as its first settings. A device
+   that is listed already (another dashboard on it registered it, with the same id and sign-in) is not registered again. */
 function wallRegister(prefs) {
-  if (WALLDEV.me && WALLDEV.secret) return Promise.resolve(WALLDEV.me);
-  var shared = wallReadLocal();
-  if (WALLDEV.me && shared && shared.id === WALLDEV.id && shared.secret) {
-    WALLDEV.secret = shared.secret;
-    return Promise.resolve(WALLDEV.me);
-  }
+  if (WALLDEV.me) return Promise.resolve(WALLDEV.me);
   return wallRegisterCall(prefs);
 }
 
-/* Saves a device's name or settings ({name, settings}): this device sends its secret, another device's change needs an administrator. The change shows
-   at once and comes back from the integration as the list. */
+/* Saves a device's name or settings ({name, settings}): the integration allows it for the sign-in that registered the device, or for an administrator.
+   The change shows at once and comes back from the integration as the list. */
 function wallSave(id, patch) {
   var d = WALLDEV.list.filter(function (x) {
     return x.id === id;
   })[0];
   if (d && patch.settings) d.settings = wallClean(Object.assign({}, d.settings, patch.settings));
   if (d && patch.name) d.name = patch.name;
-  return window.HA.wall.set(id, patch, id === WALLDEV.id ? WALLDEV.secret : undefined);
+  return window.HA.wall.set(id, patch);
 }
 
 /* This device's settings: its own when it is registered, else the defaults (wall mode off). */

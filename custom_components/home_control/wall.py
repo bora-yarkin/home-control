@@ -2,19 +2,19 @@
 """Wall devices (decision D-79): the devices that show wall mode, each with its own settings.
 
 Wall mode is set per device, not per account: one account can be signed in on two wall tablets and a phone that does not show wall
-mode. A device makes its own id and registers itself when wall mode is switched on on it; it gets a secret then, which it keeps and
-sends to change its own settings, whoever is signed in. An administrator can change or remove any device from any device. The list
-lives in the integration's own small file (not the shared dashboard, which only administrators can write), and every open dashboard
-is sent the list again when it changes.
+mode. A device makes its own id and registers itself when wall mode is switched on on it. It is then bound to the Home Assistant
+sign-in that registered it (the websocket connection's refresh token id, one per sign-in on one device), and changes its own settings
+from that sign-in; nothing is handed to the device to keep. After signing out and in again on it, a registration from it while an
+administrator is signed in binds it again. An administrator can change or remove any device from any device. The list lives in the
+integration's own small file (not the shared dashboard, which only administrators can write), the sign-in a device is bound to never
+leaves the integration, and every open dashboard is sent the list again when it changes.
 """
 
 from __future__ import annotations
 
-import hashlib
 import hmac
 import math
 import re
-import secrets
 from collections.abc import Callable
 from typing import Any
 
@@ -118,10 +118,6 @@ def _clean_name(value: Any, fallback: str) -> str:
     return name or fallback
 
 
-def _hash(secret: str) -> str:
-    return hashlib.sha256(secret.encode()).hexdigest()
-
-
 class WallDevices:
     """The wall devices and their settings, kept in a file of their own; listeners hear every change."""
 
@@ -133,12 +129,16 @@ class WallDevices:
 
     async def async_load(self) -> None:
         data = await self._store.async_load() or {}
+        dropped = False
         for raw in data.get("devices", []) if isinstance(data, dict) else []:
             if isinstance(raw, dict) and isinstance(raw.get("id"), str) and _DEVICE_ID.match(raw["id"]):
-                self._devices[raw["id"]] = self._clean_record(raw, keep_hash=True)
+                self._devices[raw["id"]] = self._clean_record(raw, keep_session=True)
+                dropped = dropped or "secret_hash" in raw
+        if dropped:  # a device secret's hash from before devices were bound to a sign-in: the file is written again without it
+            self._save()
 
     @staticmethod
-    def _clean_record(raw: dict[str, Any], *, keep_hash: bool) -> dict[str, Any]:
+    def _clean_record(raw: dict[str, Any], *, keep_session: bool) -> dict[str, Any]:
         record = {
             "id": raw["id"],
             "name": _clean_name(raw.get("name"), "Wall screen"),
@@ -147,14 +147,14 @@ class WallDevices:
             "last_seen": raw.get("last_seen") if isinstance(raw.get("last_seen"), str) else "",
             "settings": clean_settings(raw.get("settings")),
         }
-        if keep_hash and isinstance(raw.get("secret_hash"), str) and re.fullmatch(r"[0-9a-f]{64}", raw["secret_hash"]):
-            record["secret_hash"] = raw["secret_hash"]
+        if keep_session and isinstance(raw.get("session"), str) and 0 < len(raw["session"]) <= 128:
+            record["session"] = raw["session"]
         return record
 
     @staticmethod
     def _shown(device: dict[str, Any]) -> dict[str, Any]:
-        """A device as it is shown: whether it has a secret, never the secret's hash."""
-        return {**{k: v for k, v in device.items() if k != "secret_hash"}, "has_secret": "secret_hash" in device}
+        """A device as it is shown: never the sign-in it is bound to."""
+        return {k: v for k, v in device.items() if k != "session"}
 
     def devices(self) -> list[dict[str, Any]]:
         return [self._shown(d) for d in self._devices.values()]
@@ -162,16 +162,18 @@ class WallDevices:
     def has(self, device_id: str) -> bool:
         return device_id in self._devices
 
-    def owns(self, device_id: str, secret: Any) -> bool:
-        kept = self._devices.get(device_id, {}).get("secret_hash")
-        return isinstance(secret, str) and isinstance(kept, str) and hmac.compare_digest(kept, _hash(secret))
+    def owns(self, device_id: str, session: str | None) -> bool:
+        """Whether this sign-in (a refresh token id) is the one the device is bound to. A connection without one owns nothing."""
+        kept = self._devices.get(device_id, {}).get("session")
+        return isinstance(session, str) and isinstance(kept, str) and hmac.compare_digest(kept.encode(), session.encode())
 
-    def register(self, device_id: str, name: str, kind: str, os_hint: str, seed: Any, *, admin: bool) -> str | None:
-        """Adds or touches a device; returns a new secret when it is new, or when an administrator registers one that has none (listed by a
-        restore). Anyone can read the ids in the list, so a device that exists without a secret is never handed one for someone else."""
+    def register(self, device_id: str, name: str, kind: str, os_hint: str, seed: Any, *, session: str | None, admin: bool) -> None:
+        """Adds or touches a device. A new device is bound to the sign-in that adds it; one that exists is bound again only when an
+        administrator registers it (signed in again on it, or listed by a restore with no sign-in). Anyone can read the ids in the
+        list, so another user's registration never moves a device to their sign-in."""
         now = dt_util.utcnow().isoformat()
         device = self._devices.get(device_id)
-        new = device is None
+        bind = device is None or admin
         if device is None:
             if len(self._devices) >= MAX_DEVICES:
                 raise ValueError("too_many")
@@ -187,12 +189,9 @@ class WallDevices:
             }
             self._devices[device_id] = device
         device["last_seen"] = now
-        secret = None
-        if "secret_hash" not in device and (new or admin):
-            secret = secrets.token_urlsafe(32)
-            device["secret_hash"] = _hash(secret)
+        if bind and session:
+            device["session"] = session
         self._changed()
-        return secret
 
     def set(self, device_id: str, name: Any, settings: Any) -> dict[str, Any]:
         device = self._devices[device_id]
@@ -208,7 +207,8 @@ class WallDevices:
             self._changed()
 
     def restore(self, devices: list[Any]) -> None:
-        """Replaces the list with a backup's: a device that exists keeps its secret, one that does not gets one when an administrator registers it."""
+        """Replaces the list with a backup's: a device that exists keeps its sign-in; one that did not is bound to none until an
+        administrator's registration from it. A sign-in a backup names is never taken."""
         kept = {}
         for raw in devices:
             if (
@@ -218,10 +218,10 @@ class WallDevices:
                 or len(kept) >= MAX_DEVICES
             ):
                 continue
-            record = self._clean_record(raw, keep_hash=False)
+            record = self._clean_record(raw, keep_session=False)
             old = self._devices.get(record["id"])
-            if old and "secret_hash" in old:
-                record["secret_hash"] = old["secret_hash"]
+            if old and "session" in old:
+                record["session"] = old["session"]
             kept[record["id"]] = record
         self._devices = kept
         self._changed()
@@ -236,8 +236,11 @@ class WallDevices:
 
         return remove
 
-    def _changed(self) -> None:
+    def _save(self) -> None:
         self._store.async_delay_save(lambda: {"devices": list(self._devices.values())}, 1)
+
+    def _changed(self) -> None:
+        self._save()
         for listener in list(self._listeners):
             listener()
 
@@ -287,20 +290,25 @@ def wall_register(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
     if not (keeper := _keeper(hass, connection, msg)):
         return
     try:
-        secret = keeper.register(
-            msg["device_id"], msg["name"], msg["kind"], msg["os_hint"], msg.get("seed"), admin=connection.user.is_admin
+        keeper.register(
+            msg["device_id"],
+            msg["name"],
+            msg["kind"],
+            msg["os_hint"],
+            msg.get("seed"),
+            session=connection.refresh_token_id,
+            admin=connection.user.is_admin,
         )
     except ValueError:
         connection.send_error(msg["id"], "too_many", f"No more than {MAX_DEVICES} wall devices")
         return
-    connection.send_result(msg["id"], {"secret": secret} if secret else {})
+    connection.send_result(msg["id"], {})
 
 
 @websocket_api.websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/wall_set",
         vol.Required("device_id"): _ID_SCHEMA,
-        vol.Optional("secret"): vol.All(str, vol.Length(max=100)),
         vol.Optional("name"): vol.All(str, vol.Length(max=80)),
         vol.Optional("settings"): dict,
     }
@@ -312,8 +320,10 @@ def wall_set(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
     if not keeper.has(msg["device_id"]):
         connection.send_error(msg["id"], "not_found", "No such wall device")
         return
-    if not connection.user.is_admin and not keeper.owns(msg["device_id"], msg.get("secret")):
-        connection.send_error(msg["id"], "unauthorized", "Only the device itself or an administrator can change its settings")
+    if not connection.user.is_admin and not keeper.owns(msg["device_id"], connection.refresh_token_id):
+        connection.send_error(
+            msg["id"], "unauthorized", "Only the sign-in that registered the device or an administrator can change its settings"
+        )
         return
     connection.send_result(msg["id"], {"device": keeper.set(msg["device_id"], msg.get("name"), msg.get("settings"))})
 

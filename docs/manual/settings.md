@@ -39,6 +39,8 @@ Settings → Wall mode lists **This device** first, then the other wall devices 
 
 Tap a device to open its page. Settings is for administrators, so set wall mode up while signed in as one: from the wall device itself, from your phone or from the Home Assistant website. A change made on one device reaches the wall device at once.
 
+A wall device can also change its own settings from the same Home Assistant sign-in that added it, whoever that account is. After you sign out and in again on it, open the dashboard on it once while signed in as an administrator: that ties it to the new sign-in. Nothing secret is kept on the device for this.
+
 ### A device's settings
 
 | Setting | What it does |

@@ -540,17 +540,16 @@ window.HA={
   tvHome:function(){return ws({type:"home_control/tv_home"})},
   setTvHome:function(entityId,call){return ws({type:"home_control/tv_home_set",entity_id:entityId,call:call})}
  },
- /* Wall devices (decision D-79): the devices that show wall mode and their settings. A device changes its own with its secret; an administrator changes
-  or removes any; the list is sent again whenever it changes. */
+ /* Wall devices (decision D-79): the devices that show wall mode and their settings. A device changes its own from the sign-in that registered it; an
+  administrator changes or removes any; the list is sent again whenever it changes. */
  wall:{
   devices:function(){return ws({type:"home_control/wall_devices"})},
   subscribe:function(callback){return subscribe({type:"home_control/wall_subscribe"},callback)},
   register:function(id,name,kind,osHint,seed){return ws({type:"home_control/wall_register",device_id:id,name:name,kind:kind,os_hint:osHint,seed:seed})},
-  set:function(id,patch,secret){
+  set:function(id,patch){
    var msg={type:"home_control/wall_set",device_id:id};
    if(patch.name)msg.name=patch.name;
    if(patch.settings)msg.settings=patch.settings;
-   if(secret)msg.secret=secret;
    return ws(msg);
   },
   remove:function(id){return ws({type:"home_control/wall_remove",device_id:id})},

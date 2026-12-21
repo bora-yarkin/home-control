@@ -216,7 +216,7 @@ export function makeHass(query, home = null) {
   const groups = {};
   const stored = { user: {}, system: {} };
   /* The wall devices (decision D-79), in memory only: what home_control/wall_* answer, and the subscription that sends the list on every change. */
-  const wall = { devices: [], subs: new Set(), issued: new Set() };
+  const wall = { devices: [], subs: new Set() };
   const wallList = () => ({ devices: wall.devices.map((d) => ({ ...d, settings: { ...d.settings } })) });
   const wallPush = () => wall.subs.forEach((cb) => cb(wallList()));
   const wallFind = (id) => wall.devices.find((d) => d.id === id);
@@ -422,10 +422,8 @@ export function makeHass(query, home = null) {
           let d = wallFind(msg.device_id);
           if (!d) wall.devices.push((d = { id: msg.device_id, name: msg.name, kind: msg.kind, os_hint: msg.os_hint, settings: { ...(msg.seed || {}), on: false } }));
           d.last_seen = new Date().toISOString();
-          const fresh = !wall.issued.has(d.id);
-          wall.issued.add(d.id);
           wallPush();
-          return Promise.resolve(fresh ? { secret: "harness-secret" } : {});
+          return Promise.resolve({});
         }
         case "home_control/wall_set": {
           const d = wallFind(msg.device_id);

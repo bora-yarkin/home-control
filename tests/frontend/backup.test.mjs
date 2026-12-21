@@ -23,7 +23,7 @@ const store = (extra) => ({
 const CALIB = { min: 0.1, x0: 0.2, x1: 0.6, y0: 0.1, y1: 0.9, at: "2026-12-20" };
 const WALL_SETTINGS = { on: true, idle: 300, screen: "photos_clock", protect: true, max: 70, calib: CALIB };
 const WALL_DEVICES = [
-  { id: "a1b2c3d4e5f6a7b8", name: "Hall tablet", kind: "tablet", os_hint: "android", last_seen: "2026-12-21T08:00:00Z", settings: WALL_SETTINGS, secret: "s3cret", secret_hash: "f".repeat(64) },
+  { id: "a1b2c3d4e5f6a7b8", name: "Hall tablet", kind: "tablet", os_hint: "android", last_seen: "2026-12-21T08:00:00Z", settings: WALL_SETTINGS, session: "f".repeat(32) },
   { id: "0011223344556677", name: "Kitchen", kind: "browser", os_hint: "other", last_seen: "", settings: { on: false } },
 ];
 const WALL_KEPT = [
@@ -179,13 +179,13 @@ test("a part that cannot be restored is named and the rest still is", async () =
   assert.ok(w.log.some((x) => x[0] === "effect"));
 });
 
-test("a backup holds the wall devices and their settings, and never a secret", async () => {
+test("a backup holds the wall devices and their settings, and never the sign-in a device is bound to", async () => {
   const w = world();
   const { extras, missing } = await w.backupExtras();
   assert.deepEqual(plain(missing), []);
   assert.deepEqual(plain(extras.wall), WALL_KEPT, "id, name, kind, os_hint and settings, calibration included");
   const text = w.exportJSON(extras);
-  assert.equal(/secret/.test(text), false, "neither a secret nor its hash is written to the file");
+  assert.equal(/session|f{32}/.test(text), false, "no sign-in is written to the file");
 });
 
 test("wall devices that cannot be read are named, and the backup is made without them", async () => {
@@ -196,7 +196,7 @@ test("wall devices that cannot be read are named, and the backup is made without
   assert.equal("wall" in extras, false);
 });
 
-test("a restore gives the wall devices back, without any secret the file holds", async () => {
+test("a restore gives the wall devices back, without any sign-in the file holds", async () => {
   const w = world();
   const problems = await w.backupApply(w.backupRead(file(store(), { wall: plain(WALL_DEVICES) })));
   assert.deepEqual(plain(problems), []);
