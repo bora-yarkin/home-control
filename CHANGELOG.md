@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+## [0.56.0] - 2026-12-23
+
 ### Added
 
 - A chart of percentages can use the whole scale from 0 to 100% (Percentage scale in its settings), so its height reads as a share. Automatic, the scale around the values, stays the default.
