@@ -165,3 +165,8 @@ test("a room's own icon is not a kind of device: the lists of rooms, the Home pa
   assert.match(frontend("sections.js"), /rt\.dataset\.k = "other"/);
   assert.match(frontend("popups.js"), /if \(def\.kind\) t\.querySelector\("\.ic"\)\.dataset\.k = def\.kind/);
 });
+
+test("a light that can only be switched keeps its icon at the edge: the unused slider bar takes no room", () => {
+  const css = readFileSync(new URL("dashboard.css", FRONTEND), "utf8");
+  assert.match(css, /\.pill:not\(\.slide\)>\.fill\{display:none\}/);
+});
