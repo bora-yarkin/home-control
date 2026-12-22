@@ -177,6 +177,7 @@ function actOn(x, verb) {
   }
   if (x.k === "light" || x.k === "toggle") {
     if (verb === "on" && dom(x.v) === "light") lightOn(x.v);
+    else if (verb && dom(x.v) === "climate") acPower(x.v, verb === "on");
     else if (verb) call(dom(x.v), verb === "on" ? "turn_on" : "turn_off", { entity_id: x.v });
     else toggleEnt(x.v);
     toast(x.n + (verb ? " " + verb : ""));

@@ -4,6 +4,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+## [0.55.2] - 2026-12-23
+
+### Fixed
+
+- An air conditioner that has no on and off commands of its own can be switched with its icon, in its popup and from the search. It is switched by its mode: off, or the mode it was last used in, from Home Assistant's history. When that is not known, its popup opens to choose one. Before, Home Assistant refused the command.
+- The icon of a Remote master switches its default device on and off; it opened the remote.
+- A room's everything off includes the devices of its Remote masters (the default, the supplementary ones and the speakers), each with its switch in the button's settings, and switches off an air conditioner that only has modes. A device that has no off command no longer keeps the others of its kind on.
+- A scene switches off an air conditioner that only has modes, and its everything else off no longer fails for all air conditioners because of one such unit.
+- The devices of a Remote master can be steps of a scene, and a scene's everything else off includes them (speakers are left on, as before).
+- A player, fan or cover is only given the on, off, open and close commands it has; tapping the icon of one that cannot be switched opens its popup, and a player without them (a camera's speaker) has no power button.
+
 ## [0.55.1] - 2026-12-23
 
 ### Fixed

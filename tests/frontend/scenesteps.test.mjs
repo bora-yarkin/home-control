@@ -22,10 +22,12 @@ function world(states = {}) {
     cleanTags: () => [],
     ORDER: [],
     UIROOM: {},
+    ROOMLIGHTS: {},
     applyPresetData() {},
     liveRun: () => false,
     TEMPU: () => "°C",
   });
+  vm.runInContext(between(read("domains.js"), "/* The feature bits of the commands that switch a device", "function domCall("), ctx);
   const store = read("store.js");
   const start = store.indexOf("function cleanScene(");
   vm.runInContext(between(store, "/* What a step of a scene can be.", "function cleanScene(") + store.slice(start, store.indexOf("\n}\n", start) + 3), ctx);
@@ -102,13 +104,31 @@ test("a scene runs its steps as Home Assistant calls: a script, a cover, a list,
     { action: "climate.set_preset_mode", target: t("climate.ac"), data: { preset_mode: "wind_free" }, after: 800 },
     { action: "climate.set_fan_mode", target: t("climate.ac"), data: { fan_mode: "low" }, after: 800 },
     { action: "climate.set_temperature", target: t("climate.old"), data: { hvac_mode: "cool", temperature: 22 } },
-    { action: "climate.turn_off", target: t("climate.off") },
+    { action: "climate.turn_off", target: t(["climate.off"]) },
     { action: "media_player.turn_on", target: t("media_player.tv") },
     { action: "media_player.select_source", target: t("media_player.tv"), data: { source: "HDMI 1" }, after: 3000 },
     { action: "media_player.volume_set", target: t("media_player.tv"), data: { volume_level: 0.3 }, after: 3600 },
     { action: "media_player.turn_on", target: t("media_player.on") },
     { action: "media_player.select_source", target: t("media_player.on"), data: { source: "HDMI 2" }, after: 300 },
   ]);
+});
+
+test("a scene switches off an air conditioner that only has modes by its mode, and gives no command a device lacks", () => {
+  const modes = { state: "cool", attributes: { hvac_modes: ["off", "cool"], supported_features: 41 } },
+    full = { state: "cool", attributes: { hvac_modes: ["off", "cool"], supported_features: 427 } },
+    speaker = { state: "idle", attributes: { supported_features: 136708 } };
+  const states = { "climate.modes": modes, "climate.full": full, "media_player.speaker": speaker };
+  const off = { action: "climate.set_hvac_mode", target: { entity_id: ["climate.modes"] }, data: { hvac_mode: "off" } };
+  assert.deepEqual(plain(compile(world(states), [{ id: "climate.modes", mode: "off" }])).map((a) => ({ ...a, target: { entity_id: [].concat(a.target.entity_id) } })), [off]);
+  assert.deepEqual(
+    compile(world(states), [{ id: "media_player.speaker", on: true, vol: 20 }, { id: "media_player.speaker", on: false }]).map((a) => a.action),
+    ["media_player.volume_set"],
+  );
+  /* everything else off: one unit without the command must not keep the others on */
+  const w = world(states);
+  w.ROOMLIGHTS = {};
+  w.roomDevs = () => Object.keys(states).map((id) => ({ id, type: id.split(".")[0] }));
+  assert.deepEqual(compile(w, [], { others: "all" }), [{ action: "climate.turn_off", target: { entity_id: ["climate.full"] } }, off]);
 });
 
 test("a scene counts as on when its devices are as it leaves them; a script or a button that is only run says nothing", () => {
@@ -146,4 +166,22 @@ test("a wait and the steps the editor offers are in the editor and the picker", 
   assert.match(src, /SCD\.draft\.acts\.push\(\{ wait: 5 \}\)/);
   assert.match(src, /pickEntity\(\s*_T\("choose_an_entity"\),\s*SCENE_STEP_DOMS/);
   assert.match(read("scenes.js"), /\}, t \+ \(a\.after \|\| 0\)\);/);
+});
+
+test("the players of a room's remote master can be steps of a scene, and everything else off takes them but not the speakers", () => {
+  const w = world();
+  Object.assign(w, {
+    SCENE_STEP_DOMS: ["light", "media_player"],
+    UI: { devs: { r: [{ kind: "media", id: "media_player.own", name: "Own", icon: "tv" }, { kind: "widget", w: "rmaster", wx: { def: "media_player.tv", subs: [{ id: "media_player.box" }, { id: "media_player.own" }], spk: ["media_player.speaker"] } }] } },
+    rmState: (x, k) => k,
+    rmName: (x, k) => k,
+    rmIcon: () => "tv",
+    sceneStepIcon: () => "plug",
+  });
+  const src = read("scenes.js");
+  vm.runInContext(between(src, "/* The players of the room's remote masters", "/* The icon of a step that is not") + between(src, "function sceneStepDevs(", "/* A new step for a device"), w);
+  const ids = ["media_player.own", "media_player.tv", "media_player.box", "media_player.speaker"];
+  assert.deepEqual(plain(w.roomDevs("r")).map((d) => d.id), ids);
+  assert.deepEqual(plain(w.sceneStepDevs("r")).map((d) => d.id), ids);
+  assert.deepEqual(compile(w, [], { others: "all" }), [{ action: "media_player.turn_off", target: { entity_id: ids.slice(0, 3) } }]);
 });

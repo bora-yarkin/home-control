@@ -3,7 +3,7 @@
     "en": "English",
     "tr": "Türkçe"
   },
-  "version": 647,
+  "version": 651,
   "files": [
     "integrations.js",
     "app/core.js",

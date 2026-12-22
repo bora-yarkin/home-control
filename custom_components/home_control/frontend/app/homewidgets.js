@@ -766,7 +766,7 @@ function folderTap(id) {
   var dm = id.split(".")[0];
   if (dm === "scene" || dm === "script") call(dm, "turn_on", { entity_id: id });
   else if (dm === "button" || dm === "input_button") call(dm, "press", { entity_id: id });
-  else if (dm === "cover" || dm === "automation") call(dm, "toggle", { entity_id: id });
+  else if (dm === "cover" || dm === "fan" || dm === "automation") toggleEnt(id);
   else call("homeassistant", "toggle", { entity_id: id });
 }
 

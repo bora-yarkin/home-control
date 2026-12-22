@@ -9,7 +9,7 @@ var ROOMOFF = { t: 0 };
 function roomOffDevices(room) {
   var by = {};
   roomDevs(room).forEach(function (d) {
-    if (ROOMOFF_DOMAINS.indexOf(d.type) >= 0) (by[d.type] = by[d.type] || []).push(d);
+    if (ROOMOFF_DOMAINS.indexOf(d.type) >= 0 && offHow(d.id)) (by[d.type] = by[d.type] || []).push(d);
   });
   var out = [];
   ROOMOFF_DOMAINS.forEach(function (dm) {
@@ -40,19 +40,20 @@ function roomOffLeft(room) {
   return (UI.offx && UI.offx[room]) || [];
 }
 
-/* One turn_off for each kind of device that is not left alone. */
+/* The steps that switch off each kind of device that is not left alone. */
 function roomOffActs(room) {
   var left = roomOffLeft(room),
-    by = {};
-  roomOffDevices(room).forEach(function (d) {
-    if (left.indexOf(d.id) >= 0) return;
-    (by[d.type] = by[d.type] || []).push(d.id);
-  });
-  return ROOMOFF_DOMAINS.filter(function (dm) {
-    return by[dm];
-  }).map(function (dm) {
-    return { action: dm + ".turn_off", target: { entity_id: by[dm] } };
-  });
+    devs = roomOffDevices(room);
+  return ROOMOFF_DOMAINS.reduce(function (acts, dm) {
+    var ids = devs
+      .filter(function (d) {
+        return d.type === dm && left.indexOf(d.id) < 0;
+      })
+      .map(function (d) {
+        return d.id;
+      });
+    return acts.concat(offActs(dm, ids));
+  }, []);
 }
 
 function roomOffScriptId(room) {
@@ -70,7 +71,9 @@ function roomOffScript(room) {
     mode: "single",
     max_exceeded: "silent",
     sequence: acts.map(function (a) {
-      return { action: a.action, target: a.target, continue_on_error: true };
+      var step = { action: a.action, target: a.target, continue_on_error: true };
+      if (a.data) step.data = a.data;
+      return step;
     }),
   };
 }

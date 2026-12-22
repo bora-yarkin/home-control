@@ -239,6 +239,52 @@ function climateRange(id) {
   return box;
 }
 
+/* The mode an air conditioner that is off was last used in: its last state in Home Assistant's history that is one of its modes and not off. Asked for the last day
+   first, then for as long as the history is kept. The unit's own entities are no help: some forget the mode when they are switched off. */
+function acLastMode(id) {
+  var modes = (A(id).hvac_modes || []).filter(function (m) {
+    return m !== "off";
+  });
+  function look(days) {
+    var now = Date.now();
+    return window.HA.history({
+      start_time: new Date(now - days * 864e5).toISOString(),
+      end_time: new Date(now).toISOString(),
+      entity_ids: [id],
+      minimal_response: true,
+      no_attributes: true,
+      significant_changes_only: false,
+    }).then(function (h) {
+      var used = ((h && h[id]) || []).filter(function (x) {
+        return modes.indexOf(x.s) >= 0;
+      });
+      return used.length ? used[used.length - 1].s : null;
+    });
+  }
+  return look(1).then(function (m) {
+    return m || look(365);
+  });
+}
+
+/* Switches an air conditioner on or off. One that has no on and off commands is switched by its mode: off, or the mode it was last used in; when that
+   is not known its popup opens, to choose one. */
+function acPower(id, on) {
+  function mode(m) {
+    call("climate", "set_hvac_mode", { entity_id: id, hvac_mode: m });
+  }
+  function choose() {
+    showPopup("dev:" + id, true);
+  }
+  if (V_(id) === "unavailable") toast(_T("is_unavailable", { x: entName(id) }));
+  else if (domBits(id, on ? 256 : 128)) call("climate", on ? "turn_on" : "turn_off", { entity_id: id });
+  else if (!on) mode("off");
+  else
+    acLastMode(id).then(function (m) {
+      if (m) mode(m);
+      else choose();
+    }, choose);
+}
+
 /* The target control the unit has now: two sliders, or the dial or slider of one target. */
 function climateTarget(id, name, dial) {
   var box = mk("div"),
