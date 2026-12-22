@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+## [0.55.2] - 2026-12-23
+
 ### Fixed
 
 - An air conditioner that has no on and off commands of its own can be switched with its icon, in its popup and from the search. It is switched by its mode: off, or the mode it was last used in, from Home Assistant's history. When that is not known, its popup opens to choose one. Before, Home Assistant refused the command.
