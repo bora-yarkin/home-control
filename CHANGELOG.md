@@ -10,6 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ### Fixed
 
+- A Status widget stays on its page. It was removed whenever the dashboard was loaded again, taken for the status section of an old version.
 - The Status widget has the same rounded corners as the other cards.
 
 ## [0.55.2] - 2026-12-23

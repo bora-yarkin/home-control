@@ -735,6 +735,8 @@ function statusSection(devs) {
    in place of the section, are its header tiles and the section is hidden); with it off, the tiles move into the Section and the header has none. */
 function statusToSections(u) {
   if (!u.layout || typeof u.layout !== "object") return u;
+  /* From layout 8 on a "status" widget is the Status card of decision D-59, not the old section: it stays. */
+  if (u.layout.v >= 8) return u;
   var hdr = !!(u.meta && u.meta.hdrStatus === true),
     lay = JSON.parse(JSON.stringify(u.layout)),
     stat = JSON.parse(JSON.stringify(u.stat && typeof u.stat === "object" ? u.stat : {})),

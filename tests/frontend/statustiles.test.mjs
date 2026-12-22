@@ -155,3 +155,20 @@ test("what a tile keeps of its second reading is cleaned: a unit of at most 10 c
   assert.deepEqual([b.h, b.hu, b.hd], ["sensor.b", undefined, undefined]);
   assert.deepEqual([c.h, c.hu, c.hd], [undefined, undefined, undefined]);
 });
+
+test("the Status widget of a page is still there when a saved dashboard is loaded again", () => {
+  const w = world();
+  vm.runInContext(`if (!WIDGETS.status) registerWidget("status", { title: "Status", sizes: ["m"], size: "m", clean: function () { return {}; }, draw: function () { return null; } });`, w);
+  const page = (v) =>
+    w.cleanUI({
+      rooms: [{ id: "lab", name: "Lab" }],
+      layout: { v, home: [], rooms: { lab: [{ id: "ovw", k: "devs", t: "Overview", devs: [{ id: "", name: "Status", icon: "check", kind: "widget", w: "status", wid: "wstat1", wx: {} }] }] }, cols: {} },
+      stat: {},
+      chips: [],
+      meta: {},
+    });
+  const kept = (ui) => plain(ui).layout.rooms.lab.flatMap((s) => (s.devs || []).filter((d) => d.w === "status").map((d) => d.wid));
+  const once = page(8);
+  assert.deepEqual(kept(once), ["wstat1"]);
+  assert.deepEqual(kept(w.cleanUI(plain(once))), ["wstat1"], "and after the next load");
+});
