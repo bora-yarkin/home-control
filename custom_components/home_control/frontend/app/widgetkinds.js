@@ -346,6 +346,8 @@ registerWidget("chart", {
     /* draw only the busiest few series (decision D-61) */
     var top = Math.round(Number(x.top));
     if (top >= 1 && top <= 7) o.top = top;
+    /* percentages on the whole 0 to 100 scale */
+    if (x.fs) o.fs = 1;
     ["w", "p"].forEach(function (k) {
       var n = Number(x[k]);
       if (x[k] !== "" && x[k] !== null && x[k] !== undefined && isFinite(n) && Math.abs(n) <= 1e15) o[k] = n;
@@ -375,7 +377,7 @@ registerWidget("chart", {
     if (x.w !== undefined) lims.push({ v: x.w, k: "w" });
     if (x.p !== undefined) lims.push({ v: x.p, k: "p" });
     /* the range picked on a repeated popup is kept for that entity's chart */
-    return chartCard(d.wid + (typeof REP === "string" && REP ? "_" + REP.replace(/[^a-z0-9]/g, "") : ""), ds, x.r, lims, d.name && d.name !== _T("chart") ? d.name : "", x.top || 0);
+    return chartCard(d.wid + (typeof REP === "string" && REP ? "_" + REP.replace(/[^a-z0-9]/g, "") : ""), ds, x.r, lims, d.name && d.name !== _T("chart") ? d.name : "", x.top || 0, !!x.fs);
   },
   settings: function (box, d, save) {
     var rep = typeof repOfDev === "function" ? repOfDev(d) : null;
@@ -476,6 +478,24 @@ registerWidget("chart", {
           }
         )
       );
+    box.appendChild(
+      dropRow(
+        _T("mon_chart_scale"),
+        [0, 1],
+        function () {
+          return d.wx.fs ? 1 : 0;
+        },
+        function (v) {
+          if (v) d.wx.fs = 1;
+          else delete d.wx.fs;
+          save();
+        },
+        "tune",
+        function (v) {
+          return v ? _T("mon_chart_scale_full") : _T("mon_chart_scale_auto");
+        }
+      )
+    );
     box.appendChild(sep(_T("mon_limit_lines"), "tune"));
     [
       ["w", _T("mon_warn_at")],

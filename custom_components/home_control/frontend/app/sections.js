@@ -773,7 +773,7 @@ function chartCurve(raw) {
 
 /* The chart's picture. The time axis starts where the data starts (a sensor that is an hour old fills the width, not the last 4% of a day); the warning and
    problem limits (decision D-59) are shaded ranges, drawn only when a value comes near them, so a quiet chart is not crossed by lines it never reaches. */
-function chartDraw(box, ds, data, rng, sid, lims) {
+function chartDraw(box, ds, data, rng, sid, lims, full) {
   var W = 320,
     Hh = 132,
     PT = 14,
@@ -835,6 +835,11 @@ function chartDraw(box, ds, data, rng, sid, lims) {
       gmin = Math.floor(gmin);
     }
     if (u0 === "%" && gmax > 100) gmax = Math.max(100, gmin + 1);
+    /* the whole scale, so a height can be read as a share; values outside it still fit */
+    if (full && u0 === "%") {
+      gmin = Math.min(0, gmin);
+      gmax = Math.max(100, gmax);
+    }
   }
   var yOf = function (v, lo, hi) {
       return Hh - PB - ((v - lo) / (hi - lo)) * (Hh - PT - PB);
@@ -1017,7 +1022,7 @@ function chartTop(ds, data, top) {
     .slice(0, top);
 }
 
-function chartCard(sid, ds, r0, lims, title, top) {
+function chartCard(sid, ds, r0, lims, title, top, full) {
   var lastData = null,
     lastRng = null,
     card = mk("div", "chartc pane"),
@@ -1077,7 +1082,7 @@ function chartCard(sid, ds, r0, lims, title, top) {
       legs[i].style.display = shown.indexOf(d) >= 0 ? "" : "none";
     });
     more.textContent = shown.length < ds.length ? "+" + _T("mon_n_more", { n: ds.length - shown.length }) : "";
-    chartDraw(plot, shown, data, r, sid, lims);
+    chartDraw(plot, shown, data, r, sid, lims, full);
   }
   function live() {
     ds.forEach(function (d, i) {
