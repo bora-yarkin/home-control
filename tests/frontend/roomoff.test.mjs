@@ -12,7 +12,11 @@ function page(devs, extra = {}) {
   const context = vm.createContext({
     roomDevs: () => devs,
     lightUnits: (ids) => ids.filter((id) => !id.endsWith("_member")),
-    UI: { offx: extra.offx || {} },
+    UI: { offx: extra.offx || {}, devs: { r_bed: extra.widgets || [] } },
+    A: (id) => (extra.attrs || {})[id] || {},
+    rmState: (x, k) => (k.startsWith("rm:") ? ((x.opt || {})[k] || {}).state || "" : k),
+    rmName: (x, k) => "name of " + k,
+    rmIcon: () => "tv",
     TITLES: { r_bed: "Bed room" },
     _T: (k) => k,
   });
@@ -62,4 +66,29 @@ test("a device an administrator left alone is in neither the actions nor the scr
   assert.deepEqual(plain(p.roomOffScript("r_bed")).sequence.map((s) => s.action), ["light.turn_off", "climate.turn_off"]);
   const onlyOne = page([dev("fan.purifier")], { offx: { r_bed: ["fan.purifier"] } });
   assert.equal(onlyOne.roomOffScript("r_bed"), null, "when everything is left alone there is no script");
+});
+
+test("the players of a remote master are in it: the default and the supplementary ones, once, and each can be left alone", () => {
+  const wx = { def: "media_player.tv", subs: [{ id: "media_player.box", src: "HDMI 1" }, { id: "rm:own", src: "" }], spk: ["media_player.speaker"] };
+  const master = { kind: "widget", w: "rmaster", id: "", wx };
+  const p = page([dev("light.a"), dev("media_player.tv")], { widgets: [master] });
+  assert.deepEqual(plain(p.roomOffActs("r_bed"))[1], { action: "media_player.turn_off", target: { entity_id: ["media_player.tv", "media_player.box"] } });
+  const only = page([], { widgets: [master], offx: { r_bed: ["media_player.box"] } });
+  assert.deepEqual(plain(only.roomOffActs("r_bed")), [{ action: "media_player.turn_off", target: { entity_id: ["media_player.tv"] } }]);
+  assert.deepEqual(plain(only.roomOffDevices("r_bed")).map((d) => d.name), ["name of media_player.tv", "name of media_player.box"]);
+  assert.deepEqual(plain(page([], { widgets: [{ ...master, hide: 1 }] }).roomOffActs("r_bed")), [], "a hidden master is not in it");
+});
+
+test("an air conditioner that only has modes is switched off by its mode, also in the script", () => {
+  const p = page([dev("climate.a"), dev("climate.b")], { attrs: { "climate.a": { supported_features: 41, hvac_modes: ["off", "heat"] }, "climate.b": { supported_features: 427, hvac_modes: ["off", "heat"] } } });
+  assert.deepEqual(plain(p.roomOffActs("r_bed")), [
+    { action: "climate.turn_off", target: { entity_id: ["climate.b"] } },
+    { action: "climate.set_hvac_mode", target: { entity_id: ["climate.a"] }, data: { hvac_mode: "off" } },
+  ]);
+  assert.deepEqual(plain(p.roomOffScript("r_bed")).sequence[1].data, { hvac_mode: "off" });
+});
+
+test("a device without an off command is left out, so that it does not keep the others on", () => {
+  const p = page([dev("media_player.tv"), dev("media_player.camera")], { attrs: { "media_player.tv": { supported_features: 256 }, "media_player.camera": { supported_features: 4 } } });
+  assert.deepEqual(plain(p.roomOffActs("r_bed")), [{ action: "media_player.turn_off", target: { entity_id: ["media_player.tv"] } }]);
 });

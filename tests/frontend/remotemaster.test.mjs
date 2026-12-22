@@ -347,3 +347,15 @@ test("a player is turned off only after the default has left its input", () => {
   tick();
   assert.deepEqual(done, [], "the TV never switched");
 });
+
+test("the icon of a master's row switches its default device; the rest of the row opens the remote", () => {
+  const log = [];
+  let row = null;
+  const { ctx } = world({ "media_player.tv": st("off"), "media_player.apple": st("idle") }, { pill: (icon, name, o) => (row = o), toggleEnt: (id) => log.push(["toggle", id]), showPopup: (k) => log.push(["popup", k]) });
+  ctx.remoteMasterRow({ name: "TV", wx: { def: "media_player.tv", subs: [{ id: "media_player.apple", src: "HDMI 1" }], spk: [] } }, "k");
+  row.iconTap();
+  row.tap();
+  assert.deepEqual(log, [["toggle", "media_player.tv"], ["popup", "rmaster:k"]]);
+  ctx.remoteMasterRow({ name: "TV", wx: { def: "rm:own", own: [], subs: [], spk: [] } }, "k");
+  assert.equal(row.iconTap, undefined, "a custom remote with no player of its own has nothing to switch");
+});

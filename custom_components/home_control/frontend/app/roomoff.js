@@ -5,11 +5,41 @@ var ROOMOFF_DOMAINS = ["light", "media_player", "climate", "fan", "switch"];
 var ROOMOFF_MARK = "home_control_room_off";
 var ROOMOFF = { t: 0 };
 
+/* The feature bit that says a device has an off command; the other kinds always have one. One command for several devices is refused as a whole when one of them lacks it. */
+var ROOMOFF_BIT = { media_player: 256, climate: 128, fan: 16 };
+
+/* How a device is switched off: "turn_off"; "mode" for an air conditioner that only has modes; "" when it cannot be. */
+function roomOffHow(id, type) {
+  var f = A(id).supported_features;
+  if (!ROOMOFF_BIT[type] || typeof f !== "number" || f & ROOMOFF_BIT[type]) return "turn_off";
+  return type === "climate" && (A(id).hvac_modes || []).indexOf("off") >= 0 ? "mode" : "";
+}
+
+/* The players of the room's remote masters: the default and the supplementary ones. */
+function roomOffMasters(room) {
+  var out = [];
+  (UI.devs[room] || []).forEach(function (d) {
+    if (d.kind !== "widget" || d.w !== "rmaster" || d.hide || !d.wx) return;
+    var x = d.wx;
+    [x.def]
+      .concat(
+        x.subs.map(function (s) {
+          return s.id;
+        })
+      )
+      .forEach(function (k) {
+        var id = k && rmState(x, k);
+        if (id) out.push({ id: id, name: rmName(x, k), icon: rmIcon(x, k), type: "media_player" });
+      });
+  });
+  return out;
+}
+
 /* The devices on the room's pages that "everything off" can switch off (not the hidden ones), in the order they are switched off in. A light group and its lights count once. */
 function roomOffDevices(room) {
   var by = {};
-  roomDevs(room).forEach(function (d) {
-    if (ROOMOFF_DOMAINS.indexOf(d.type) >= 0) (by[d.type] = by[d.type] || []).push(d);
+  roomDevs(room).concat(roomOffMasters(room)).forEach(function (d) {
+    if (ROOMOFF_DOMAINS.indexOf(d.type) >= 0 && roomOffHow(d.id, d.type)) (by[d.type] = by[d.type] || []).push(d);
   });
   var out = [];
   ROOMOFF_DOMAINS.forEach(function (dm) {
@@ -40,19 +70,19 @@ function roomOffLeft(room) {
   return (UI.offx && UI.offx[room]) || [];
 }
 
-/* One turn_off for each kind of device that is not left alone. */
+/* One turn_off for each kind of device that is not left alone, and one for the air conditioners that are switched off by their mode. */
 function roomOffActs(room) {
   var left = roomOffLeft(room),
-    by = {};
-  roomOffDevices(room).forEach(function (d) {
-    if (left.indexOf(d.id) >= 0) return;
-    (by[d.type] = by[d.type] || []).push(d.id);
+    acts = [];
+  ROOMOFF_DOMAINS.forEach(function (dm) {
+    var by = { turn_off: [], mode: [] };
+    roomOffDevices(room).forEach(function (d) {
+      if (d.type === dm && left.indexOf(d.id) < 0) by[roomOffHow(d.id, dm)].push(d.id);
+    });
+    if (by.turn_off.length) acts.push({ action: dm + ".turn_off", target: { entity_id: by.turn_off } });
+    if (by.mode.length) acts.push({ action: "climate.set_hvac_mode", target: { entity_id: by.mode }, data: { hvac_mode: "off" } });
   });
-  return ROOMOFF_DOMAINS.filter(function (dm) {
-    return by[dm];
-  }).map(function (dm) {
-    return { action: dm + ".turn_off", target: { entity_id: by[dm] } };
-  });
+  return acts;
 }
 
 function roomOffScriptId(room) {
@@ -70,7 +100,9 @@ function roomOffScript(room) {
     mode: "single",
     max_exceeded: "silent",
     sequence: acts.map(function (a) {
-      return { action: a.action, target: a.target, continue_on_error: true };
+      var step = { action: a.action, target: a.target, continue_on_error: true };
+      if (a.data) step.data = a.data;
+      return step;
     }),
   };
 }

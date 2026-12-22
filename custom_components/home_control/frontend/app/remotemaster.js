@@ -857,9 +857,10 @@ function remoteMasterPopup(key) {
   };
 }
 
-/* The row of a Section: what the master is called, and what is on the screen. */
+/* The row of a Section: what the master is called, and what is on the screen. Its icon switches the default device, as its power button does. */
 function remoteMasterRow(d, key) {
-  var x = d.wx;
+  var x = d.wx,
+    main = rmState(x, x.def);
   function awake() {
     var st = rmState(x, x.def);
     return st ? rmAwake(st) : true;
@@ -880,6 +881,11 @@ function remoteMasterRow(d, key) {
       RMS = null;
       showPopup("rmaster:" + key, false);
     },
+    iconTap: main
+      ? function () {
+          toggleEnt(main);
+        }
+      : undefined,
   });
 }
 
