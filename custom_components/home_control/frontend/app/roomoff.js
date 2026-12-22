@@ -15,7 +15,7 @@ function roomOffHow(id, type) {
   return type === "climate" && (A(id).hvac_modes || []).indexOf("off") >= 0 ? "mode" : "";
 }
 
-/* The players of the room's remote masters: the default and the supplementary ones. */
+/* The players of the room's remote masters: the default, the supplementary ones and the speakers. */
 function roomOffMasters(room) {
   var out = [];
   (UI.devs[room] || []).forEach(function (d) {
@@ -25,7 +25,8 @@ function roomOffMasters(room) {
       .concat(
         x.subs.map(function (s) {
           return s.id;
-        })
+        }),
+        x.spk
       )
       .forEach(function (k) {
         var id = k && rmState(x, k);

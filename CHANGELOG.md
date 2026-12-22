@@ -8,7 +8,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 - An air conditioner that has no on and off commands of its own can be switched with its icon, in its popup and from the search. It is switched by its mode: off, or the mode it was last used in, as the unit itself keeps it. When that is not known, its popup opens to choose one. Before, Home Assistant refused the command.
 - The icon of a Remote master switches its default device on and off; it opened the remote.
-- A room's everything off includes the devices of its Remote masters (the default and the supplementary ones), each with its switch in the button's settings, and switches off an air conditioner that only has modes. A device that has no off command no longer keeps the others of its kind on.
+- A room's everything off includes the devices of its Remote masters (the default, the supplementary ones and the speakers), each with its switch in the button's settings, and switches off an air conditioner that only has modes. A device that has no off command no longer keeps the others of its kind on.
 
 ## [0.55.1] - 2026-12-23
 

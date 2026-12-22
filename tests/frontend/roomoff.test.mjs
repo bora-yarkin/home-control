@@ -68,14 +68,14 @@ test("a device an administrator left alone is in neither the actions nor the scr
   assert.equal(onlyOne.roomOffScript("r_bed"), null, "when everything is left alone there is no script");
 });
 
-test("the players of a remote master are in it: the default and the supplementary ones, once, and each can be left alone", () => {
+test("the players of a remote master are in it: the default, the supplementary ones and the speakers, once, and each can be left alone", () => {
   const wx = { def: "media_player.tv", subs: [{ id: "media_player.box", src: "HDMI 1" }, { id: "rm:own", src: "" }], spk: ["media_player.speaker"] };
   const master = { kind: "widget", w: "rmaster", id: "", wx };
   const p = page([dev("light.a"), dev("media_player.tv")], { widgets: [master] });
-  assert.deepEqual(plain(p.roomOffActs("r_bed"))[1], { action: "media_player.turn_off", target: { entity_id: ["media_player.tv", "media_player.box"] } });
-  const only = page([], { widgets: [master], offx: { r_bed: ["media_player.box"] } });
+  assert.deepEqual(plain(p.roomOffActs("r_bed"))[1], { action: "media_player.turn_off", target: { entity_id: ["media_player.tv", "media_player.box", "media_player.speaker"] } });
+  const only = page([], { widgets: [master], offx: { r_bed: ["media_player.box", "media_player.speaker"] } });
   assert.deepEqual(plain(only.roomOffActs("r_bed")), [{ action: "media_player.turn_off", target: { entity_id: ["media_player.tv"] } }]);
-  assert.deepEqual(plain(only.roomOffDevices("r_bed")).map((d) => d.name), ["name of media_player.tv", "name of media_player.box"]);
+  assert.deepEqual(plain(only.roomOffDevices("r_bed")).map((d) => d.name), ["name of media_player.tv", "name of media_player.box", "name of media_player.speaker"]);
   assert.deepEqual(plain(page([], { widgets: [{ ...master, hide: 1 }] }).roomOffActs("r_bed")), [], "a hidden master is not in it");
 });
 
