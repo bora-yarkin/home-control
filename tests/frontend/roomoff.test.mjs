@@ -10,7 +10,8 @@ const APP = new URL("../../custom_components/home_control/frontend/app/", import
 
 function page(devs, extra = {}) {
   const context = vm.createContext({
-    roomDevs: () => devs,
+    roomDevs: (r) => context.withMasterDevs(r, devs.slice()),
+    dom: (id) => id.split(".")[0],
     lightUnits: (ids) => ids.filter((id) => !id.endsWith("_member")),
     UI: { offx: extra.offx || {}, devs: { r_bed: extra.widgets || [] } },
     A: (id) => (extra.attrs || {})[id] || {},
@@ -20,6 +21,10 @@ function page(devs, extra = {}) {
     TITLES: { r_bed: "Bed room" },
     _T: (k) => k,
   });
+  const domains = readFileSync(new URL("domains.js", APP), "utf8");
+  vm.runInContext(domains.slice(domains.indexOf("/* The feature bits of the commands that switch a device"), domains.indexOf("function domCall(")), context);
+  const scenes = readFileSync(new URL("scenes.js", APP), "utf8");
+  vm.runInContext(scenes.slice(scenes.indexOf("/* The players of the room's remote masters"), scenes.indexOf("function roomDevs(")), context);
   vm.runInContext(readFileSync(new URL("roomoff.js", APP), "utf8"), context);
   return context;
 }

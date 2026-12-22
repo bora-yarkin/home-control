@@ -5,6 +5,37 @@ function domBits(id, bit) {
   return !!((A(id).supported_features || 0) & bit);
 }
 
+/* The feature bits of the commands that switch a device on and off, for the kinds that may lack them. Home Assistant refuses a command for all its
+   devices when one of them lacks it. */
+var ONOFF_BITS = { media_player: [128, 256], climate: [256, 128], fan: [32, 16], cover: [1, 2] };
+
+function canSwitch(id, on) {
+  var bits = ONOFF_BITS[dom(id)],
+    f = A(id).supported_features;
+  return !bits || typeof f !== "number" || !!(f & bits[on ? 0 : 1]);
+}
+
+/* How a device is switched off: "turn_off"; "mode" for an air conditioner that only has modes; "" when it cannot be. */
+function offHow(id) {
+  if (canSwitch(id, false)) return "turn_off";
+  return dom(id) === "climate" && (A(id).hvac_modes || []).indexOf("off") >= 0 ? "mode" : "";
+}
+
+/* The steps that switch off devices of one kind: one turn_off, and one for the air conditioners that are switched off by their mode. */
+function offActs(dm, ids) {
+  function by(how) {
+    return ids.filter(function (id) {
+      return offHow(id) === how;
+    });
+  }
+  var off = by("turn_off"),
+    mode = by("mode"),
+    acts = [];
+  if (off.length) acts.push({ action: dm + ".turn_off", target: { entity_id: off } });
+  if (mode.length) acts.push({ action: "climate.set_hvac_mode", target: { entity_id: mode }, data: { hvac_mode: "off" } });
+  return acts;
+}
+
 function domCall(id, service, data) {
   call(dom(id), service, Object.assign({ entity_id: id }, data || {}));
 }

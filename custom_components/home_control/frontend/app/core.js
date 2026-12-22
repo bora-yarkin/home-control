@@ -406,7 +406,15 @@ function toggleEnt(id) {
     acPower(id, V_(id) === "off");
     return;
   }
-  call(d, "toggle", { entity_id: id });
+  if (canSwitch(id, true) && canSwitch(id, false)) {
+    call(d, "toggle", { entity_id: id });
+    return;
+  }
+  /* A device with only one of the two commands gets that one; one that cannot be switched the other way, or at all, opens its popup. */
+  var cover = d === "cover",
+    on = cover ? ["open", "opening"].indexOf(V_(id)) < 0 : V_(id) === "off";
+  if (canSwitch(id, on)) call(d, cover ? (on ? "open_cover" : "close_cover") : on ? "turn_on" : "turn_off", { entity_id: id });
+  else showPopup("dev:" + id, true);
 }
 
 function mk(t, c, h) {

@@ -223,6 +223,40 @@ function sceneById(sid) {
   return null;
 }
 
+/* The players of the room's remote masters: the default, the supplementary ones and the speakers (which "everything else off" of a scene leaves alone, like any speaker). */
+function roomMasterDevs(room) {
+  var out = [];
+  (UI.devs[room] || []).forEach(function (d) {
+    if (d.kind !== "widget" || d.w !== "rmaster" || d.hide || !d.wx) return;
+    var x = d.wx;
+    [x.def]
+      .concat(
+        x.subs.map(function (s) {
+          return s.id;
+        }),
+        x.spk
+      )
+      .forEach(function (k) {
+        var id = k && rmState(x, k);
+        if (id) out.push({ id: id, name: rmName(x, k), icon: rmIcon(x, k), type: "media_player", keep: !!d.keep || x.spk.indexOf(k) >= 0 });
+      });
+  });
+  return out;
+}
+
+/* A room's list with the players of its remote masters it does not hold yet. */
+function withMasterDevs(room, list) {
+  roomMasterDevs(room).forEach(function (m) {
+    if (
+      !list.some(function (x) {
+        return x.id === m.id;
+      })
+    )
+      list.push(m);
+  });
+  return list;
+}
+
 function roomDevs(room) {
   if (room === "home") {
     var all = [];
@@ -248,7 +282,7 @@ function roomDevs(room) {
       keep: !!d.keep || d.kind === "switch" || (d.kind === "media" && d.icon !== "tv"),
     });
   });
-  return out;
+  return withMasterDevs(room, out);
 }
 
 /* The icon of a step that is not a light or a device with its own. */
@@ -276,7 +310,7 @@ function sceneStepDevs(room) {
     if (SCENE_STEP_DOMS.indexOf(dm) < 0) return;
     out.push({ id: d.id, name: d.name, icon: d.icon || sceneStepIcon(dm), type: dm });
   });
-  return out;
+  return withMasterDevs(room, out);
 }
 
 /* A new step for a device, as it is now where that is the better start. null when the device cannot be given a step. */

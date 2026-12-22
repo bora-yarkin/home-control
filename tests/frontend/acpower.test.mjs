@@ -11,54 +11,86 @@ const fn = (src, name) => {
   assert.ok(a >= 0, name);
   return src.slice(a, src.indexOf("\n}\n", a) + 3);
 };
+const domains = read("domains.js");
+const shared = domains.slice(domains.indexOf("/* The feature bits of the commands that switch a device"), domains.indexOf("function domCall("));
 const MODES = ["off", "auto", "cool", "dry", "heat", "fan_only"];
 
-/* A pretend home: one unit and the other entities, all on device "d1" unless they say otherwise. Returns what a tap on the icon does. */
-function tap({ state = "off", features = 41, others = {} }) {
-  const states = { "climate.ac": { state, attributes: { hvac_modes: MODES, supported_features: features } }, ...others };
-  const entities = Object.fromEntries(Object.keys(states).map((id) => [id, { device_id: states[id].device || "d1" }]));
+/* A tap on the icon of a unit. `history` is what Home Assistant kept: [days ago, state], oldest first. Returns the commands it gives. */
+async function tap({ state = "off", features = 41, history = [], fails = false }) {
   const log = [];
   const ctx = vm.createContext({
-    A: (id) => (states[id] && states[id].attributes) || {},
-    V_: (id) => (states[id] ? states[id].state : ""),
-    H: () => ({ entities }),
+    A: () => ({ hvac_modes: MODES, supported_features: features }),
+    V_: () => state,
     entName: (id) => id,
     _T: (k) => k,
     toast: (t) => log.push(["toast", t]),
     showPopup: (k) => log.push(["popup", k]),
     call: (d, s, data) => log.push([d + "." + s, data.hvac_mode]),
+    window: {
+      HA: {
+        history: (p) => {
+          const from = (Date.now() - Date.parse(p.start_time)) / 864e5;
+          return fails ? Promise.reject(new Error("no")) : Promise.resolve({ [p.entity_ids[0]]: history.filter((x) => x[0] <= from).map((x) => ({ s: x[1] })) });
+        },
+      },
+    },
   });
   const climate = read("climate.js"),
     core = read("core.js");
-  vm.runInContext(fn(core, "dom") + fn(core, "toggleEnt") + fn(read("domains.js"), "domBits") + fn(climate, "acLastMode") + fn(climate, "acPower"), ctx);
+  vm.runInContext(fn(core, "dom") + fn(core, "toggleEnt") + fn(read("domains.js"), "domBits") + shared + fn(climate, "acLastMode") + fn(climate, "acPower"), ctx);
   ctx.toggleEnt("climate.ac");
+  await new Promise((r) => setTimeout(r, 5));
   return JSON.parse(JSON.stringify(log.map((x) => x.filter((v) => v !== undefined))));
 }
-const list = (state, options, device) => ({ state, device, attributes: { options } });
-const UNIT = ["Auto", "Cool", "Dry", "Heat", "Fanonly"];
 
-test("a unit without on and off commands comes back in the mode it keeps", () => {
-  assert.deepEqual(tap({ others: { "select.mode": list("Heat", UNIT) } }), [["climate.set_hvac_mode", "heat"]]);
-  assert.deepEqual(tap({ others: { "select.mode": list("Fanonly", UNIT) } }), [["climate.set_hvac_mode", "fan_only"]], "another spelling of the same mode");
+test("a unit without on and off commands comes back in the mode it was last used in", async () => {
+  assert.deepEqual(await tap({ history: [[0.9, "heat"], [0.5, "cool"], [0.4, "off"], [0.1, "unavailable"], [0.1, "off"]] }), [["climate.set_hvac_mode", "cool"]]);
+  assert.deepEqual(await tap({ history: [[40, "cool"], [30, "heat"], [29, "off"]] }), [["climate.set_hvac_mode", "heat"]], "weeks ago");
 });
 
-test("it is switched off by its mode", () => {
-  assert.deepEqual(tap({ state: "heat", others: { "select.mode": list("Heat", UNIT) } }), [["climate.set_hvac_mode", "off"]]);
+test("it is switched off by its mode", async () => {
+  assert.deepEqual(await tap({ state: "heat" }), [["climate.set_hvac_mode", "off"]]);
 });
 
-test("a unit with on and off commands is switched with them", () => {
-  assert.deepEqual(tap({ features: 427 }), [["climate.turn_on"]]);
-  assert.deepEqual(tap({ features: 427, state: "cool" }), [["climate.turn_off"]]);
+test("a unit with on and off commands is switched with them", async () => {
+  assert.deepEqual(await tap({ features: 427 }), [["climate.turn_on"]]);
+  assert.deepEqual(await tap({ features: 427, state: "cool" }), [["climate.turn_off"]]);
 });
 
-test("without a known last mode the popup opens and nothing is switched", () => {
+test("without a known last mode the popup opens and nothing is switched", async () => {
   const popup = [["popup", "dev:climate.ac"]];
-  assert.deepEqual(tap({}), popup);
-  assert.deepEqual(tap({ others: { "select.fan": list("Auto", ["Auto", "Low", "High"]) } }), popup, "a fan speed list is not a list of modes");
-  assert.deepEqual(tap({ others: { "select.other": list("Cool", UNIT, "d2") } }), popup, "another device's list");
-  assert.deepEqual(tap({ others: { "select.mode": list("unavailable", UNIT) } }), popup);
+  assert.deepEqual(await tap({}), popup);
+  assert.deepEqual(await tap({ history: [[1, "off"], [0.5, "unknown"]] }), popup);
+  assert.deepEqual(await tap({ fails: true }), popup, "the history cannot be read");
 });
 
-test("an unavailable unit gets no command", () => {
-  assert.deepEqual(tap({ state: "unavailable", others: { "select.mode": list("Heat", UNIT) } }), [["toast", "is_unavailable"]]);
+test("an unavailable unit gets no command", async () => {
+  assert.deepEqual(await tap({ state: "unavailable", history: [[0.5, "heat"]] }), [["toast", "is_unavailable"]]);
+});
+
+/* A tap on the icon of any other device. */
+function press(id, state, features) {
+  const log = [];
+  const ctx = vm.createContext({
+    A: () => ({ supported_features: features }),
+    V_: () => state,
+    showPopup: (k) => log.push("popup " + k),
+    call: (d, s) => log.push(d + "." + s),
+  });
+  vm.runInContext(fn(read("core.js"), "dom") + fn(read("core.js"), "toggleEnt") + shared, ctx);
+  ctx.toggleEnt(id);
+  return log.join();
+}
+
+test("a device gets only the commands it has; one that cannot be switched opens its popup", () => {
+  assert.equal(press("media_player.tv", "off", 384), "media_player.toggle");
+  assert.equal(press("media_player.speaker", "idle", 136708), "popup dev:media_player.speaker");
+  assert.equal(press("media_player.box", "playing", 256), "media_player.turn_off");
+  assert.equal(press("media_player.box", "off", 256), "popup dev:media_player.box");
+  assert.equal(press("fan.f", "off", 48), "fan.toggle");
+  assert.equal(press("fan.f", "off", 33), "fan.turn_on");
+  assert.equal(press("cover.c", "closed", 3), "cover.toggle");
+  assert.equal(press("cover.c", "closed", 1), "cover.open_cover");
+  assert.equal(press("cover.c", "open", 2), "cover.close_cover");
+  assert.equal(press("switch.s", "on", undefined), "switch.toggle");
 });

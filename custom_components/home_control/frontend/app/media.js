@@ -1099,16 +1099,18 @@ function mediaExtras(b, id) {
 }
 
 function mediaGeneric(b, id, icon, hooks) {
-  b.appendChild(
-    pill("power", _T("power"), {
-      on: function () {
-        return mediaOn(id);
-      },
-      tap: function () {
-        call("media_player", "toggle", { entity_id: id });
-      },
-    })
-  );
+  /* a player without on and off commands (a camera's speaker) has no power row */
+  if (canSwitch(id, true) || canSwitch(id, false))
+    b.appendChild(
+      pill("power", _T("power"), {
+        on: function () {
+          return mediaOn(id);
+        },
+        tap: function () {
+          toggleEnt(id);
+        },
+      })
+    );
   playingBlock(b, hooks, id, icon || "media");
   if (hooks) hooks.beside(b, b);
   var tr = mk("div", "rrow");

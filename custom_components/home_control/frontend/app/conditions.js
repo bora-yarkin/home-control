@@ -330,7 +330,7 @@ function defTemp(id) {
 function sceneClimateActs(a, acts) {
   var t = { entity_id: a.id };
   if (!a.mode || a.mode === "off") {
-    acts.push({ action: "climate.turn_off", target: t });
+    acts.push.apply(acts, offActs("climate", [a.id]));
     return;
   }
   if (a.mode === "cool" || a.mode === "heat") acts.push({ action: "climate.set_temperature", target: t, data: { hvac_mode: a.mode, temperature: a.temp || 24 } });
@@ -384,7 +384,7 @@ function compileScene(sc) {
       });
     });
   Object.keys(byDom).forEach(function (dm) {
-    acts.push({ action: dm + ".turn_off", target: { entity_id: byDom[dm] } });
+    acts.push.apply(acts, offActs(dm, byDom[dm]));
   });
   if (acts.length && sc.acts.length) acts.push({ delay: { milliseconds: 350 } });
   sc.acts.forEach(function (a) {
@@ -416,7 +416,7 @@ function compileScene(sc) {
     else if (dm === "number" || dm === "input_number") acts.push({ action: dm + ".set_value", target: t, data: { value: a.val } });
     else {
       var on = a.on !== false;
-      acts.push({ action: dm + "." + (on ? "turn_on" : "turn_off"), target: t });
+      if (canSwitch(a.id, on)) acts.push({ action: dm + "." + (on ? "turn_on" : "turn_off"), target: t });
       if (dm === "media_player" && on) {
         /* a device that is off needs a moment before it takes a source or a volume */
         var gap = isOn(a.id) ? 300 : 3000;
