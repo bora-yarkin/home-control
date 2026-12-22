@@ -239,6 +239,53 @@ function climateRange(id) {
   return box;
 }
 
+/* The mode an air conditioner that is off was last used in, as the unit itself keeps it: a list on the same device that offers the unit's own modes
+   and still shows the last one. Null when it keeps none. */
+function acLastMode(id) {
+  function plain(m) {
+    return String(m).toLowerCase().replace(/[^a-z]/g, "");
+  }
+  var h = H(),
+    dev = ((h.entities || {})[id] || {}).device_id,
+    modes = (A(id).hvac_modes || []).filter(function (m) {
+      return m !== "off";
+    }),
+    found = null,
+    most = 1; /* one shared word ("Auto" in a fan speed list) is not a list of modes */
+  if (!dev) return null;
+  Object.keys(h.entities).forEach(function (e) {
+    if (dom(e) !== "select" || h.entities[e].device_id !== dev) return;
+    var offers = (A(e).options || []).map(plain),
+      shared = modes.filter(function (m) {
+        return offers.indexOf(plain(m)) >= 0;
+      }),
+      now = shared.filter(function (m) {
+        return plain(m) === plain(V_(e));
+      })[0];
+    if (now && shared.length > most) {
+      most = shared.length;
+      found = now;
+    }
+  });
+  return found;
+}
+
+/* Switches an air conditioner on or off. One that has no on and off commands is switched by its mode: off, or the mode it was last used in; when that
+   is not known its popup opens, to choose one. */
+function acPower(id, on) {
+  if (V_(id) === "unavailable") {
+    toast(_T("is_unavailable", { x: entName(id) }));
+    return;
+  }
+  if (domBits(id, on ? 256 : 128)) {
+    call("climate", on ? "turn_on" : "turn_off", { entity_id: id });
+    return;
+  }
+  var mode = on ? acLastMode(id) : "off";
+  if (mode) call("climate", "set_hvac_mode", { entity_id: id, hvac_mode: mode });
+  else showPopup("dev:" + id, true);
+}
+
 /* The target control the unit has now: two sliders, or the dial or slider of one target. */
 function climateTarget(id, name, dial) {
   var box = mk("div"),

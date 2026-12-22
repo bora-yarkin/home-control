@@ -402,6 +402,10 @@ function toggleEnt(id) {
     lightOn(id);
     return;
   }
+  if (d === "climate") {
+    acPower(id, V_(id) === "off");
+    return;
+  }
   call(d, "toggle", { entity_id: id });
 }
 
