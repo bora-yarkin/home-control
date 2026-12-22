@@ -480,3 +480,28 @@ test("no two files of the app define a function of the same name (one would sile
   const twice = Object.entries(seen).filter(([, v]) => v.length > 1);
   assert.deepEqual(twice, []);
 });
+
+test("a chart of percentages can use the whole 0 to 100 scale; automatic stays the default and other units are not touched", () => {
+  const sec = read("sections.js");
+  const axes = (unit, values, full) => {
+    const added = [];
+    const node = () => ({ appendChild: (x) => added.push(x), addEventListener() {}, children: [{}, {}, {}], firstChild: {}, lastChild: {}, querySelector: () => null });
+    const ctx = vm.createContext({
+      CHH: { "24h": 24 }, CHCOL: ["red"], A: () => ({ unit_of_measurement: unit }), seriesKey: (d) => d.id, chartCurve: () => "M0 0", hintRow: node, _T: (k) => k,
+      fmtNum: String, LOC: () => "en", tfmt: () => "", chartHover() {}, mk: (t, c) => Object.assign(node(), { c }),
+    });
+    const a = sec.indexOf("function chartDraw(");
+    vm.runInContext(sec.slice(a, sec.indexOf("\n}\n", a) + 3), ctx);
+    const now = Date.now();
+    try {
+      ctx.chartDraw(node(), [{ id: "sensor.x" }], { "sensor.x": values.map((v, i) => [now - (values.length - i) * 3600000, v]) }, "24h", "s", [], full);
+    } catch (e) {
+      if (added.filter((x) => /^ax/.test(x.c || "")).length < 3) throw e;
+    }
+    return ["ax", "ax mid", "ax lo"].map((c) => added.find((x) => x.c === c).textContent);
+  };
+  assert.deepEqual(axes("%", [10, 20], true), ["100 %", "50 %", "0 %"]);
+  assert.notDeepEqual(axes("%", [10, 20], false), ["100 %", "50 %", "0 %"]);
+  assert.deepEqual(axes("°C", [40, 50], true), axes("°C", [40, 50], false));
+  assert.match(read("widgetkinds.js"), /if \(x\.fs\) o\.fs = 1;/);
+});
