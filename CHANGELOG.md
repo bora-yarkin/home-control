@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+## [0.55.1] - 2026-12-23
+
 ### Fixed
 
 - The icon and name of a light that can only be switched on and off sat 12 px too far to the right.
