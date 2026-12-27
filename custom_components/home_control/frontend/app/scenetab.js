@@ -149,12 +149,16 @@ function mscColours(it, cb) {
   );
 }
 
-function mscActive(it) {
+/* The auto scene last played from each lights master, by the master's key: its colours are given out at random, so the lights cannot say which auto scene they show. */
+var MSC_AUTO = {};
+
+function mscActive(S, it) {
   if (it.kind === "plugin") {
     var kind = pluginSceneKind(it.id);
     return !!(kind && kind.active(it.id));
   }
-  if (it.kind === "auto" || it.kind === "entity") return false;
+  if (it.kind === "entity") return false;
+  if (it.kind === "auto") return MSC_AUTO[S.root.key] === it.key && S.root.cmd.some(isOn);
   return it.kind === "live" ? !!liveRun(it.sc) : sceneActive(it.sc);
 }
 
@@ -165,6 +169,8 @@ function mscDynamic(it) {
 /* Starts it (or stops it, when it plays and can be stopped), on the lights of the master; the master's lights it leaves out play its effect (app/scenefx.js). A still scene that is on is switched off by tapping it again: it has nothing to stop, so the lights go off. */
 function mscPlay(S, it) {
   var place = S.root.cmd;
+  if (it.kind === "auto") MSC_AUTO[S.root.key] = it.key;
+  else delete MSC_AUTO[S.root.key];
   if (it.kind === "entity") {
     liveStopOn(place);
     call("scene", "turn_on", { entity_id: it.id });
@@ -178,7 +184,7 @@ function mscPlay(S, it) {
     if (p && p.ids.length) sfxFollow(it.sc.id, it.sc.name, p.ids, place);
     return;
   }
-  if (!mscDynamic(it) && mscActive(it)) return call("light", "turn_off", { entity_id: place });
+  if (!mscDynamic(it) && mscActive(S, it)) return call("light", "turn_off", { entity_id: place });
   if (it.kind === "classic") return runScene(it.sc, null, place);
   var kind = pluginSceneKind(it.id);
   if (kind.dynamic(it.id)) {
@@ -364,7 +370,7 @@ function mscList(S, ref, tiles, plus, opts) {
   function activeTile() {
     return ISADMIN
       ? order.filter(function (t) {
-          return t.item && mscActive(t.item);
+          return t.item && mscActive(S, t.item);
         })[0]
       : null;
   }
@@ -689,8 +695,8 @@ function lpScenesPane(S, pane) {
   /* The tiles that play are lit, and the scene that plays has its pen and dots. */
   function paint() {
     [].forEach.call(box.querySelectorAll(".lp-fxt:not(.new)"), function (t) {
-      if (t.item) t.classList.toggle("picked", mscActive(t.item));
-      else if (t.entry) t.classList.toggle("picked", t.entry.scenes.some(mscActive));
+      if (t.item) t.classList.toggle("picked", mscActive(S, t.item));
+      else if (t.entry) t.classList.toggle("picked", t.entry.scenes.some(function (it) { return mscActive(S, it); }));
     });
     [].forEach.call(box.querySelectorAll(".lp-scl"), function (l) {
       if (l.sideUpdate) l.sideUpdate();
