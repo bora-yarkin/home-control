@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+### Fixed
+
+- An auto scene with a list of effects no longer starts one in the effect's own colours on a light that can play a later one of the list in the scene's colours.
+
 ## [0.56.1] - 2026-12-27
 
 ### Fixed
