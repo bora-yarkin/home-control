@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+## [0.57.0] - 2026-12-28
+
+### Changed
+
+- An auto scene gives every light a still colour. It no longer starts an effect because of its name. An effect chosen for it in its three dots plays only on lights that can play it in the scene's colours; the other lights get a still colour. Other scenes bring effects as before.
+
 ## [0.56.4] - 2026-12-28
 
 ### Fixed
