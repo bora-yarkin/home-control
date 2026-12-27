@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import vm from "node:vm";
 
 const SRC = new URL("../../frontend/hueplus/src/", import.meta.url);
 const read = (name) => readFileSync(new URL(name, SRC), "utf8");
@@ -102,6 +103,31 @@ test("a page never writes a setting of a device: only saving a device's draft do
     // The one exception: the MotionAware wizard switches on and names the area it has just made, which has no draft because it did not exist.
     assert.match(owner, /^(hmSave(Light|Switch|Motion|Area)|hmw(StartCalibration|Rename1))$/, `${match[2]} is sent from ${owner}`);
   }
+});
+
+test("the Settings list offers MotionAware only on a bridge that lists motion areas", () => {
+  const source = (file, name) => read(file).match(new RegExp(`^function ${name}\\([^]*?\\n\\}`, "m"))[0];
+  const taps = (supported) => {
+    const sandbox = {
+      HM: { supported_resources: supported },
+      HM_KINDS: [],
+      _T: (key) => key,
+      mk: () => ({ appendChild() {}, querySelector: () => ({}) }),
+      hmBox() {},
+      hmLabel: () => null,
+      hmRow: (row) => row,
+      hmGroup: (rows) => sandbox.shown.push(...rows.filter(Boolean).map((row) => row.tap)),
+      hmLoad: (box, kinds, draw) => draw({ appendChild() {} }),
+      shown: [],
+    };
+    vm.runInNewContext(`${source("huemenu.js", "hmSupports")}\n${source("huesettings.js", "hpSettingsTab")}\nhpSettingsTab({ appendChild() {} });`, sandbox);
+    return sandbox.shown;
+  };
+  const all = ["hue-devices", "app-bridges", "hue-motion", "hue-ent", "hue-matter", "hue-updates", "hue-apps"];
+  assert.deepEqual(taps(["light", "motion_area_configuration"]), all);
+  assert.deepEqual(taps(["light", "motion_area_candidate"]), all.filter((tap) => tap !== "hue-motion"));
+  assert.deepEqual(taps([]), all, "a bridge that lists nothing keeps the row");
+  assert.match(menu, /var HM_KINDS = \[[^\]]*"supported_resources"/);
 });
 
 test("the menu is read once when it opens, and every page draws from that", () => {

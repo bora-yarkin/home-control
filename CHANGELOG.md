@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+## [0.56.1] - 2026-12-27
+
+### Fixed
+
+- The Hue Plus menu no longer offers MotionAware areas on a bridge that has none (a Hue Bridge v2). On such a bridge the menu needs Hue Plus 0.31.2 or later; with an earlier one it says "Couldn't read the Hue bridge".
+
 ## [0.56.0] - 2026-12-23
 
 ### Added

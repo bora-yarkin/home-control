@@ -5,7 +5,7 @@
 /* What the bridge said, by kind of resource. Everything the menu shows is read once, when the menu opens (one loading screen); after that every page draws at once from here.
    The edits of a device are not written here but kept as a draft (hmdraft.js) until that device is saved. */
 var HM = {};
-var HM_KINDS = ["accessories", "scenes", "rooms", "zones", "entertainment_areas", "motion_areas", "automations", "apps", "bridge", "devices", "home_and_away", "controls"];
+var HM_KINDS = ["accessories", "scenes", "rooms", "zones", "entertainment_areas", "motion_areas", "automations", "apps", "bridge", "devices", "home_and_away", "controls", "supported_resources"];
 var HM_READY = false;
 var HM_READING = null;
 
@@ -30,6 +30,12 @@ function hmRead() {
 function hmReady() {
   if (HM_READY) return Promise.resolve();
   return HM_READING || hmRead();
+}
+
+/* Whether the bridge has a kind of resource, by its own list (a Hue Bridge v2 has no motion areas). A bridge that lists nothing is taken to have it. */
+function hmSupports(kind) {
+  var kinds = HM.supported_resources || [];
+  return !kinds.length || kinds.indexOf(kind) >= 0;
 }
 
 /* A page that draws from HM by itself (its rows read it when they refresh) only needs the data to be there. */

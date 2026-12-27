@@ -35,7 +35,7 @@ function hpSettingsTab(box) {
       hmGroup([
         hmRow({ icon: "s_devices", title: _T("hm_devices"), tap: "hue-devices" }),
         hmRow({ icon: "s_bridge", title: _T("hm_bridges"), tap: "app-bridges" }),
-        hmRow({ icon: "s_motion", title: _T("hm_motionaware_areas"), tap: "hue-motion" }),
+        hmSupports("motion_area_configuration") ? hmRow({ icon: "s_motion", title: _T("hm_motionaware_areas"), tap: "hue-motion" }) : null,
         hmRow({ icon: "s_sync", title: _T("entertainment_areas"), tap: "hue-ent" }),
         hmRow({ icon: "s_smart", title: _T("hm_smart_home"), tap: "hue-matter" }),
         hmRow({ icon: "s_update", title: _T("hm_software_update"), tap: "hue-updates" }),
