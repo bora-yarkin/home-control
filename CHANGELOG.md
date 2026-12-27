@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+## [0.56.4] - 2026-12-28
+
+### Fixed
+
+- The line through the colours of a gradient light on the colour wheel goes the short way between two of them, as the light itself does with Hue Plus 0.31.5.
+
 ## [0.56.3] - 2026-12-27
 
 ### Fixed
