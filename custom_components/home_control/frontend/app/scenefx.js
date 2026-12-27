@@ -105,14 +105,24 @@ function sfxColourSource(name, id) {
   );
 }
 
-/* Starts the effects on these lights: each the first it lists, in its own spelling. With `colours` ([[r, g, b]], a scene's), a light whose integration
-   plays that effect in chosen colours plays it in them, as many as the integration takes; the others play it as it is. */
+/* The light's own spelling of the first of the effects it plays in chosen colours, or null. */
+function sfxColourPick(id, effects) {
+  for (var i = 0; i < effects.length; i++) {
+    var n = sfxSpelling(id, effects[i]);
+    if (n && sfxColourSource(n, id)) return n;
+  }
+  return null;
+}
+
+/* Starts the effects on these lights: each the first it lists, in its own spelling. With `colours` ([[r, g, b]], a scene's), a light takes the first
+   its integration plays in chosen colours, and plays it in them, as many as the integration takes; a light with none plays the first it lists as it is. */
 function sfxStart(effects, ids, colours) {
   var plain = {},
     coloured = {};
   ids.forEach(function (id) {
-    var n = sfxPick(id, effects),
-      src = n && colours && colours.length ? sfxColourSource(n, id) : null;
+    var inColours = colours && colours.length ? sfxColourPick(id, effects) : null,
+      n = inColours || sfxPick(id, effects),
+      src = inColours ? sfxColourSource(n, id) : null;
     if (!n) return;
     if (src) {
       var k = src.id + "\n" + n;

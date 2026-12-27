@@ -136,6 +136,27 @@ test("an auto scene starts its effect in its own colours where the light's integ
   ], "the strip gets the first two colours, a white as it shows; the ceiling, whose entry plays only as it is here, starts it as it is");
 });
 
+test("in an auto scene a light passes over an effect it plays only as it is for a later one of the list it plays in the scene's colours", () => {
+  const govee = { id: "govee_ultimate", set_effect: "set_effect", set_effect_colors: 5 };
+  const { ctx, calls } = sandbox({
+    FX: { sources: [govee] },
+    fxVaries: (src, name, id) => id === "light.strip" && name === "Forest",
+    V_: () => "on",
+    gate: (ids, go) => go(),
+    liveStopOn() {},
+    lightCaps: () => ({ color: true, white: true }),
+    toast() {},
+    _T: (k) => k,
+  });
+  vm.runInContext(piece("autoscenes.js", "function autoScenePlay", "/* ---- the editor ---- */"), ctx);
+  ctx.STORE.cfg.sfx.auber2 = ["Aurora", "Forest"];
+  ctx.autoScenePlay({ id: "auber2", name: "Love", auto: { colors: [{ h: 200, s: 80, b: 70 }] } }, ["light.strip"]);
+  assert.deepEqual(calls, [["govee_ultimate.set_effect", { lights: ["light.strip"], effect: "Forest", rgb_colors: [[51, 204, 255]] }]]);
+  calls.length = 0;
+  ctx.sfxFollow("auber2", "Love", [], ["light.strip"]);
+  assert.deepEqual(calls, [["light.turn_on", { entity_id: ["light.strip"], effect: "AURORA" }]], "a scene with no colours of its own keeps the order of the list");
+});
+
 test("a classic scene's lights are its light steps and the lights of the scenes it runs", () => {
   const { ctx } = sandbox({ pluginSceneKind: (id) => (id === "scene.hue" ? { lights: () => ["light.hue_a"] } : null) });
   assert.deepEqual(plain(ctx.sfxClassicLights({ acts: [{ id: "light.strip", on: true }, { id: "scene.hue", run: 1 }, { id: "switch.fan", on: true }, { wait: 5 }] })), ["light.strip", "light.hue_a"]);

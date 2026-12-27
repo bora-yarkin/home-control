@@ -194,3 +194,6 @@ Built on branch `wall-mode` from the spec `docs/superpowers/specs/2026-12-21-wal
 
 ## P25 The Hue Plus menu on a Hue Bridge v2 (2026-12-27, the owner's request)
 - P25-1 built (released in 0.56.1; node): a page for something the bridge does not have is not offered. Acceptance: the Settings list has MotionAware areas only when the bridge's own list of resources has `motion_area_configuration`, or lists nothing (`tests/frontend/hueplus-menu.test.mjs`). Hue Plus 0.31.2 makes the read itself work on that bridge.
+
+## P26 Auto scenes keep to their colours (2026-12-27, the owner: "Sometimes the distributed color is something unrelated")
+- P26-1 built (released in 0.56.2; node): with a list of effects for an auto scene, each light takes the first it plays in chosen colours. Acceptance: a light passes over an effect it plays only as it is for a later one it plays in the scene's colours, a light with none plays the first it lists as it is, and a scene without colours of its own keeps the order of the list (`tests/frontend/scenefx.test.mjs`).
