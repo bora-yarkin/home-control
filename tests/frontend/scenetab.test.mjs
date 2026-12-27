@@ -15,7 +15,7 @@ const fn = (src, name) => {
   return src.slice(at, src.indexOf("\n}\n", at) + 3);
 };
 const tab = read("scenetab.js");
-const SRC = ["mscSection", "mscItems", "mscKindLabel", "mscFoldersChange", "mscTop"].map((n) => fn(tab, n)).join("\n") + "\nvar MSC_DEFAULT_SRC = [\"hue:@lights\"];";
+const SRC = ["mscSection", "mscItems", "mscKindLabel", "mscFoldersChange", "mscTop"].map((n) => fn(tab, n)).join("\n") + "\nvar MSC_AUTO = {}, MSC_DEFAULT_SRC = [\"hue:@lights\"];";
 
 function world(section = {}, extra = {}) {
   const e = { id: "lights", k: "devs", master: 1, ...section };
@@ -155,6 +155,7 @@ test("a still scene has no stop on its picture, and tapping it again while it is
   const calls = [];
   const run = (it, active) => {
     const sandbox = {
+      MSC_AUTO: {},
       liveToggle: () => calls.push("live"),
       mscDynamic: (x) => x.kind === "live" || x.dyn,
       mscActive: () => active,
@@ -206,4 +207,35 @@ test("the rooms of Hue are sources: the areas named, the page's own area, and th
   assert.deepEqual(keys(page.w.mscItems({ root: { key: "m:r1~lights" } })), ["scene.robin_one"], "the area of the master's page");
   const lights = world({ msrc: ["hue:@lights"] }, extra);
   assert.deepEqual(keys(lights.w.mscItems({ root: { key: "m:r1~lights" } })), ["scene.bath_dim"], "the areas of its lights (what lpFxOf says)");
+});
+
+test("the auto scene last played from a master counts as the scene that plays there, so it has its pen and dots, until another scene is played or the lights are off", () => {
+  const on = new Set(["light.a"]);
+  const played = [];
+  const { w } = world({}, {
+    isOn: (id) => on.has(id),
+    autoScenePlay: (sc) => played.push(sc.id),
+    sfxFollow() {},
+    sfxEntityLights: () => [],
+    liveStopOn() {},
+    call() {},
+  });
+  vm.runInContext(["mscActive", "mscPlay"].map((n) => fn(tab, n)).join("\n"), w);
+  const S = { root: { key: "m:r1~lights", cmd: ["light.a", "light.b"] } };
+  const other = { root: { key: "m:r2~lights", cmd: ["light.a"] } };
+  const arctic = { kind: "auto", key: "a1", sc: { id: "a1" } };
+  const love = { kind: "auto", key: "a2", sc: { id: "a2" } };
+  assert.equal(w.mscActive(S, arctic), false, "nothing has been played");
+  w.mscPlay(S, arctic);
+  assert.equal(w.mscActive(S, arctic), true);
+  assert.equal(w.mscActive(other, arctic), false, "another master's scenes are its own");
+  w.mscPlay(S, arctic);
+  assert.deepEqual(played, ["a1", "a1"], "played again it gives out its colours again and switches nothing off");
+  w.mscPlay(S, love);
+  assert.deepEqual([w.mscActive(S, arctic), w.mscActive(S, love)], [false, true]);
+  on.clear();
+  assert.equal(w.mscActive(S, love), false, "the lights are off");
+  on.add("light.a");
+  w.mscPlay(S, { kind: "entity", key: "scene.x", id: "scene.x", name: "X" });
+  assert.equal(w.mscActive(S, love), false, "another scene was played");
 });

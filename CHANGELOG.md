@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+## [0.56.3] - 2026-12-27
+
+### Fixed
+
+- An auto scene in a lights master's Scenes tab can be edited: once played there, it has the pen and the three dots beside it, like the other scenes, until another scene is played there or the lights are off.
+
 ## [0.56.2] - 2026-12-27
 
 ### Fixed
