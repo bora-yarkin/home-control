@@ -2595,7 +2595,7 @@ function hpSaveBridge(leave) {
 /* What the bridge said, by kind of resource. Everything the menu shows is read once, when the menu opens (one loading screen); after that every page draws at once from here.
    The edits of a device are not written here but kept as a draft (hmdraft.js) until that device is saved. */
 var HM = {};
-var HM_KINDS = ["accessories", "scenes", "rooms", "zones", "entertainment_areas", "motion_areas", "automations", "apps", "bridge", "devices", "home_and_away", "controls"];
+var HM_KINDS = ["accessories", "scenes", "rooms", "zones", "entertainment_areas", "motion_areas", "automations", "apps", "bridge", "devices", "home_and_away", "controls", "supported_resources"];
 var HM_READY = false;
 var HM_READING = null;
 
@@ -2620,6 +2620,12 @@ function hmRead() {
 function hmReady() {
   if (HM_READY) return Promise.resolve();
   return HM_READING || hmRead();
+}
+
+/* Whether the bridge has a kind of resource, by its own list (a Hue Bridge v2 has no motion areas). A bridge that lists nothing is taken to have it. */
+function hmSupports(kind) {
+  var kinds = HM.supported_resources || [];
+  return !kinds.length || kinds.indexOf(kind) >= 0;
 }
 
 /* A page that draws from HM by itself (its rows read it when they refresh) only needs the data to be there. */
@@ -5104,7 +5110,7 @@ function hpSettingsTab(box) {
       hmGroup([
         hmRow({ icon: "s_devices", title: _T("hm_devices"), tap: "hue-devices" }),
         hmRow({ icon: "s_bridge", title: _T("hm_bridges"), tap: "app-bridges" }),
-        hmRow({ icon: "s_motion", title: _T("hm_motionaware_areas"), tap: "hue-motion" }),
+        hmSupports("motion_area_configuration") ? hmRow({ icon: "s_motion", title: _T("hm_motionaware_areas"), tap: "hue-motion" }) : null,
         hmRow({ icon: "s_sync", title: _T("entertainment_areas"), tap: "hue-ent" }),
         hmRow({ icon: "s_smart", title: _T("hm_smart_home"), tap: "hue-matter" }),
         hmRow({ icon: "s_update", title: _T("hm_software_update"), tap: "hue-updates" }),
