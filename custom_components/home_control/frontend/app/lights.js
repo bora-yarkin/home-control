@@ -384,7 +384,7 @@ function smoothPath(pts) {
   return d;
 }
 
-/* The points of the line through the markers of a zoned light, as the Hue app draws it: the markers, and between each two of them the colour half way on the wheel (the hue turns, the saturation changes evenly). The hue turns the way the first stretch turns the short way round and keeps turning that way, so the line can go the long way round and cross the middle of the wheel. These are the points the tube is given too (see the Hue gradient zones integration); the line is a smooth curve through them. 'marks' are the pixel positions [x, y] of the markers on a circle of radius R. */
+/* The points of the line through the markers of a zoned light, as the Hue app draws it: the markers, and between each two of them the colour half way on the wheel (the hue turns, the saturation changes evenly). The hue turns the short way round, so the line passes only colours between its markers. These are the points the light is given too (Hue Plus 0.31.5 and later); the line is a smooth curve through them. 'marks' are the pixel positions [x, y] of the markers on a circle of radius R. */
 function blendLine(R, marks) {
   function hsOf(m) {
     var dx = m[0] - R,
@@ -396,8 +396,7 @@ function blendLine(R, marks) {
       r = (s / 100) * R;
     return [R + r * Math.sin(a), R - r * Math.cos(a)];
   }
-  var out = [marks[0]],
-    dir = 0;
+  var out = [marks[0]];
   for (var q = 0; q + 1 < marks.length; q++) {
     var a = hsOf(marks[q]),
       b = hsOf(marks[q + 1]),
@@ -406,8 +405,7 @@ function blendLine(R, marks) {
     if (a[1] < 3) ha = hb;
     if (b[1] < 3) hb = ha;
     var turn = (hb - ha + 360) % 360;
-    if (!dir) dir = turn <= 180 ? 1 : -1;
-    if (dir < 0 && turn > 0) turn -= 360;
+    if (turn > 180) turn -= 360;
     out.push(px(ha + turn / 2, (a[1] + b[1]) / 2), marks[q + 1]);
   }
   return out;
