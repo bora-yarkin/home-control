@@ -2,8 +2,9 @@
    play it: Hue's "Arctic aurora" in a room with a Govee strip starts the strip's Aurora. The effect is the one whose name the scene's name contains (whole
    words, the longest match), unless the administrator chose one, or none, for the scene in the master's three dots: `cfg.sfx` keeps that choice by the
    scene's key (the id of a scene made here, the entity id of another), an effect name, "" for none, or a list of up to four names of which each light
-   plays the first it lists (a ceiling light's own smooth Aurora, a strip's Govee Aurora). An auto scene sets every light of the place, so
-   for it the lights that list the effect are the ones it leaves out: they play the effect and the others get its colours. */
+   plays the first it lists (a ceiling light's own smooth Aurora, a strip's Govee Aurora). An auto scene gives
+   every light a still colour: it plays an effect only when the administrator chose one for it, on the lights that play it in the scene's colours (decision
+   D-80). */
 
 /* The words of a text, for matching: lower case, accents and the Turkish dotless i folded, everything that is not a letter or a digit a gap. */
 function sfxWords(text) {
@@ -58,12 +59,16 @@ function sfxMatch(sceneName, lights) {
   return best;
 }
 
-/* The effects a scene plays on these lights, in the order a light picks from them: the administrator's choice when there is one ("" is none), else the
-   match of its name. null when there is none. */
-function sfxFor(key, sceneName, lights) {
+/* The effects the administrator chose for a scene, in the order a light picks from them; null when none is chosen, or None is. */
+function sfxChosen(key) {
   var set = ((STORE.cfg || {}).sfx || {})[key];
   if (Array.isArray(set)) return set.length ? set : null;
-  if (typeof set === "string") return set ? [set] : null;
+  return set ? [set] : null;
+}
+
+/* The effects a scene plays on these lights: the administrator's choice when there is one ("" is none), else the match of its name. null when there is none. */
+function sfxFor(key, sceneName, lights) {
+  if (((STORE.cfg || {}).sfx || {})[key] !== undefined) return sfxChosen(key);
   var m = sfxMatch(sceneName, lights);
   return m ? [m] : null;
 }
@@ -78,13 +83,13 @@ function sfxPick(id, effects) {
 }
 
 /* Of the lights of a place, the ones that play one of the effects: a light (a group too, such as Govee's ceiling light) that lists one, and a light
-   inside the place's groups that lists one when its group does not. Returns { ids: [unit ids], covered: { individual id: 1 } }. */
-function sfxTakers(effects, place) {
+   inside the place's groups that lists one when its group does not. `pick` says which of them a light plays (sfxPick when left out). Returns { ids: [unit ids], covered: { individual id: 1 } }. */
+function sfxTakers(effects, place, pick) {
   var ids = [],
     covered = {};
   if (!effects) return { ids: ids, covered: covered };
   function take(id) {
-    if (covered[id] || !sfxPick(id, effects)) return;
+    if (covered[id] || !(pick || sfxPick)(id, effects)) return;
     ids.push(id);
     covered[id] = 1;
     lightIndividuals([id]).forEach(function (x) {
@@ -114,26 +119,31 @@ function sfxColourPick(id, effects) {
   return null;
 }
 
-/* Starts the effects on these lights: each the first it lists, in its own spelling. With `colours` ([[r, g, b]], a scene's), a light takes the first
-   its integration plays in chosen colours, and plays it in them, as many as the integration takes; a light with none plays the first it lists as it is. */
-function sfxStart(effects, ids, colours) {
-  var plain = {},
-    coloured = {};
+/* Starts the effects on these lights: each the first it lists, in its own spelling and its own colours. */
+function sfxStart(effects, ids) {
+  var by = {};
   ids.forEach(function (id) {
-    var inColours = colours && colours.length ? sfxColourPick(id, effects) : null,
-      n = inColours || sfxPick(id, effects),
-      src = inColours ? sfxColourSource(n, id) : null;
+    var n = sfxPick(id, effects);
+    if (n) (by[n] = by[n] || []).push(id);
+  });
+  Object.keys(by).forEach(function (n) {
+    call("light", "turn_on", { entity_id: by[n], effect: n });
+  });
+}
+
+/* Starts the effects on these lights in a scene's colours ([[r, g, b]]): each the first its integration plays in chosen colours, with as many of them as
+   the integration takes. */
+function sfxStartColoured(effects, ids, colours) {
+  var by = {};
+  ids.forEach(function (id) {
+    var n = sfxColourPick(id, effects);
     if (!n) return;
-    if (src) {
-      var k = src.id + "\n" + n;
-      (coloured[k] = coloured[k] || { src: src, name: n, ids: [] }).ids.push(id);
-    } else (plain[n] = plain[n] || []).push(id);
+    var src = sfxColourSource(n, id),
+      k = src.id + "\n" + n;
+    (by[k] = by[k] || { src: src, name: n, ids: [] }).ids.push(id);
   });
-  Object.keys(plain).forEach(function (n) {
-    call("light", "turn_on", { entity_id: plain[n], effect: n });
-  });
-  Object.keys(coloured).forEach(function (k) {
-    var c = coloured[k];
+  Object.keys(by).forEach(function (k) {
+    var c = by[k];
     call(c.src.id, c.src.set_effect, { lights: c.ids, effect: c.name, rgb_colors: colours.slice(0, c.src.set_effect_colors) });
   });
 }
@@ -186,15 +196,16 @@ function sfxClassicLights(sc) {
   return out;
 }
 
-/* The master's three dots: which effect the scene plays on the lights it leaves out. */
-function sfxChoose(key, sceneName, place, redraw) {
+/* The master's three dots: which effect the scene plays on the lights it leaves out. An auto scene (`auto`) matches none by its name and offers only the
+   effects a light of the place plays in the scene's colours. */
+function sfxChoose(key, sceneName, place, redraw, auto) {
   var set = ((STORE.cfg || {}).sfx || {})[key],
-    matched = sfxMatch(sceneName, place),
+    matched = auto ? null : sfxMatch(sceneName, place),
     names = [],
     seen = {};
   place.concat(lightIndividuals(place)).forEach(function (id) {
     sfxListOf(id).forEach(function (n) {
-      if (!seen[n.toLowerCase()]) {
+      if (!seen[n.toLowerCase()] && (!auto || sfxColourSource(n, id))) {
         seen[n.toLowerCase()] = 1;
         names.push(n);
       }
@@ -213,20 +224,21 @@ function sfxChoose(key, sceneName, place, redraw) {
     now = chosen.length ? chosen.map(lpFxLabel).join(" / ") : _T("scene_effect_none");
   askSheet(
     _T("scene_effect") + " · " + now,
-    [
+    (auto ? [] : [
       {
         label: matched ? _T("scene_effect_matched", { x: lpFxLabel(matched) }) : _T("scene_effect_no_match"),
         fn: function () {
           save(undefined);
         },
       },
+    ]).concat([
       {
         label: _T("scene_effect_none"),
         fn: function () {
           save("");
         },
       },
-    ].concat(
+    ]).concat(
       names.map(function (n) {
         return {
           label: lpFxLabel(n),

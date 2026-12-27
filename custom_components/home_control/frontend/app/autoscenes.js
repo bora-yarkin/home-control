@@ -9,14 +9,14 @@ function autoPageLights(page) {
   return lightUnits(page === "home" || !page ? allLights() : ROOMLIGHTS[page] || []);
 }
 
-/* Gives each light one colour of the scene at random (the lights that play the scene's effect, if it has one, play that instead): the lights in a random order, the colours handed out in turn, so every colour is used when there are lights enough. Lights that cannot show a colour keep to the brightness. */
+/* Gives each light one colour of the scene at random (when the administrator chose an effect for the scene, the lights that play it in the scene's colours play that instead, decision D-80): the lights in a random order, the colours handed out in turn, so every colour is used when there are lights enough. Lights that cannot show a colour keep to the brightness. */
 function autoScenePlay(sc, ids) {
-  /* the lights that list the scene's effect play it (app/scenefx.js); the others get its colours */
+  /* the lights that play the effect chosen for the scene in its colours do (app/scenefx.js); the others get a still colour */
   var place = (ids || []).filter(function (id) {
       return V_(id) !== "unavailable";
     }),
-    effects = sc.auto ? sfxFor(sc.id, sc.name, place) : null,
-    takers = sfxTakers(effects, place),
+    effects = sc.auto ? sfxChosen(sc.id) : null,
+    takers = sfxTakers(effects, place, sfxColourPick),
     lights = lightIndividuals(ids || []).filter(function (id) {
       return V_(id) !== "unavailable" && !takers.covered[id];
     });
@@ -27,7 +27,7 @@ function autoScenePlay(sc, ids) {
   gate(lights.concat(takers.ids), function () {
     if (takers.ids.length) {
       liveStopOn(takers.ids);
-      sfxStart(effects, takers.ids, sfxAutoColours(sc));
+      sfxStartColoured(effects, takers.ids, sfxAutoColours(sc));
     }
     var order = lights.slice(),
       colours = sc.auto.colors.slice();

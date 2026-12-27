@@ -59,7 +59,8 @@ test("playing an auto scene gives every light one colour of it at random, uses e
     call: (d, s, data) => calls.push(plain(data)),
     toast() {},
     _T: (k) => k,
-    sfxFor: () => null,
+    sfxChosen: () => null,
+    sfxColourPick: () => null,
     sfxTakers: () => ({ ids: [], covered: {} }),
     sfxStart() {},
   });

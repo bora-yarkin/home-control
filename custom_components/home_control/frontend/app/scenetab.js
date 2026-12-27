@@ -242,7 +242,7 @@ function mscMore(S, it, ref, redraw) {
   list.push({
     label: _T("scene_effect"),
     fn: function () {
-      sfxChoose(it.kind === "plugin" || it.kind === "entity" ? it.id : it.sc.id, it.name, S.root.cmd, redraw);
+      sfxChoose(it.kind === "plugin" || it.kind === "entity" ? it.id : it.sc.id, it.name, S.root.cmd, redraw, it.kind === "auto");
     },
   });
   if (it.kind === "plugin" ? kind && kind.remove : it.kind !== "entity")

@@ -97,7 +97,8 @@ test("a light in a group the scene sets is left to the scene, and nothing plays 
   assert.deepEqual(calls, []);
 });
 
-test("an auto scene's lights that list its effect play it, and only the others get its colours", () => {
+/* An auto scene with a blue and a white, played on a Hue light, the ceiling light and the strip. */
+function playAuto(sc, extra) {
   const { ctx, calls } = sandbox({
     V_: () => "on",
     gate: (ids, go) => go(),
@@ -105,56 +106,45 @@ test("an auto scene's lights that list its effect play it, and only the others g
     lightCaps: () => ({ color: true, white: true }),
     toast() {},
     _T: (k) => k,
+    ...extra,
   });
   vm.runInContext(piece("autoscenes.js", "function autoScenePlay", "/* ---- the editor ---- */"), ctx);
-  ctx.STORE.cfg.sfx.auber1 = "Aurora";
-  ctx.autoScenePlay({ id: "auber1", name: "Arctic", auto: { colors: [{ h: 200, s: 80, b: 70 }] } }, ["light.hue_b", "light.ceiling", "light.strip"]);
-  const effects = calls.filter((c) => c[1].effect).map((c) => c[1].entity_id).flat().sort();
-  const coloured = calls.filter((c) => c[1].hs_color).map((c) => c[1].entity_id).flat().sort();
-  assert.deepEqual(effects, ["light.ceiling", "light.strip"]);
-  assert.deepEqual(coloured, ["light.hue_b"], "the ceiling's centre and ring are not given a colour over the effect");
+  return (chosen) => {
+    calls.length = 0;
+    if (chosen !== undefined) ctx.STORE.cfg.sfx[sc.id] = chosen;
+    ctx.autoScenePlay({ ...sc, auto: { colors: [{ h: 200, s: 80, b: 70 }, { k: 4000, b: 50 }] } }, ["light.hue_b", "light.ceiling", "light.strip"]);
+    const still = calls.filter((c) => c[0] === "light.turn_on" && !c[1].effect).flatMap((c) => c[1].entity_id).sort();
+    return { still, effects: calls.filter((c) => c[0] !== "light.turn_on" || c[1].effect) };
+  };
+}
+const EVERY = ["light.centre", "light.hue_b", "light.ring", "light.strip"];
+const govee = { id: "govee_ultimate", set_effect: "set_effect", set_effect_colors: 2 };
+const ceilingVaries = { FX: { sources: [govee] }, fxVaries: (src, name, id) => id === "light.ceiling" && (name === "Aurora" || name === "ultimate_aurora") };
+
+test("an auto scene gives every light a still colour, also when its name is that of an effect they list", () => {
+  const play = playAuto({ id: "a", name: "Arctic aurora" }, ceilingVaries);
+  assert.deepEqual(play(), { still: EVERY, effects: [] });
+  assert.deepEqual(play(""), { still: EVERY, effects: [] });
 });
 
-test("an auto scene starts its effect in its own colours where the light's integration plays it in chosen colours, as many as it takes", () => {
-  const govee = { id: "govee_ultimate", set_effect: "set_effect", set_effect_colors: 2 };
-  const { ctx, calls } = sandbox({
-    FX: { sources: [{ id: "hue_plus", set_effect: "set_effect", set_effect_colors: 0 }, govee] },
-    fxVaries: (src, name, id) => src === govee && id === "light.strip" && name === "AURORA",
-    V_: () => "on",
-    gate: (ids, go) => go(),
-    liveStopOn() {},
-    lightCaps: () => ({ color: true, white: true }),
-    toast() {},
-    _T: (k) => k,
-  });
-  vm.runInContext(piece("autoscenes.js", "function autoScenePlay", "/* ---- the editor ---- */"), ctx);
-  ctx.STORE.cfg.sfx.auber1 = ["ultimate_aurora", "aurora"];
-  ctx.autoScenePlay({ id: "auber1", name: "Arctic", auto: { colors: [{ h: 200, s: 80, b: 70 }, { k: 4000, b: 50 }, { h: 0, s: 100, b: 100 }] } }, ["light.hue_b", "light.ceiling", "light.strip"]);
-  assert.deepEqual(calls.filter((c) => c[0] !== "light.turn_on" || c[1].effect), [
-    ["light.turn_on", { entity_id: ["light.ceiling"], effect: "ultimate_aurora" }],
-    ["govee_ultimate.set_effect", { lights: ["light.strip"], effect: "AURORA", rgb_colors: [[51, 204, 255], [255, 180, 110]] }],
-  ], "the strip gets the first two colours, a white as it shows; the ceiling, whose entry plays only as it is here, starts it as it is");
+test("an effect chosen for an auto scene plays only on the lights that play it in the scene's colours, as many as they take; the others get a still colour", () => {
+  const play = playAuto({ id: "a", name: "Arctic" }, ceilingVaries);
+  const coloured = (effect) => [["govee_ultimate.set_effect", { lights: ["light.ceiling"], effect, rgb_colors: [[51, 204, 255], [255, 180, 110]] }]];
+  const others = ["light.hue_b", "light.strip"];
+  assert.deepEqual(play(["ultimate_aurora"]), { still: others, effects: coloured("ultimate_aurora") });
+  assert.deepEqual(play("aurora"), { still: others, effects: coloured("Aurora") }, "the strip lists it too, but only in the effect's own colours");
+  assert.deepEqual(play(["Sunset", "aurora"]), { still: others, effects: coloured("Aurora") }, "one it plays only as it is is passed over for a later one");
+  assert.deepEqual(play("Forest"), { still: EVERY, effects: [] }, "one no light plays in chosen colours starts nowhere");
 });
 
-test("in an auto scene a light passes over an effect it plays only as it is for a later one of the list it plays in the scene's colours", () => {
-  const govee = { id: "govee_ultimate", set_effect: "set_effect", set_effect_colors: 5 };
-  const { ctx, calls } = sandbox({
-    FX: { sources: [govee] },
-    fxVaries: (src, name, id) => id === "light.strip" && name === "Forest",
-    V_: () => "on",
-    gate: (ids, go) => go(),
-    liveStopOn() {},
-    lightCaps: () => ({ color: true, white: true }),
-    toast() {},
-    _T: (k) => k,
-  });
-  vm.runInContext(piece("autoscenes.js", "function autoScenePlay", "/* ---- the editor ---- */"), ctx);
-  ctx.STORE.cfg.sfx.auber2 = ["Aurora", "Forest"];
-  ctx.autoScenePlay({ id: "auber2", name: "Love", auto: { colors: [{ h: 200, s: 80, b: 70 }] } }, ["light.strip"]);
-  assert.deepEqual(calls, [["govee_ultimate.set_effect", { lights: ["light.strip"], effect: "Forest", rgb_colors: [[51, 204, 255]] }]]);
-  calls.length = 0;
-  ctx.sfxFollow("auber2", "Love", [], ["light.strip"]);
-  assert.deepEqual(calls, [["light.turn_on", { entity_id: ["light.strip"], effect: "AURORA" }]], "a scene with no colours of its own keeps the order of the list");
+test("the three dots of an auto scene offer None and the effects a light there plays in the scene's colours, and no match by name", () => {
+  const sheets = [];
+  const { ctx } = sandbox({ ...ceilingVaries, askSheet: (title, items) => sheets.push(items.map((x) => x.label)), _T: (k) => k, storeSave() {} });
+  const place = ["light.hue_a", "light.ceiling", "light.strip"];
+  ctx.sfxChoose("a", "Arctic aurora", place, null, true);
+  assert.deepEqual(plain(sheets.pop()), ["scene_effect_none", "Aurora", "ultimate_aurora"]);
+  ctx.sfxChoose("b", "Arctic aurora", place, null, false);
+  assert.equal(sheets.pop()[0], "scene_effect_matched", "another scene still offers the match by its name");
 });
 
 test("a classic scene's lights are its light steps and the lights of the scenes it runs", () => {
