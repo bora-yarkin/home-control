@@ -2053,7 +2053,6 @@ var EN = {
   "backup_not_restored": "Not restored: the dashboard could not be saved, and nothing was changed",
   "backup_restored_without": "Restored, but not:",
   "backup_part_picture": "a remote picture",
-  "backup_part_published": "published scenes",
   "backup_part_tv_home": "TV Home keys",
   "backup_part_effects": "effect files",
   "backup_part_prefs": "appearance",

@@ -7,7 +7,7 @@ function sceneIds(area) {
     .filter(function (id) {
       if (id.indexOf("scene.") !== 0) return false;
       var e = h.entities[id];
-      if (!e) return false;
+      if (!e || A(id).home_control) return false; /* a scene of the dashboard itself, which its lists have already (decision D-81) */
       var d = e.device_id && h.devices ? h.devices[e.device_id] : null;
       return (e.area_id || (d && d.area_id)) === area;
     })

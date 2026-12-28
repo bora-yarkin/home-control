@@ -1,145 +1,274 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Live scenes made available to Siri, HomeKit and the Shortcuts app: each published scene is a Home Assistant ``scene`` entity that starts it.
+"""Every scene of Home Control as a Home Assistant ``scene`` entity (decision D-81): live scenes, auto scenes and scenes of device steps.
 
-A live scene is kept by Home Control and has no entity of its own, so nothing outside the dashboard could run it. Publishing makes one
-(decision D-23): activating the entity starts the scene, the entity follows the scene's name, and it goes when the scene is unpublished
-or deleted (and with it its place on the HomeKit Bridge's list). Which scenes are published is kept in a small file of its own.
+The entities follow the scenes: one for each, with its name, in the Home Assistant area of the room it was made for, and gone when the scene is
+deleted (and with it its place on the HomeKit Bridge's list). A live scene is kept by Home Control (``live/library.py``); the others are in the
+dashboard's data, which Home Assistant keeps, and are run by ``scenes/``.
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
-import re
+from collections.abc import Mapping
+from contextvars import ContextVar
+from dataclasses import dataclass
 from typing import Any
 
 import voluptuous as vol
 from homeassistant.components import websocket_api
+from homeassistant.components.frontend.storage import async_system_store
 from homeassistant.components.scene import Scene
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import Context, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import EntityPlatform
 from homeassistant.helpers.storage import Store
+from homeassistant.util import slugify
 
 from .const import DOMAIN, SIGNAL_LIBRARY_CHANGED
 from .homekit import HomeKitError, bridges, is_exposed, set_exposed
-from .live.library import Library
+from .live.setup import LiveRuntime
+from .scenes.dashboard import KEY, Dashboard
+from .scenes.effects import Effects
+from .scenes.home import individuals
+from .scenes.steps import LIVE, Action, auto_scene, stepped_scene
 
 _LOGGER = logging.getLogger(__name__)
 
-STORAGE_VERSION = 1
-STORAGE_KEY = f"{DOMAIN}.published"
-_ID = re.compile(r"^[a-z0-9_-]{1,48}$")
+AUTO, STEPS = "auto", "steps"
+# Until 0.57 only live scenes had an entity, and only those chosen in this file.
+_OLD_STORE = f"{DOMAIN}.published"
+# The scenes whose steps led to what runs now. Tasks inherit it, so a scene that comes back to itself, through other scenes and scripts too, is seen.
+_RUNNING: ContextVar[tuple[str, ...]] = ContextVar(f"{DOMAIN}_running_scenes", default=())
 
 
-class PublishedScene(Scene):
-    """The entity of one published live scene."""
+@dataclass(frozen=True, slots=True)
+class Wanted:
+    """A scene that has an entity."""
+
+    kind: str
+    scene_id: str
+    name: str
+    room: str
+
+    @property
+    def unique(self) -> str:
+        """The end of its unique id. That of a live scene is from when only live scenes had one."""
+        return f"scene_{self.scene_id}" if self.kind == LIVE else f"dashboard_{self.scene_id}"
+
+
+class HassHome:
+    """``scenes.home.Home`` over Home Assistant."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self._hass = hass
+
+    def state(self, entity_id: str) -> str:
+        state = self._hass.states.get(entity_id)
+        return state.state if state else "unavailable"
+
+    def attributes(self, entity_id: str) -> Mapping[str, Any]:
+        state = self._hass.states.get(entity_id)
+        return state.attributes if state else {}
+
+    def platform(self, entity_id: str) -> str:
+        entry = er.async_get(self._hass).async_get(entity_id)
+        return entry.platform if entry else ""
+
+    def models(self, entity_id: str) -> list[str]:
+        entry = er.async_get(self._hass).async_get(entity_id)
+        device = dr.async_get(self._hass).async_get(entry.device_id) if entry and entry.device_id else None
+        return [m for m in (device.model, device.model_id) if m] if device else []
+
+
+class SceneEntity(Scene):
+    """The entity of one scene."""
 
     _attr_should_poll = False
     # No device and no entity-name prefix: the name is the scene's own, as it is said to Siri and shown in the Home app ("Evening", not
-    # "Home Control Evening"), and the entity id follows it.
+    # "Home Control Evening").
     _attr_has_entity_name = False
-    _attr_icon = "mdi:palette"
 
-    def __init__(self, published: Published, scene_id: str) -> None:
+    def __init__(self, published: Published, wanted: Wanted) -> None:
         self._published = published
-        self._scene_id = scene_id
-        self._attr_unique_id = f"{published.entry_id}_scene_{scene_id}"
+        self.wanted = wanted
+        self._attr_unique_id = f"{published.entry_id}_{wanted.unique}"
+        self._attr_icon = "mdi:palette" if wanted.kind != STEPS else "mdi:lightbulb-group"
+        self.entity_id = f"scene.{published.object_id(wanted)}"
 
     @property
     def name(self) -> str:
-        scene = self._published.library.scenes.get(self._scene_id)
-        return scene["name"] if scene else self._scene_id
+        return self.wanted.name
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        return {"scene_id": self._scene_id, "live": True}
+        """``home_control`` is the kind of the scene: the dashboard leaves these entities out of its lists, where the scenes themselves are."""
+        return {"scene_id": self.wanted.scene_id, "home_control": self.wanted.kind, **({"live": True} if self.wanted.kind == LIVE else {})}
 
     async def async_activate(self, **kwargs: Any) -> None:
-        await self.hass.services.async_call(DOMAIN, "scene_start", {"scene_id": self._scene_id}, blocking=True, context=self._context)
+        await self._published.async_run(self.wanted, self._context)
 
 
 class Published:
-    """Which live scenes are published, and the entities that stand for them."""
+    """The entities of the scenes, and what running one does."""
 
-    def __init__(self, hass: HomeAssistant, library: Library, entry_id: str) -> None:
+    def __init__(self, hass: HomeAssistant, live: LiveRuntime, entry: ConfigEntry) -> None:
         self.hass = hass
-        self.library = library
-        self.entry_id = entry_id
-        self.ids: list[str] = []
-        self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, STORAGE_KEY)
+        self.live = live
+        self.entry = entry
+        self.entry_id = entry.entry_id
+        self.dashboard: Dashboard | None = None
         self._platform: EntityPlatform | None = None
-        self._entities: dict[str, PublishedScene] = {}
-
-    async def async_load(self) -> None:
-        """Reads the file; an id that is not an id, or is there twice, is left out (the file can be edited by hand)."""
-        stored = await self._store.async_load()
-        ids = stored.get("scenes", []) if isinstance(stored, dict) else []
-        self.ids = (
-            [i for n, i in enumerate(ids) if isinstance(i, str) and _ID.match(i) and i not in ids[:n]] if isinstance(ids, list) else []
-        )
-
-    def _save(self) -> None:
-        self._store.async_delay_save(lambda: {"scenes": self.ids}, 1.0)
+        self._entities: dict[str, SceneEntity] = {}
+        self._changing = asyncio.Lock()
 
     async def async_attach(self, platform: EntityPlatform) -> None:
-        """The scene platform is ready: the published scenes that still exist get their entities, those whose scene is gone are dropped."""
+        """The scene platform is ready: every scene gets its entity."""
         self._platform = platform
         await self.async_changed()
 
-    def entity_id(self, scene_id: str) -> str | None:
-        return er.async_get(self.hass).async_get_entity_id("scene", DOMAIN, f"{self.entry_id}_scene_{scene_id}")
+    def object_id(self, wanted: Wanted) -> str:
+        """The room comes first, as scenes of two rooms often have one name: by the id of its area, which other entities' ids are made of too."""
+        room = self._area(wanted) or (self.dashboard.room_name(wanted.room) if self.dashboard else "")
+        return slugify(f"{room} {wanted.name}") or "home_control"
 
-    def entity_ids(self) -> dict[str, str | None]:
-        return {scene_id: self.entity_id(scene_id) for scene_id in self.ids}
+    def _area(self, wanted: Wanted) -> str | None:
+        area = self.dashboard.area(wanted.room) if self.dashboard else None
+        return area if area and ar.async_get(self.hass).async_get_area(area) else None
+
+    def _wanted(self) -> dict[str, Wanted]:
+        rooms = self.dashboard.live_rooms if self.dashboard else {}
+        out = [
+            Wanted(LIVE, i, scene["name"], rooms.get(i) or str((scene.get("ui") or {}).get("room") or ""))
+            for i, scene in self.live.library.scenes.items()
+        ]
+        if self.dashboard:
+            out += [Wanted(AUTO if s.auto else STEPS, s.id, s.name, s.room) for s in self.dashboard.scenes.values()]
+        return {w.unique: w for w in out}
 
     async def async_changed(self) -> None:
-        """Brings the entities in line with the library: one for each published scene that exists, a new name shown, the rest removed."""
-        gone = [scene_id for scene_id in self.ids if scene_id not in self.library.scenes]
-        for scene_id in gone:
-            await self._async_drop(scene_id)
-        if gone:
-            self._save()
+        """Brings the entities in line with the scenes: one for each, a new name or area shown, the rest removed."""
         if self._platform is None:
             return
-        new = [PublishedScene(self, scene_id) for scene_id in self.ids if scene_id not in self._entities]
-        for entity in new:
-            self._entities[entity._scene_id] = entity
-        if new:
+        async with self._changing:
+            wanted = self._wanted()
+            self._drop_the_rest(wanted)
+            new = []
+            for key, scene in wanted.items():
+                if entity := self._entities.get(key):
+                    self._follow(entity, scene)
+                else:
+                    self._entities[key] = entity = SceneEntity(self, scene)
+                    new.append(entity)
+            if not new:
+                return
+            registry = er.async_get(self.hass)
+            first_time = [e for e in new if not registry.async_get_entity_id("scene", DOMAIN, e.unique_id or "")]
             await self._platform.async_add_entities(new)
-        for entity in self._entities.values():
-            if entity.hass is not None:
-                entity.async_write_ha_state()
+            for entity in first_time:
+                if area := self._area(entity.wanted):
+                    registry.async_update_entity(entity.entity_id, area_id=area)
 
-    async def _async_drop(self, scene_id: str) -> None:
-        """Takes a scene's entity away, off the HomeKit Bridge's list first (a list must not keep an entity that is gone)."""
-        entity_id = self.entity_id(scene_id)
-        if entity_id:
-            for entry in bridges(self.hass):
+    def _follow(self, entity: SceneEntity, scene: Wanted) -> None:
+        before, now = self._area(entity.wanted), self._area(scene)
+        moved = entity.wanted.room != scene.room and before != now
+        entity.wanted = scene
+        if entity.hass is None:  # disabled in Home Assistant
+            return
+        entity.async_write_ha_state()
+        registry = er.async_get(self.hass)
+        entry = registry.async_get(entity.entity_id)
+        # An area someone chose for the entity in Home Assistant is left alone.
+        if moved and entry and entry.area_id == before:
+            registry.async_update_entity(entity.entity_id, area_id=now)
+
+    def _drop_the_rest(self, wanted: Mapping[str, Wanted]) -> None:
+        """Removes the entities of scenes that are gone, off the HomeKit Bridge's list first (a list must not keep an entity that is gone).
+        While the dashboard's data cannot be read nothing is known of its scenes, and their entities stay."""
+        registry = er.async_get(self.hass)
+        for entry in er.async_entries_for_config_entry(registry, self.entry_id):
+            key = entry.unique_id.removeprefix(f"{self.entry_id}_")
+            if entry.domain != "scene" or key in wanted or (self.dashboard is None and key.startswith("dashboard_")):
+                continue
+            for bridge in bridges(self.hass):
                 try:
-                    if is_exposed(entry, entity_id):
-                        set_exposed(self.hass, entry.entry_id, entity_id, False)
+                    if is_exposed(bridge, entry.entity_id):
+                        set_exposed(self.hass, bridge.entry_id, entry.entity_id, False)
                 except HomeKitError as err:
-                    _LOGGER.warning("%s could not be taken off the HomeKit Bridge list: %s", entity_id, err)
-            er.async_get(self.hass).async_remove(entity_id)
-        self._entities.pop(scene_id, None)
-        self.ids = [i for i in self.ids if i != scene_id]
+                    _LOGGER.warning("%s could not be taken off the HomeKit Bridge list: %s", entry.entity_id, err)
+            registry.async_remove(entry.entity_id)
+            self._entities.pop(key, None)
 
-    async def async_publish(self, scene_id: str, publish: bool) -> str | None:
-        """Publishes or unpublishes a saved live scene; the entity id of a published one."""
-        if publish:
-            if scene_id not in self.library.scenes:
-                raise ValueError(f"There is no saved live scene {scene_id!r}.")
-            if scene_id not in self.ids:
-                self.ids.append(scene_id)
-                self._save()
-            await self.async_changed()
-            return self.entity_id(scene_id)
-        if scene_id in self.ids:
-            await self._async_drop(scene_id)
-            self._save()
-        return None
+    def live_entity_ids(self) -> dict[str, str]:
+        return {e.wanted.scene_id: e.entity_id for e in self._entities.values() if e.wanted.kind == LIVE and e.hass is not None}
+
+    async def async_run(self, wanted: Wanted, context: Context | None) -> None:
+        """Plays a scene on the lights of its room."""
+        led_here = _RUNNING.get()
+        if wanted.unique in led_here:
+            _LOGGER.warning("The scene %s runs itself through its steps; it was not run again", wanted.name)
+            return
+        token = _RUNNING.set((*led_here, wanted.unique))
+        try:
+            await self._play(wanted, context or Context())
+        finally:
+            _RUNNING.reset(token)
+
+    async def _play(self, wanted: Wanted, context: Context) -> None:
+        if wanted.kind == LIVE:
+            await self.hass.services.async_call(DOMAIN, "scene_start", {"scene_id": wanted.scene_id}, blocking=True, context=context)
+            return
+        dashboard = self.dashboard
+        scene = dashboard.scenes.get(wanted.scene_id) if dashboard else None
+        if dashboard is None or scene is None:
+            raise HomeAssistantError(f"The scene {wanted.name} is not in the dashboard any more")
+        home = HassHome(self.hass)
+        effects = Effects(home, self.live.effects.sources())
+        place = dashboard.lights(home, scene.room)
+        if scene.auto:
+            actions, lights = auto_scene(scene, dashboard, home, effects, place)
+            if not lights:
+                raise HomeAssistantError(f"The room of the scene {wanted.name} has no light that is available")
+        else:
+            actions, lights = stepped_scene(scene, dashboard, home)
+            follow = effects.follow(dashboard.chosen_effect(scene.id), scene.name, lights, place)
+            actions += [Action(0, "light", "turn_on", {"entity_id": ids, "effect": name}) for name, ids in follow]
+        self._leave_live_scenes(home, lights)
+        now = [a for a in actions if a.at <= 0]
+        later = sorted((a for a in actions if a.at > 0), key=lambda a: a.at)
+        for action in now:
+            await self._call(wanted, action, context)
+        if later:
+            self.entry.async_create_background_task(self.hass, self._later(wanted, later, context), f"{DOMAIN} scene {wanted.scene_id}")
+
+    def _leave_live_scenes(self, home: HassHome, lights: list[str]) -> None:
+        """Ends the live scenes that play on any of these lights."""
+        mine = set(individuals(home, lights))
+        for scene_id, session in self.live.engine.snapshot().items():
+            if mine & set(session.get("lights") or ()):
+                self.live.engine.stop(scene_id)
+
+    async def _later(self, wanted: Wanted, actions: list[Action], context: Context) -> None:
+        done = 0.0
+        for action in actions:
+            await asyncio.sleep(action.at - done)
+            done = action.at
+            await self._call(wanted, action, context)
+
+    async def _call(self, wanted: Wanted, action: Action, context: Context) -> None:
+        """One action; what goes wrong with it is logged and does not keep the others from running."""
+        domain, service, data = (
+            (DOMAIN, "scene_start", action.data) if action.domain == LIVE else (action.domain, action.service, action.data)
+        )
+        try:
+            await self.hass.services.async_call(domain, service, dict(data), blocking=False, context=context)
+        except (HomeAssistantError, vol.Invalid) as err:
+            _LOGGER.warning("A step of the scene %s (%s.%s) did not run: %s", wanted.name, domain, service, err)
 
 
 PUBLISHED_KEY = f"{DOMAIN}_published"
@@ -150,21 +279,28 @@ def _published(hass: HomeAssistant) -> Published | None:
 
 
 async def async_setup(hass: HomeAssistant, entry: ConfigEntry) -> Published:
-    """The published scenes of this entry: read from their file, and following the saved scenes from now on."""
-    keeper = Published(hass, entry.runtime_data.library, entry.entry_id)
-    await keeper.async_load()
+    """The entities of this entry's scenes, following the saved live scenes and the dashboard from now on."""
+    keeper = Published(hass, entry.runtime_data, entry)
+    await Store(hass, 1, _OLD_STORE).async_remove()
+    store = await async_system_store(hass)
+    keeper.dashboard = Dashboard.read(store.data.get(KEY))
     hass.data[PUBLISHED_KEY] = keeper
 
     @callback
-    def library_changed() -> None:
-        hass.async_create_task(keeper.async_changed(), f"{DOMAIN} published scenes")
+    def changed() -> None:
+        hass.async_create_task(keeper.async_changed(), f"{DOMAIN} scene entities")
 
-    entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_LIBRARY_CHANGED, library_changed))
+    @callback
+    def dashboard_changed() -> None:
+        keeper.dashboard = Dashboard.read(store.data.get(KEY)) or keeper.dashboard
+        changed()
 
     @callback
     def forget() -> None:
         hass.data.pop(PUBLISHED_KEY, None)
 
+    entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_LIBRARY_CHANGED, changed))
+    entry.async_on_unload(store.async_subscribe(KEY, dashboard_changed))
     entry.async_on_unload(forget)
     return keeper
 
@@ -173,29 +309,14 @@ async def async_setup(hass: HomeAssistant, entry: ConfigEntry) -> Published:
 @websocket_api.require_admin
 @websocket_api.async_response
 async def published(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The entity of each live scene, by the scene's id. The other scenes' entities name theirs in their attributes."""
     keeper = _published(hass)
     if keeper is None:
         connection.send_error(msg["id"], "not_found", "Home Control is not set up")
         return
-    connection.send_result(msg["id"], {"scenes": keeper.entity_ids()})
-
-
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/publish", vol.Required("scene_id"): str, vol.Required("publish"): bool})
-@websocket_api.require_admin
-@websocket_api.async_response
-async def publish(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    keeper = _published(hass)
-    if keeper is None:
-        connection.send_error(msg["id"], "not_found", "Home Control is not set up")
-        return
-    try:
-        entity_id = await keeper.async_publish(msg["scene_id"], msg["publish"])
-    except ValueError as err:
-        connection.send_error(msg["id"], "not_found", str(err))
-        return
-    connection.send_result(msg["id"], {"entity_id": entity_id})
+    await keeper.async_changed()
+    connection.send_result(msg["id"], {"scenes": keeper.live_entity_ids()})
 
 
 def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, published)
-    websocket_api.async_register_command(hass, publish)

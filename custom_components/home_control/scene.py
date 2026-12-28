@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The scenes Home Control publishes: a ``scene`` entity for each live scene the dashboard shares with Siri, HomeKit and Shortcuts (``live/published.py``)."""
+"""A ``scene`` entity for every scene of Home Control (``published.py``)."""
 
 from __future__ import annotations
 

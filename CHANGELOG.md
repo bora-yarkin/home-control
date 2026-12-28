@@ -4,6 +4,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+## [0.58.0] - 2026-12-28
+
+### Added
+
+- **Every scene is a Home Assistant scene.** Auto scenes, scenes of device steps and live scenes each have a `scene` entity in the Home Assistant area of their room (`scene.bedroom_arctic`), so automations, Assist, Siri and buttons can start them without the dashboard being open. The entities follow the dashboard: a new scene gets one, a renamed or moved one is updated, a deleted one goes. An area or a name you choose in Home Assistant is kept. The dashboard's own lists do not show them a second time.
+
+### Changed
+
+- *Siri and HomeKit*: a live scene no longer needs its Shortcuts switch, as it has an entity from the start. Entities that existed keep their entity id. Which scenes are on the HomeKit Bridge does not change, except on a bridge that shows every scene.
+- A backup no longer holds a list of published live scenes; an older backup that has one is still restored.
+
 ## [0.57.0] - 2026-12-28
 
 ### Changed

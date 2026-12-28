@@ -1,7 +1,7 @@
 /* Backups: the file a backup is saved as, and restoring from it. docs/manual/backup.md says what is in one. */
 
 /* A backup is {app, version, exported, data, extras}. `data` is the shared dashboard. `extras` is what the dashboard keeps elsewhere: the administrator's own appearance, this
-   device's settings, the pictures of image remotes, the published scenes, the TV Home keys, the imported effect files and the wall devices. A part that is not there is left as it is on restore. */
+   device's settings, the pictures of image remotes, the TV Home keys, the imported effect files and the wall devices. A part that is not there is left as it is on restore. */
 var BACKUP_APP = "dashboard",
   BACKUP_VERSION = 1,
   BACKUP_MAX = 60 * 1024 * 1024,
@@ -81,11 +81,6 @@ function backupExtras() {
         )
     );
   }
-  part("published", "backup_part_published", function () {
-    return HA.sharing.published().then(function (r) {
-      return Object.keys((r && r.scenes) || {});
-    });
-  });
   part("tv_home", "backup_part_tv_home", function () {
     return HA.sharing.tvHome().then(function (r) {
       return (r && r.calls) || {};
@@ -291,22 +286,6 @@ function backupOutside(extras, problems) {
   function step(label, run) {
     steps.push({ label: label, run: run });
   }
-  if (Array.isArray(extras.published))
-    step("backup_part_published", function () {
-      return HA.sharing.published().then(function (r) {
-        var now = Object.keys((r && r.scenes) || {});
-        return Promise.all(
-          now
-            .filter(function (id) { return extras.published.indexOf(id) < 0; })
-            .map(function (id) { return HA.sharing.publish(id, false); })
-            .concat(
-              extras.published
-                .filter(function (id) { return typeof id === "string" && now.indexOf(id) < 0; })
-                .map(function (id) { return HA.sharing.publish(id, true); })
-            )
-        );
-      });
-    });
   if (extras.tv_home && typeof extras.tv_home === "object")
     step("backup_part_tv_home", function () {
       return HA.sharing.tvHome().then(function (r) {

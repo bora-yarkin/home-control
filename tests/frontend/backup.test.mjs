@@ -79,8 +79,6 @@ function world(over = {}) {
   ctx.HA = {
     data: { set: (scope, key, v) => (over.refuse ? Promise.reject(new Error("no")) : note("save", scope, key, plain(v))) },
     sharing: {
-      published: () => Promise.resolve({ scenes: { stays: "scene.stays", drop: "scene.drop" } }),
-      publish: (id, on) => note("publish", id, on),
       tvHome: () => Promise.resolve({ calls: { "media_player.tv": { domain: "remote" } } }),
       setTvHome: (id, call) => note("tv", id, call),
     },
@@ -101,7 +99,7 @@ test("a backup holds the dashboard and what is kept outside it", async () => {
   const { extras, missing } = await w.backupExtras();
   assert.deepEqual(plain(missing), []);
   assert.deepEqual(plain(extras.device), { "lp.fxs": { a: 1 }, db_ls_s1: {} }, "only the dashboard's own settings of this device");
-  assert.deepEqual(plain(extras.published), ["stays", "drop"]);
+  assert.equal("published" in extras, false, "every scene has its entity by itself");
   assert.deepEqual(plain(extras.effects), [{ schema: 1 }]);
   assert.equal(extras.prefs.theme, "dark");
   assert.ok(extras.tv_home["media_player.tv"]);
@@ -144,7 +142,6 @@ test("a restore saves the dashboard and brings automations, live scenes and the 
   assert.deepEqual(did("rule"), [["doorbell"]], "a rule that was on is brought to off");
   assert.deepEqual(did("watch"), [["w2"]]);
   assert.deepEqual(did("service"), [["scene_delete", "old"], ["area_delete", "gone"], ["area_save", "here"], ["scene_save", "new"]]);
-  assert.deepEqual(did("publish"), [["drop", false], ["new", true]]);
   assert.deepEqual(did("tv"), [["media_player.tv", null]]);
   assert.deepEqual(did("effect"), [[1]]);
   assert.equal(w.PREFS.theme, "light");
@@ -173,9 +170,9 @@ test("a remote picture this Home Assistant does not have is uploaded and the das
 
 test("a part that cannot be restored is named and the rest still is", async () => {
   const w = world();
-  w.HA.sharing.publish = () => Promise.reject(new Error("no such scene"));
-  const problems = await w.backupApply(w.backupRead(file(store(), { published: ["x"], effects: [{ schema: 1 }] })));
-  assert.deepEqual(plain(problems), ["backup_part_published"]);
+  w.HA.sharing.setTvHome = () => Promise.reject(new Error("no such player"));
+  const problems = await w.backupApply(w.backupRead(file(store(), { published: ["x"], tv_home: {}, effects: [{ schema: 1 }] })));
+  assert.deepEqual(plain(problems), ["backup_part_tv_home"]);
   assert.ok(w.log.some((x) => x[0] === "effect"));
 });
 

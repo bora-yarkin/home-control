@@ -361,6 +361,8 @@ function addEntities(f) {
   if (isScenes) {
     var have = devList(f.rid),
       q = String(f.st.q || "").toLowerCase();
+    /* their Home Assistant entities (decision D-81) are not offered beside them */
+    items = items.filter(function (c) { return !A(c.id).home_control; });
     STORE.scenes.forEach(function (sc) {
       if (!sceneAllowed(sc) || (q && sc.name.toLowerCase().indexOf(q) < 0)) return;
       if (have.some(function (d) { return d.kind === "cscene" && d.sid === sc.id; })) return;

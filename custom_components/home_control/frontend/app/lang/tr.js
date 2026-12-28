@@ -2035,7 +2035,6 @@ LANGS["tr"] = {
   "backup_not_restored": "Geri yüklenmedi: pano kaydedilemedi ve hiçbir şey değişmedi",
   "backup_restored_without": "Geri yüklendi, şunlar hariç:",
   "backup_part_picture": "bir kumanda resmi",
-  "backup_part_published": "yayımlanan sahneler",
   "backup_part_tv_home": "TV Home anahtarları",
   "backup_part_effects": "efekt dosyaları",
   "backup_part_prefs": "görünüm",
