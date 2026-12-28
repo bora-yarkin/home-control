@@ -1,0 +1,1388 @@
+{
+ "about": "The dashboard's scenes and what each does. tests/test_scene_steps.py and tests/frontend/scenecases.test.mjs both work every scene out from this home and must agree with `does`: [milliseconds, action, entity id, the rest of the data], in any order. The handing out of colours is held still (nothing is shuffled).",
+ "dashboard": {
+  "ui": {
+   "rooms": [
+    {
+     "id": "bed",
+     "name": "Bedroom",
+     "area": "bedroom"
+    },
+    {
+     "id": "den",
+     "name": "Den",
+     "area": "den"
+    },
+    {
+     "id": "attic",
+     "name": "Attic",
+     "area": "attic",
+     "hide": true
+    }
+   ],
+   "caps": {
+    "light.plain": {
+     "nc": 1
+    }
+   },
+   "layout": {
+    "home": [],
+    "rooms": {
+     "bed": [
+      {
+       "id": "s1",
+       "k": "devs",
+       "devs": [
+        {
+         "id": "light.strip",
+         "name": "light.strip",
+         "kind": "light"
+        },
+        {
+         "id": "light.lamp",
+         "name": "light.lamp",
+         "kind": "light"
+        },
+        {
+         "id": "light.hidden",
+         "name": "light.hidden",
+         "kind": "light",
+         "hide": true
+        },
+        {
+         "id": "switch.kettle",
+         "name": "switch.kettle",
+         "kind": "switch"
+        },
+        {
+         "id": "climate.ac",
+         "name": "climate.ac",
+         "kind": "climate"
+        },
+        {
+         "id": "climate.modes",
+         "name": "climate.modes",
+         "kind": "climate"
+        },
+        {
+         "id": "fan.f",
+         "name": "fan.f",
+         "kind": "fan"
+        },
+        {
+         "kind": "widget",
+         "w": "lmaster",
+         "wid": "m",
+         "wx": {
+          "id": "m",
+          "mm": 1,
+          "ml": [
+           {
+            "id": "light.lamp",
+            "name": "light.lamp",
+            "kind": "light"
+           },
+           {
+            "id": "light.ceiling",
+            "name": "light.ceiling",
+            "kind": "light"
+           }
+          ]
+         }
+        }
+       ]
+      },
+      {
+       "id": "p",
+       "of": "w1",
+       "k": "devs",
+       "devs": [
+        {
+         "id": "light.lamp",
+         "name": "light.lamp",
+         "kind": "light"
+        },
+        {
+         "id": "light.plain",
+         "name": "light.plain",
+         "kind": "light"
+        },
+        {
+         "id": "media_player.tv",
+         "name": "media_player.tv",
+         "kind": "media",
+         "icon": "tv"
+        },
+        {
+         "id": "media_player.radio",
+         "name": "media_player.radio",
+         "kind": "media",
+         "icon": "speaker"
+        }
+       ]
+      }
+     ],
+     "den": [
+      {
+       "id": "s",
+       "k": "devs",
+       "devs": [
+        {
+         "id": "light.den",
+         "name": "light.den",
+         "kind": "light"
+        },
+        {
+         "id": "light.dead",
+         "name": "light.dead",
+         "kind": "light"
+        }
+       ]
+      }
+     ],
+     "attic": [
+      {
+       "id": "s",
+       "k": "devs",
+       "devs": [
+        {
+         "id": "light.attic",
+         "name": "light.attic",
+         "kind": "light"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "scenes": [
+   {
+    "id": "a1",
+    "name": "Violet",
+    "room": "bed",
+    "icon": "scene",
+    "others": "keep",
+    "acts": [],
+    "auto": {
+     "colors": [
+      {
+       "h": 261,
+       "s": 100,
+       "b": 100
+      },
+      {
+       "h": 269,
+       "s": 80,
+       "b": 100
+      },
+      {
+       "k": 2700,
+       "b": 55
+      }
+     ]
+    }
+   },
+   {
+    "id": "a2",
+    "name": "Arctic aurora",
+    "room": "bed",
+    "icon": "scene",
+    "others": "keep",
+    "acts": [],
+    "auto": {
+     "colors": [
+      {
+       "h": 261,
+       "s": 100,
+       "b": 100
+      }
+     ]
+    }
+   },
+   {
+    "id": "a3",
+    "name": "Sky",
+    "room": "bed",
+    "icon": "scene",
+    "others": "keep",
+    "acts": [],
+    "auto": {
+     "colors": [
+      {
+       "h": 261,
+       "s": 100,
+       "b": 100
+      },
+      {
+       "h": 269,
+       "s": 80,
+       "b": 100
+      },
+      {
+       "k": 2700,
+       "b": 55
+      }
+     ]
+    }
+   },
+   {
+    "id": "a4",
+    "name": "Den dim",
+    "room": "den",
+    "icon": "scene",
+    "others": "keep",
+    "acts": [],
+    "auto": {
+     "colors": [
+      {
+       "h": 261,
+       "s": 100,
+       "b": 100
+      }
+     ]
+    }
+   },
+   {
+    "id": "a5",
+    "name": "House",
+    "room": "home",
+    "icon": "scene",
+    "others": "keep",
+    "acts": [],
+    "auto": {
+     "colors": [
+      {
+       "h": 261,
+       "s": 100,
+       "b": 100
+      },
+      {
+       "h": 269,
+       "s": 80,
+       "b": 100
+      },
+      {
+       "k": 2700,
+       "b": 55
+      }
+     ]
+    }
+   },
+   {
+    "id": "a6",
+    "name": "Sweet",
+    "room": "bed",
+    "icon": "scene",
+    "others": "keep",
+    "acts": [],
+    "auto": {
+     "colors": [
+      {
+       "h": 261,
+       "s": 100,
+       "b": 100
+      },
+      {
+       "h": 269,
+       "s": 80,
+       "b": 100
+      },
+      {
+       "k": 2700,
+       "b": 55
+      }
+     ]
+    }
+   },
+   {
+    "id": "c1",
+    "name": "Evening",
+    "room": "bed",
+    "icon": "scene",
+    "others": "lights",
+    "acts": [
+     {
+      "id": "light.lamp",
+      "on": true,
+      "bri": 40,
+      "col": {
+       "k": 9000
+      }
+     },
+     {
+      "wait": 4
+     },
+     {
+      "id": "light.plain",
+      "on": true,
+      "col": {
+       "h": 20,
+       "s": 50
+      }
+     },
+     {
+      "id": "light.den",
+      "on": false
+     }
+    ]
+   },
+   {
+    "id": "c2",
+    "name": "Everything",
+    "room": "bed",
+    "icon": "scene",
+    "others": "all",
+    "acts": [
+     {
+      "id": "scene.film",
+      "run": 1
+     },
+     {
+      "id": "media_player.tv",
+      "on": true,
+      "src": "HDMI 1",
+      "vol": 30
+     }
+    ]
+   },
+   {
+    "id": "c3",
+    "name": "Night",
+    "room": "home",
+    "icon": "scene",
+    "others": "all",
+    "acts": []
+   },
+   {
+    "id": "c4",
+    "name": "Steps",
+    "room": "bed",
+    "icon": "scene",
+    "others": "keep",
+    "acts": [
+     {
+      "id": "script.s",
+      "run": 1
+     },
+     {
+      "id": "button.b",
+      "run": 1
+     },
+     {
+      "id": "cover.c",
+      "cov": "pos",
+      "pos": 30
+     },
+     {
+      "id": "cover.d",
+      "cov": "close"
+     },
+     {
+      "id": "select.x",
+      "opt": "A"
+     },
+     {
+      "id": "number.n",
+      "val": 7.5
+     },
+     {
+      "id": "climate.ac",
+      "mode": "heat_cool",
+      "pre": "quiet",
+      "fan": "low"
+     },
+     {
+      "id": "climate.ac",
+      "mode": "cool",
+      "temp": 22
+     },
+     {
+      "id": "climate.modes",
+      "mode": "off"
+     },
+     {
+      "id": "media_player.radio",
+      "on": true,
+      "vol": 20
+     },
+     {
+      "id": "media_player.radio",
+      "on": false
+     },
+     {
+      "live": "l1"
+     },
+     {
+      "id": "switch.kettle",
+      "on": false
+     },
+     {
+      "id": "light.strip",
+      "on": true,
+      "fx": "Fade"
+     }
+    ]
+   },
+   {
+    "id": "c5",
+    "name": "Arctic aurora",
+    "room": "bed",
+    "icon": "scene",
+    "others": "keep",
+    "acts": [
+     {
+      "id": "light.lamp",
+      "on": true
+     }
+    ]
+   },
+   {
+    "id": "l1",
+    "name": "Live",
+    "room": "den",
+    "icon": "scene",
+    "others": "keep",
+    "acts": [],
+    "live": {
+     "palette": [
+      {
+       "k": 2700
+      }
+     ]
+    }
+   }
+  ],
+  "cfg": {
+   "sfx": {
+    "a3": [
+     "Sweet",
+     "ultimate_aurora"
+    ],
+    "a6": "Fade"
+   }
+  }
+ },
+ "states": {
+  "light.strip": [
+   "on",
+   {
+    "supported_color_modes": [
+     "color_temp",
+     "xy"
+    ],
+    "entity_id": [
+     "light.z1",
+     "light.z2",
+     "light.z3"
+    ],
+    "zone_colors": [
+     [
+      0,
+      0
+     ],
+     [
+      0,
+      0
+     ],
+     [
+      0,
+      0
+     ]
+    ],
+    "effect_list": [
+     "off",
+     "Sweet",
+     "Fade"
+    ]
+   }
+  ],
+  "light.z1": [
+   "on",
+   {
+    "supported_color_modes": [
+     "hs"
+    ]
+   }
+  ],
+  "light.z2": [
+   "on",
+   {
+    "supported_color_modes": [
+     "hs"
+    ]
+   }
+  ],
+  "light.z3": [
+   "on",
+   {
+    "supported_color_modes": [
+     "hs"
+    ]
+   }
+  ],
+  "light.lamp": [
+   "on",
+   {
+    "supported_color_modes": [
+     "color_temp"
+    ],
+    "min_color_temp_kelvin": 2200,
+    "max_color_temp_kelvin": 6500
+   }
+  ],
+  "light.hidden": [
+   "on",
+   {
+    "supported_color_modes": [
+     "color_temp",
+     "xy"
+    ]
+   }
+  ],
+  "light.plain": [
+   "off",
+   {
+    "supported_color_modes": [
+     "hs"
+    ]
+   }
+  ],
+  "light.ceiling": [
+   "on",
+   {
+    "supported_color_modes": [
+     "rgb"
+    ],
+    "entity_id": [
+     "light.c1",
+     "light.c2"
+    ],
+    "effect_list": [
+     "Sweet",
+     "Aurora",
+     "ultimate_aurora"
+    ]
+   }
+  ],
+  "light.c1": [
+   "on",
+   {
+    "supported_color_modes": [
+     "rgb"
+    ]
+   }
+  ],
+  "light.c2": [
+   "on",
+   {
+    "supported_color_modes": [
+     "rgb"
+    ]
+   }
+  ],
+  "light.den": [
+   "on",
+   {
+    "supported_color_modes": [
+     "brightness"
+    ]
+   }
+  ],
+  "light.dead": [
+   "unavailable",
+   {
+    "supported_color_modes": [
+     "xy"
+    ]
+   }
+  ],
+  "light.attic": [
+   "on",
+   {
+    "supported_color_modes": [
+     "xy"
+    ]
+   }
+  ],
+  "switch.kettle": [
+   "on",
+   {}
+  ],
+  "climate.ac": [
+   "cool",
+   {
+    "supported_features": 427,
+    "hvac_modes": [
+     "off",
+     "cool"
+    ]
+   }
+  ],
+  "climate.modes": [
+   "cool",
+   {
+    "supported_features": 41,
+    "hvac_modes": [
+     "off",
+     "cool"
+    ]
+   }
+  ],
+  "fan.f": [
+   "on",
+   {
+    "supported_features": 48
+   }
+  ],
+  "media_player.tv": [
+   "off",
+   {
+    "supported_features": 384
+   }
+  ],
+  "media_player.radio": [
+   "on",
+   {
+    "supported_features": 0
+   }
+  ],
+  "scene.film": [
+   "unknown",
+   {
+    "entity_id": [
+     "light.lamp"
+    ]
+   }
+  ]
+ },
+ "registry": {
+  "light.strip": [
+   "wled",
+   "Strip"
+  ],
+  "light.ceiling": [
+   "glow",
+   "C1"
+  ]
+ },
+ "sources": [
+  {
+   "id": "glow",
+   "kind": "provider",
+   "lights": {
+    "platforms": [
+     "glow"
+    ]
+   },
+   "set_effect": "set_effect",
+   "set_effect_colors": 2,
+   "effects": [
+    {
+     "id": "Aurora",
+     "label": "Aurora"
+    },
+    {
+     "id": "Sweet",
+     "label": "Sweet",
+     "fixed": true
+    },
+    {
+     "id": "ultimate_aurora",
+     "label": "Smooth sky",
+     "models": [
+      "C1"
+     ]
+    }
+   ]
+  }
+ ],
+ "does": {
+  "a1": [
+   [
+    0,
+    "light.turn_on",
+    "light.c1",
+    {
+     "brightness_pct": 100,
+     "hs_color": [
+      269,
+      80
+     ]
+    }
+   ],
+   [
+    0,
+    "light.turn_on",
+    "light.c2",
+    {
+     "brightness_pct": 55,
+     "color_temp_kelvin": 2700
+    }
+   ],
+   [
+    0,
+    "light.turn_on",
+    "light.lamp",
+    {
+     "brightness_pct": 100
+    }
+   ],
+   [
+    0,
+    "light.turn_on",
+    "light.plain",
+    {
+     "brightness_pct": 100
+    }
+   ],
+   [
+    0,
+    "light.turn_on",
+    "light.z1",
+    {
+     "brightness_pct": 100,
+     "hs_color": [
+      261,
+      100
+     ]
+    }
+   ],
+   [
+    0,
+    "light.turn_on",
+    "light.z2",
+    {
+     "brightness_pct": 100,
+     "hs_color": [
+      269,
+      80
+     ]
+    }
+   ],
+   [
+    0,
+    "light.turn_on",
+    "light.z3",
+    {
+     "brightness_pct": 55,
+     "color_temp_kelvin": 2700
+    }
+   ]
+  ],
+  "a2": [
+   [
+    0,
+    "light.turn_on",
+    "light.c1",
+    {
+     "brightness_pct": 100,
+     "hs_color": [
+      261,
+      100
+     ]
+    }
+   ],
+   [
+    0,
+    "light.turn_on",
+    "light.c2",
+    {
+     "brightness_pct": 100,
+     "hs_color": [
+      261,
+      100
+     ]
+    }
+   ],
+   [
+    0,
+    "light.turn_on",
+    "light.lamp",
+    {
+     "brightness_pct": 100
+    }
+   ],
+   [
+    0,
+    "light.turn_on",
+    "light.plain",
+    {
+     "brightness_pct": 100
+    }
+   ],
+   [
+    0,
+    "light.turn_on",
+    "light.z1",
+    {
+     "brightness_pct": 100,
+     "hs_color": [
+      261,
+      100
+     ]
+    }
+   ],
+   [
+    0,
+    "light.turn_on",
+    "light.z2",
+    {
+     "brightness_pct": 100,
+     "hs_color": [
+      261,
+      100
+     ]
+    }
+   ],
+   [
+    0,
+    "light.turn_on",
+    "light.z3",
+    {
+     "brightness_pct": 100,
+     "hs_color": [
+      261,
+      100
+     ]
+    }
+   ]
+  ],
+  "a3": [
+   [
+    0,
+    "glow.set_effect",
+    "light.ceiling",
+    {
+     "effect": "ultimate_aurora",
+     "rgb_colors": [
+      [
+       89,
+       0,
+       255
+      ],
+      [
+       150,
+       51,
+       255
+      ]
+     ]
+    }
+   ],
+   [
+    0,
+    "light.turn_on",
+    "light.lamp",
+    {
+     "brightness_pct": 100
+    }
+   ],
+   [
+    0,
+    "light.turn_on",
+    "light.plain",
+    {
+     "brightness_pct": 100
+    }
+   ],
+   [
+    0,
+    "light.turn_on",
+    "light.z1",
+    {
+     "brightness_pct": 100,
+     "hs_color": [
+      261,
+      100
+     ]
+    }
+   ],
+   [
+    0,
+    "light.turn_on",
+    "light.z2",
+    {
+     "brightness_pct": 100,
+     "hs_color": [
+      269,
+      80
+     ]
+    }
+   ],
+   [
+    0,
+    "light.turn_on",
+    "light.z3",
+    {
+     "brightness_pct": 55,
+     "color_temp_kelvin": 2700
+    }
+   ]
+  ],
+  "a4": [
+   [
+    0,
+    "light.turn_on",
+    "light.den",
+    {
+     "brightness_pct": 100
+    }
+   ]
+  ],
+  "a5": [
+   [
+    0,
+    "light.turn_on",
+    "light.c1",
+    {
+     "brightness_pct": 100,
+     "hs_color": [
+      269,
+      80
+     ]
+    }
+   ],
+   [
+    0,
+    "light.turn_on",
+    "light.c2",
+    {
+     "brightness_pct": 55,
+     "color_temp_kelvin": 2700
+    }
+   ],
+   [
+    0,
+    "light.turn_on",
+    "light.den",
+    {
+     "brightness_pct": 100
+    }
+   ],
+   [
+    0,
+    "light.turn_on",
+    "light.lamp",
+    {
+     "brightness_pct": 100
+    }
+   ],
+   [
+    0,
+    "light.turn_on",
+    "light.plain",
+    {
+     "brightness_pct": 100
+    }
+   ],
+   [
+    0,
+    "light.turn_on",
+    "light.z1",
+    {
+     "brightness_pct": 100,
+     "hs_color": [
+      261,
+      100
+     ]
+    }
+   ],
+   [
+    0,
+    "light.turn_on",
+    "light.z2",
+    {
+     "brightness_pct": 100,
+     "hs_color": [
+      269,
+      80
+     ]
+    }
+   ],
+   [
+    0,
+    "light.turn_on",
+    "light.z3",
+    {
+     "brightness_pct": 55,
+     "color_temp_kelvin": 2700
+    }
+   ]
+  ],
+  "a6": [
+   [
+    0,
+    "light.turn_on",
+    "light.c1",
+    {
+     "brightness_pct": 100,
+     "hs_color": [
+      269,
+      80
+     ]
+    }
+   ],
+   [
+    0,
+    "light.turn_on",
+    "light.c2",
+    {
+     "brightness_pct": 55,
+     "color_temp_kelvin": 2700
+    }
+   ],
+   [
+    0,
+    "light.turn_on",
+    "light.lamp",
+    {
+     "brightness_pct": 100
+    }
+   ],
+   [
+    0,
+    "light.turn_on",
+    "light.plain",
+    {
+     "brightness_pct": 100
+    }
+   ],
+   [
+    0,
+    "light.turn_on",
+    "light.z1",
+    {
+     "brightness_pct": 100,
+     "hs_color": [
+      261,
+      100
+     ]
+    }
+   ],
+   [
+    0,
+    "light.turn_on",
+    "light.z2",
+    {
+     "brightness_pct": 100,
+     "hs_color": [
+      269,
+      80
+     ]
+    }
+   ],
+   [
+    0,
+    "light.turn_on",
+    "light.z3",
+    {
+     "brightness_pct": 55,
+     "color_temp_kelvin": 2700
+    }
+   ]
+  ],
+  "c1": [
+   [
+    0,
+    "light.turn_off",
+    "light.ceiling",
+    {}
+   ],
+   [
+    0,
+    "light.turn_off",
+    "light.strip",
+    {}
+   ],
+   [
+    350,
+    "light.turn_on",
+    "light.lamp",
+    {
+     "brightness_pct": 40,
+     "color_temp_kelvin": 6500
+    }
+   ],
+   [
+    4350,
+    "light.turn_off",
+    "light.den",
+    {}
+   ],
+   [
+    4350,
+    "light.turn_on",
+    "light.plain",
+    {
+     "hs_color": [
+      20,
+      50
+     ]
+    }
+   ]
+  ],
+  "c2": [
+   [
+    0,
+    "climate.set_hvac_mode",
+    "climate.modes",
+    {
+     "hvac_mode": "off"
+    }
+   ],
+   [
+    0,
+    "climate.turn_off",
+    "climate.ac",
+    {}
+   ],
+   [
+    0,
+    "fan.turn_off",
+    "fan.f",
+    {}
+   ],
+   [
+    0,
+    "light.turn_off",
+    "light.ceiling",
+    {}
+   ],
+   [
+    0,
+    "light.turn_off",
+    "light.plain",
+    {}
+   ],
+   [
+    0,
+    "light.turn_off",
+    "light.strip",
+    {}
+   ],
+   [
+    3350,
+    "media_player.select_source",
+    "media_player.tv",
+    {
+     "source": "HDMI 1"
+    }
+   ],
+   [
+    350,
+    "media_player.turn_on",
+    "media_player.tv",
+    {}
+   ],
+   [
+    350,
+    "scene.turn_on",
+    "scene.film",
+    {}
+   ],
+   [
+    3950,
+    "media_player.volume_set",
+    "media_player.tv",
+    {
+     "volume_level": 0.3
+    }
+   ]
+  ],
+  "c3": [
+   [
+    0,
+    "climate.set_hvac_mode",
+    "climate.modes",
+    {
+     "hvac_mode": "off"
+    }
+   ],
+   [
+    0,
+    "climate.turn_off",
+    "climate.ac",
+    {}
+   ],
+   [
+    0,
+    "fan.turn_off",
+    "fan.f",
+    {}
+   ],
+   [
+    0,
+    "light.turn_off",
+    "light.ceiling",
+    {}
+   ],
+   [
+    0,
+    "light.turn_off",
+    "light.dead",
+    {}
+   ],
+   [
+    0,
+    "light.turn_off",
+    "light.den",
+    {}
+   ],
+   [
+    0,
+    "light.turn_off",
+    "light.lamp",
+    {}
+   ],
+   [
+    0,
+    "light.turn_off",
+    "light.plain",
+    {}
+   ],
+   [
+    0,
+    "light.turn_off",
+    "light.strip",
+    {}
+   ],
+   [
+    0,
+    "media_player.turn_off",
+    "media_player.tv",
+    {}
+   ]
+  ],
+  "c4": [
+   [
+    0,
+    "button.press",
+    "button.b",
+    {}
+   ],
+   [
+    0,
+    "climate.set_hvac_mode",
+    "climate.ac",
+    {
+     "hvac_mode": "heat_cool"
+    }
+   ],
+   [
+    0,
+    "climate.set_hvac_mode",
+    "climate.modes",
+    {
+     "hvac_mode": "off"
+    }
+   ],
+   [
+    0,
+    "climate.set_temperature",
+    "climate.ac",
+    {
+     "hvac_mode": "cool",
+     "temperature": 22
+    }
+   ],
+   [
+    0,
+    "cover.close_cover",
+    "cover.d",
+    {}
+   ],
+   [
+    0,
+    "cover.set_cover_position",
+    "cover.c",
+    {
+     "position": 30
+    }
+   ],
+   [
+    0,
+    "light.turn_on",
+    "light.strip",
+    {
+     "effect": "Fade"
+    }
+   ],
+   [
+    0,
+    "live.start",
+    "",
+    {
+     "scene_id": "l1"
+    }
+   ],
+   [
+    0,
+    "number.set_value",
+    "number.n",
+    {
+     "value": 7.5
+    }
+   ],
+   [
+    0,
+    "script.turn_on",
+    "script.s",
+    {}
+   ],
+   [
+    0,
+    "select.select_option",
+    "select.x",
+    {
+     "option": "A"
+    }
+   ],
+   [
+    0,
+    "switch.turn_off",
+    "switch.kettle",
+    {}
+   ],
+   [
+    300,
+    "media_player.volume_set",
+    "media_player.radio",
+    {
+     "volume_level": 0.2
+    }
+   ],
+   [
+    800,
+    "climate.set_fan_mode",
+    "climate.ac",
+    {
+     "fan_mode": "low"
+    }
+   ],
+   [
+    800,
+    "climate.set_preset_mode",
+    "climate.ac",
+    {
+     "preset_mode": "quiet"
+    }
+   ]
+  ],
+  "c5": [
+   [
+    0,
+    "light.turn_on",
+    "light.ceiling",
+    {
+     "effect": "Aurora"
+    }
+   ],
+   [
+    0,
+    "light.turn_on",
+    "light.lamp",
+    {}
+   ]
+  ]
+ }
+}

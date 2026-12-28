@@ -340,7 +340,7 @@ function sceneSourceTiles(box, rooms, tags) {
         var o = [["-", _T("none")]];
         if (hueOffered()) o.push(["@hue", _T("src_hue")]);
         /* offered only where Home Assistant has a scene of its own */
-        if (rooms.get().indexOf("ha:@page") >= 0 || Object.keys(H().states || {}).some(function (id) { return id.indexOf("scene.") === 0 && !pluginSceneKind(id); })) o.push(["@ha", _T("src_ha")]);
+        if (rooms.get().indexOf("ha:@page") >= 0 || Object.keys(H().states || {}).some(function (id) { return id.indexOf("scene.") === 0 && !pluginSceneKind(id) && !A(id).home_control; })) o.push(["@ha", _T("src_ha")]);
         groupOptions().forEach(function (g) {
           o.push(["@" + g.token, g.label + " · " + g.ids.length]);
         });

@@ -1,15 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Sharing scenes with Siri, HomeKit and the Shortcuts app (decision D-23): the HomeKit Bridge's list, and live scenes published as ``scene`` entities."""
+"""Sharing scenes with Siri, HomeKit and the Shortcuts app (decision D-23): the HomeKit Bridge's list, whose entities are checked in test_scene_entities.py."""
 
 import pytest
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 
 from custom_components.home_control import homekit
-from custom_components.home_control.const import DOMAIN
-from custom_components.home_control.published import PUBLISHED_KEY
 
-from .test_live import LIGHTS, call, setup_home_control
+from .test_live import setup_home_control
 
 
 def bridge(hass, filter_=None, *, mode="bridge", source="user"):
@@ -172,131 +170,6 @@ async def test_only_an_administrator_can_read_or_change_the_list(hass, hass_ws_c
         reply = await ask(hass, hass_ws_client, hass_read_only_access_token, **message)
         assert not reply["success"] and reply["error"]["code"] == "unauthorized"
     assert dict(entry.options) == before
-
-
-# --- live scenes published as entities -------------------------------------------------------------------------------------------
-
-
-async def save_scene(hass, scene_id="evening", name="Evening"):
-    await call(hass, "scene_save", {"id": scene_id, "name": name, "preset": "ocean", "lights": LIGHTS})
-
-
-async def publish(hass, hass_ws_client, scene_id="evening", on=True):
-    reply = await ask(hass, hass_ws_client, type="home_control/publish", scene_id=scene_id, publish=on)
-    assert reply["success"], reply
-    await hass.async_block_till_done()
-    return reply["result"]["entity_id"]
-
-
-async def test_a_published_scene_is_an_entity_that_starts_it(hass, hass_ws_client):
-    await setup_home_control(hass)
-    await save_scene(hass)
-    entity_id = await publish(hass, hass_ws_client)
-    assert entity_id and entity_id.startswith("scene.")
-    assert hass.states.get(entity_id).attributes["friendly_name"] == "Evening"
-    started = async_mock_service(hass, DOMAIN, "scene_start")
-    await hass.services.async_call("scene", "turn_on", {"entity_id": entity_id}, blocking=True)
-    assert [call_.data for call_ in started] == [{"scene_id": "evening"}]
-
-
-async def test_a_scene_that_is_not_saved_cannot_be_published(hass, hass_ws_client):
-    await setup_home_control(hass)
-    reply = await ask(hass, hass_ws_client, type="home_control/publish", scene_id="nothing", publish=True)
-    assert not reply["success"] and reply["error"]["code"] == "not_found"
-    assert not scene_entities(hass)
-
-
-async def test_the_entity_follows_the_name_of_the_scene(hass, hass_ws_client):
-    await setup_home_control(hass)
-    await save_scene(hass)
-    entity_id = await publish(hass, hass_ws_client)
-    await save_scene(hass, name="Late evening")
-    await hass.async_block_till_done()
-    assert hass.states.get(entity_id).attributes["friendly_name"] == "Late evening"
-
-
-async def test_unpublishing_removes_the_entity_and_its_place_on_the_bridge_list(hass, hass_ws_client):
-    entry = bridge(hass)
-    await setup_home_control(hass)
-    await save_scene(hass)
-    entity_id = await publish(hass, hass_ws_client)
-    assert homekit.set_exposed(hass, None, entity_id, True)
-    assert entity_id in lists(entry)["include_entities"]
-    assert await publish(hass, hass_ws_client, on=False) is None
-    assert hass.states.get(entity_id) is None and er.async_get(hass).async_get(entity_id) is None
-    assert lists(entry)["include_entities"] == ["switch.kettle"]
-
-
-async def test_deleting_the_scene_unpublishes_it(hass, hass_ws_client):
-    entry = bridge(hass)
-    await setup_home_control(hass)
-    await save_scene(hass)
-    entity_id = await publish(hass, hass_ws_client)
-    homekit.set_exposed(hass, None, entity_id, True)
-    await call(hass, "scene_delete", {"id": "evening"})
-    await hass.async_block_till_done()
-    assert hass.states.get(entity_id) is None
-    assert lists(entry)["include_entities"] == ["switch.kettle"]
-    reply = await ask(hass, hass_ws_client, type="home_control/published")
-    assert reply["result"] == {"scenes": {}}
-
-
-def stored_scene(scene_id, name):
-    return {"id": scene_id, "name": name, "ui": {}, "preset": "ocean", "lights": [dict(light) for light in LIGHTS]}
-
-
-async def test_published_scenes_come_back_when_home_assistant_starts(hass, hass_ws_client, hass_storage):
-    hass_storage["home_control.live"] = {
-        "version": 1,
-        "minor_version": 1,
-        "key": "home_control.live",
-        "data": {"scenes": {"evening": stored_scene("evening", "Evening"), "morning": stored_scene("morning", "Morning")}, "areas": {}},
-    }
-    hass_storage["home_control.published"] = {
-        "version": 1,
-        "minor_version": 1,
-        "key": "home_control.published",
-        "data": {"scenes": ["evening", "morning"]},
-    }
-    await setup_home_control(hass)
-    reply = await ask(hass, hass_ws_client, type="home_control/published")
-    assert sorted(reply["result"]["scenes"]) == ["evening", "morning"]
-    assert hass.states.get("scene.evening").attributes["friendly_name"] == "Evening"
-
-
-async def test_a_damaged_published_file_is_read_as_far_as_it_can_be(hass, hass_ws_client, hass_storage):
-    hass_storage["home_control.live"] = {
-        "version": 1,
-        "minor_version": 1,
-        "key": "home_control.live",
-        "data": {"scenes": {"ok": stored_scene("ok", "Ok")}, "areas": {}},
-    }
-    hass_storage["home_control.published"] = {
-        "version": 1,
-        "minor_version": 1,
-        "key": "home_control.published",
-        "data": {"scenes": ["ok", "ok", 5, "not valid!", None, "fine_2"]},
-    }
-    await setup_home_control(hass)
-    reply = await ask(hass, hass_ws_client, type="home_control/published")
-    assert reply["result"]["scenes"].keys() == {"ok"}, "a scene that is no longer saved (fine_2) is dropped, what is not an id is ignored"
-
-
-async def test_publishing_is_written_to_its_file(hass, hass_storage):
-    await setup_home_control(hass)
-    await save_scene(hass)
-    await hass.data[PUBLISHED_KEY].async_publish("evening", True)
-    await hass.async_stop()
-    assert hass_storage["home_control.published"]["data"] == {"scenes": ["evening"]}
-
-
-async def test_only_an_administrator_can_publish(hass, hass_ws_client, hass_read_only_access_token):
-    await setup_home_control(hass)
-    await save_scene(hass)
-    for message in ({"type": "home_control/publish", "scene_id": "evening", "publish": True}, {"type": "home_control/published"}):
-        reply = await ask(hass, hass_ws_client, hass_read_only_access_token, **message)
-        assert not reply["success"] and reply["error"]["code"] == "unauthorized"
-    assert not scene_entities(hass)
 
 
 # --- the bridge itself: what a device is shown as, TVs, and making the bridge -----------------------------------------------------

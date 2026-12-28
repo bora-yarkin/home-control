@@ -1,7 +1,7 @@
 /* Settings, Siri and HomeKit: a row for every scene that can be shared, with two switches (decision D-23). Administrators only.
 
-   HomeKit puts the scene on the list of the HomeKit Bridge, so the Home app, Siri and Control Center can run it. Shortcuts is whether the Home Assistant app can offer it to the Shortcuts app: a scene that already is a
-   Home Assistant entity (classic, Hue, any other) always is, and the switch only shows how to find it; a live scene is kept by Home Control and has no entity until it is published, which that switch does.
+   HomeKit puts the scene on the list of the HomeKit Bridge, so the Home app, Siri and Control Center can run it. Shortcuts: every scene is a Home Assistant entity, the dashboard's own too (decision D-81), and
+   the Home Assistant app offers those to the Shortcuts app, so the switch only shows how to find it.
    Which scenes there are: the dashboard's live scenes, the `scene.*` entities (a plus integration's own kind, Hue's, apart from the others) and the switches a plus integration calls a sync. */
 
 var SHARE = { bridge: null, bridges: 0, published: {}, tv: {}, ready: false, failed: false };
@@ -27,6 +27,7 @@ function shareItems() {
         name: A(id).friendly_name || id,
         icon: kind && typeof kind.icon === "string" ? kind.icon : "scene",
         entity: id,
+        room: A(id).home_control ? areaName(id) : "",
         hg: kind ? sceneGroupOf(id) : null,
       });
     else if (dom(id) === "switch" && (pluginDeviceKind(id) || {}).sync)
@@ -119,7 +120,7 @@ function shareFail(e) {
   toast((e && e.message) || _T("that_scene_could_not_be_shared"));
 }
 
-/* Makes sure the integration has the live scene (and its area) and has published it; the entity id. */
+/* Makes sure the integration has the live scene (and its area), which gives it an entity; the entity id. */
 function shareLiveEntity(it) {
   if (SHARE.published[it.live]) return Promise.resolve(SHARE.published[it.live]);
   var ar = liveSceneArea(it.sc),
@@ -131,11 +132,13 @@ function shareLiveEntity(it) {
       return callRaw("home_control", LIVESVC.scene, ps);
     })
     .then(function () {
-      return HA.sharing.publish(it.live, true);
+      return HA.sharing.published();
     })
     .then(function (r) {
-      SHARE.published[it.live] = r.entity_id;
-      return r.entity_id;
+      var entity = (r && r.scenes && r.scenes[it.live]) || "";
+      if (!entity) throw new Error(_T("that_scene_could_not_be_shared"));
+      SHARE.published[it.live] = entity;
+      return entity;
     });
 }
 
@@ -155,24 +158,13 @@ function shareSetHomekit(it, on, done) {
     .catch(shareFail);
 }
 
-function shareSetPublished(it, on, done) {
-  (on
-    ? shareLiveEntity(it)
-    : HA.sharing.publish(it.live, false).then(function () {
-        if (SHARE.published[it.live] && SHARE.bridge) delete SHARE.bridge.exposed[SHARE.published[it.live]];
-        delete SHARE.published[it.live];
-      })
-  )
-    .then(done)
-    .catch(shareFail);
-}
-
 function shareStatus(it) {
   var e = shareEntity(it),
     hk = !!(e && SHARE.bridge && SHARE.bridge.exposed[e]),
     sc = !!e,
     what = hk ? _T("homekit") + " · " + _T("shortcuts") : sc ? _T("shortcuts") : _T("not_shared_yet");
   /* the room or zone it is in leads, so a scene is told from the one of the same name in another group wherever the page is scrolled to */
+  if (it.room) what = it.room + " · " + what;
   return it.hg ? sceneGroupLabel(it.hg) + " · " + what : what;
 }
 
@@ -232,11 +224,11 @@ function shareRow(it, redraw) {
         return !!entity();
       },
       function () {
-        return !!it.live;
+        return false;
       },
       function () {
-        if (it.live) shareSetPublished(it, !entity(), redraw);
-        else showPopup("share-how:" + it.entity, true);
+        if (entity()) showPopup("share-how:" + entity(), true);
+        else shareLiveEntity(it).then(redraw).catch(shareFail);
       }
     );
   controls.appendChild(hk);

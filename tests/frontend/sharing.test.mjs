@@ -23,6 +23,7 @@ function world({ states = {}, scenes = [], bridge = { entry_id: "hk", title: "Br
     pluginSceneKind: (id) => (id.startsWith("scene.hue_") ? { icon: "palette" } : null),
     pluginDeviceKind: (id) => (id === "switch.sync" ? { sync: true, icon: "sparkle" } : id === "switch.other" ? { icon: "plug" } : null),
     hkDevices: () => [],
+    areaName: (id) => (id === "scene.den_violet" ? "Den" : ""),
     sceneGroupOf: (id) => {
       const a = (states[id] || {}).attributes || {};
       return a.group_type ? { type: a.group_type, name: a.group_name, token: "group:" + a.group_type + ":" + a.group_name.toLowerCase() } : null;
@@ -46,12 +47,9 @@ function world({ states = {}, scenes = [], bridge = { entry_id: "hk", title: "Br
     _T: (k) => k,
     HA: {
       sharing: {
-        published: () => Promise.resolve({ scenes: published }),
+        /* saving a live scene gives it an entity */
+        published: () => Promise.resolve({ scenes: { ...published, ...Object.fromEntries(log.filter((x) => x[1] === "scene_save").map((x) => [x[2], "scene." + x[2]])) } }),
         tvHome: () => Promise.resolve({ calls: {} }),
-        publish: (id, on) => {
-          log.push(["publish", id, on]);
-          return Promise.resolve({ entity_id: on ? "scene." + id : null });
-        },
         homekit: (ids) => Promise.resolve({ bridges: bridge ? [{ ...bridge, exposed: Object.fromEntries(ids.map((i) => [i, !!bridge.exposed[i]])) }] : [] }),
         expose: (entry, id, on) => {
           log.push(["expose", id, on]);
@@ -72,16 +70,18 @@ test("the page lists live scenes, Hue scenes, other scenes and the switches a pl
     state("scene.hue_bedroom_soho", { friendly_name: "Soho" }),
     state("scene.evening", { friendly_name: "Evening" }),
     state("scene.evening_glow", { friendly_name: "Evening glow", live: true, scene_id: "glow" }),
+    state("scene.den_violet", { friendly_name: "Violet", home_control: "auto" }),
     state("switch.sync", { friendly_name: "Spotify sync" }),
     state("switch.other", { friendly_name: "Plain switch" }),
     state("light.lamp"),
   ]);
   const { w } = world({ states, scenes: [{ id: "glow", name: "Glow", live: {} }, { id: "static", name: "Static" }] });
   const items = vm.runInContext("shareItems()", w).map((i) => [i.group, i.name]);
-  assert.deepEqual(JSON.parse(JSON.stringify(items.sort())), [["classic", "Evening"], ["hue", "Soho"], ["live", "Glow"], ["sync", "Spotify sync"]]);
+  assert.match(vm.runInContext("shareStatus(shareItems().filter(function (i) { return i.name === 'Violet'; })[0])", w), /^Den · /, "a scene of the dashboard says its room, as two rooms can have one name");
+  assert.deepEqual(JSON.parse(JSON.stringify(items.sort())), [["classic", "Evening"], ["classic", "Violet"], ["hue", "Soho"], ["live", "Glow"], ["sync", "Spotify sync"]]);
 });
 
-test("a scene that is its own entity is shared as it is; a live scene has an entity only once it is published", () => {
+test("a scene that is its own entity is shared as it is; a live scene has an entity once the integration has it", () => {
   const { w } = world({ published: { glow: "scene.glow" } });
   vm.runInContext("SHARE = { bridge: { exposed: { 'scene.glow': true } }, published: { glow: 'scene.glow' } }", w);
   assert.equal(vm.runInContext("shareEntity({ entity: 'scene.evening' })", w), "scene.evening");
@@ -127,12 +127,12 @@ test("HomeKit for a scene that is an entity puts it on the list; with no bridge 
   assert.equal(log.length, 1);
 });
 
-test("HomeKit for a live scene first saves it in the integration, publishes it, and then puts its entity on the list", async () => {
+test("HomeKit for a live scene that the integration does not have saves it there first, which gives it an entity, and then puts its entity on the list", async () => {
   const { w, log } = world();
   vm.runInContext("SHARE = { bridge: { entry_id: 'hk', exposed: {} }, published: {} }", w);
   const live = { live: "glow", sc: { id: "glow" } };
   await new Promise((done) => vm.runInContext("shareSetHomekit", w)(live, true, done));
-  assert.deepEqual(JSON.parse(JSON.stringify(log)), [["service", "area_save", "room"], ["service", "scene_save", "glow"], ["publish", "glow", true], ["expose", "scene.glow", true]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(log)), [["service", "area_save", "room"], ["service", "scene_save", "glow"], ["expose", "scene.glow", true]]);
   assert.equal(vm.runInContext("SHARE.published.glow", w), "scene.glow");
 });
 
@@ -145,18 +145,13 @@ test("a live scene with no area cannot be shared, and the person is told", async
   assert.deepEqual(JSON.parse(JSON.stringify(toasts)), ["this_scene_has_no_area"]);
 });
 
-test("switching HomeKit off for a live scene that was never published does nothing; unpublishing takes it off the list as well", async () => {
+test("switching HomeKit off for a live scene that has no entity does nothing", async () => {
   const { w, log } = world();
   vm.runInContext("SHARE = { bridge: { entry_id: 'hk', exposed: {} }, published: {} }", w);
   await new Promise((done) => {
     vm.runInContext("shareSetHomekit", w)({ live: "glow", sc: { id: "glow" } }, false, done);
   });
   assert.deepEqual(JSON.parse(JSON.stringify(log)), []);
-  vm.runInContext("SHARE = { bridge: { entry_id: 'hk', exposed: { 'scene.glow': true } }, published: { glow: 'scene.glow' } }", w);
-  await new Promise((done) => vm.runInContext("shareSetPublished", w)({ live: "glow" }, false, done));
-  assert.deepEqual(JSON.parse(JSON.stringify(log)), [["publish", "glow", false]]);
-  assert.equal(vm.runInContext("SHARE.published.glow", w), undefined);
-  assert.equal(vm.runInContext("'scene.glow' in SHARE.bridge.exposed", w), false);
 });
 
 test("the page is wired in: a settings category, its popups, administrators only, and its calls to the integration", () => {
@@ -167,7 +162,7 @@ test("the page is wired in: a settings category, its popups, administrators only
   assert.match(frontend("app/access.js"), /stg-\|share-how\|/);
   assert.match(frontend("version.json"), /app\/sharing\.js/);
   const adapter = frontend("ha-adapter.js");
-  for (const type of ["published", "publish", "homekit", "homekit_expose"]) assert.match(adapter, new RegExp(`type:"home_control/${type}"`));
+  for (const type of ["published", "homekit", "homekit_expose"]) assert.match(adapter, new RegExp(`type:"home_control/${type}"`));
 });
 
 test("a room's scene and the scene of the same name in a zone of it are under a heading each, and each row says which group it is in", () => {

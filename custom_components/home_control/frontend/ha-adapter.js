@@ -526,10 +526,9 @@ window.HA={
   /* The imported files as they were given, for a backup (administrators). */
   exportFiles:function(){return ws({type:"home_control/effects_export"}).then(function(r){return(r&&r.files)||[]})}
  },
- /* Sharing scenes with Siri, HomeKit and the Shortcuts app (administrators): the live scenes Home Control publishes as entities, and the HomeKit Bridge's list. */
+ /* Sharing scenes with Siri, HomeKit and the Shortcuts app (administrators): the entities of the live scenes, and the HomeKit Bridge's list. */
  sharing:{
   published:function(){return ws({type:"home_control/published"})},
-  publish:function(sceneId,on){return ws({type:"home_control/publish",scene_id:sceneId,publish:on})},
   homekit:function(entityIds){return ws({type:"home_control/homekit",entity_ids:entityIds})},
   expose:function(entryId,entityId,on,accessoryType){
    var msg={type:"home_control/homekit_expose",entry_id:entryId,entity_id:entityId,expose:on};
