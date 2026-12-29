@@ -8341,6 +8341,9 @@ function hwPointType(point) {
   return point && point.time_point ? point.time_point.type : "none";
 }
 
+/* What the Hue app writes for "Off" in a lighting schedule: a preset of its own, the same on every bridge, not a scene of the room. */
+var HW_OFF_PRESET = "caabcf9c-984b-4a2c-a97a-0ed61a299258";
+
 function hwAutomationState(kind, x) {
   var a = hwAutomation(kind),
     c = (x && x.configuration) || {},
@@ -8376,8 +8379,8 @@ function hwAutomationState(kind, x) {
       manual: kind === "go_to_sleep" && !!x && !x.enabled,
       offAfter: c.turn_lights_off_after ? c.turn_lights_off_after.minutes || Math.round(c.turn_lights_off_after.seconds / 60) : 0,
       randomize: (ext.randomization || {}).minutes || 0,
-      scene: recall.rid || "",
-      action: firstAction && firstAction.on ? (firstAction.on.on ? "on" : "off") : "scene",
+      scene: recall.rtype === "recipe" ? "" : recall.rid || "",
+      action: recall.rid === HW_OFF_PRESET ? "off" : firstAction && firstAction.on ? (firstAction.on.on ? "on" : "off") : "scene",
       hours: c.duration ? Math.floor((c.duration.minutes || 0) / 60) : 0,
       mins: c.duration ? (c.duration.minutes || 0) % 60 : 1,
       finish: hwSaveAutomation,

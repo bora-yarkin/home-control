@@ -162,6 +162,25 @@ test("a Mimic presence automation, a Go to sleep by hand and a schedule of the b
   assert.deepEqual([noEnd.untilType, noEnd.action, noEnd.scene], ["none", "scene", "sc"]);
 });
 
+test("a schedule the Hue app made with Off is Off here and is saved as Off", () => {
+  const w = load({ automations: [] });
+  const made = (recall) => ({
+    id: "s",
+    name: "Lights off",
+    configuration: {
+      when_extended: { start_at: { time_point: { type: "time", time: { hour: 5, minute: 0 } }, transition: { minutes: 5 } }, recurrence_days: ["friday"] },
+      what: [{ group: { rid: "room-1", rtype: "room" }, recall }],
+      where: [{ group: { rid: "room-1", rtype: "room" } }],
+    },
+  });
+  const off = w.hwAutomationState("schedule", made({ rid: "caabcf9c-984b-4a2c-a97a-0ed61a299258", rtype: "recipe" }));
+  assert.deepEqual([off.action, off.scene], ["off", ""]);
+  const [, service, data] = saved(w, off);
+  assert.deepEqual([service, data.action, "scene" in data], ["update_routine", "off", false]);
+  const other = w.hwAutomationState("schedule", made({ rid: "another-preset", rtype: "recipe" }));
+  assert.deepEqual([other.action, other.scene], ["scene", ""], "a preset that is not known asks for a choice, and is never sent as a scene");
+});
+
 test("the play button shows for the automations that have it, and says when one is running", () => {
   const w = load();
   for (const script of ["Basic wake up routine", "Native Go To Sleep", "Timers", "PM"]) assert.equal(w.hwRunnable({ script }), true, script);
