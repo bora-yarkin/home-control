@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+## [0.58.1] - 2026-12-29
+
+### Fixed
+
+- Hue menu: a lighting schedule made in the Hue app that turns the lights off now shows *Off* as its choice when it is edited, and is saved as *Off*. It showed no choice before. Hue Plus 0.31.6 also keeps the fade set in the Hue app.
+
 ## [0.58.0] - 2026-12-28
 
 ### Added
