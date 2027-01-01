@@ -5,6 +5,7 @@ device from anywhere. The sign-in a device is bound to (Home Assistant's refresh
 
 import json
 
+import pytest
 from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE
 from homeassistant.helpers.storage import Store
 from pytest_homeassistant_custom_component.common import CLIENT_ID
@@ -24,10 +25,12 @@ DEFAULTS = {
     "max": 80,
     "level": 60,
     "button": False,
+    "full": False,
     "app": "",
     "os": "",
     "light": "",
     "presence": False,
+    "sensor": "",
     "off_after": 600,
     "dim_night": True,
     "calib": None,
@@ -322,3 +325,18 @@ async def test_an_old_secret_hash_is_dropped_on_load(hass, hass_ws_client, hass_
     assert [d["id"] for d in listed] == [TABLET] and "secret" not in json.dumps(listed)
     saved = await saved_devices(hass, hass_storage)
     assert [d["id"] for d in saved] == [TABLET] and "secret_hash" not in saved[0], "the file is written again without it"
+
+
+@pytest.mark.parametrize(
+    ("given", "kept"),
+    [
+        ("binary_sensor.hall_motion", "binary_sensor.hall_motion"),
+        ("sensor.hall_motion", ""),
+        ("binary_sensor.Hall", ""),
+        ("binary_sensor.x\n", ""),
+        (5, ""),
+        (None, ""),
+    ],
+)
+def test_the_sensor_that_says_whether_someone_is_there_is_a_binary_sensor(given, kept):
+    assert wall.clean_settings({"sensor": given})["sensor"] == kept

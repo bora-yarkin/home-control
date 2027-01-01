@@ -48,3 +48,17 @@ test("the Media popup's remotes: masters and built remotes of visible rooms and 
   vm.runInContext(cut(read("media.js"), "function hubRemotes()", "function mediaHub("), ctx);
   assert.deepEqual(Array.from(ctx.hubRemotes(), (r) => r.room + ": " + r.row()), ["den: master den:media:w1", "den: remote r1"]);
 });
+
+test("a menu is as tall as its list where the screen has the room, and else as tall as the side with more of it", () => {
+  const ctx = vm.createContext({ Math });
+  vm.runInContext(cut(read("widgets.js"), "function menuSpot(", "/* A floating layer over the page"), ctx);
+  const spot = (...a) => JSON.parse(JSON.stringify(ctx.menuSpot(...a)));
+  assert.deepEqual(spot(430, 180, 240, 932, 0), { up: false, height: 430, top: 246 }, "eleven rows under Now playing on a phone need no scrolling");
+  assert.deepEqual(spot(300, 700, 760, 932, 0), { up: true, height: 300, top: 394 }, "above when it does not fit below");
+  assert.deepEqual(spot(900, 180, 240, 932, 34), { up: false, height: 644, top: 246 }, "the larger side, clear of the home bar");
+  assert.deepEqual(spot(900, 600, 660, 932, 0), { up: true, height: 586, top: 8 });
+  for (const at of [0, 200, 450, 700, 880]) {
+    const s = spot(2000, at, at + 50, 932, 34);
+    assert.ok(s.top >= 8 && s.top + s.height <= 932 - 34 - 8 + 0.01, "always on the screen: " + at);
+  }
+});

@@ -254,13 +254,14 @@ function wallSettings(b) {
   wallPageOpen(box, draw);
 }
 
-/* Home Assistant's name for a device as its mobile app's notify service has it (mobile_app_<name>): lower case, accents dropped, anything else an underscore. */
+/* Home Assistant's name for a device as its mobile app's notify service has it (mobile_app_<name>): lower case, accents and apostrophes dropped ("Robin’s iPad" is robins_ipad), anything else an underscore. */
 function wallSlug(name) {
   return String(name || "")
     .toLowerCase()
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/ı/g, "i")
+    .replace(/['’‘ʼ`´]/g, "")
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_+|_+$/g, "");
 }
@@ -307,8 +308,72 @@ function wallAppChoice(app) {
   return { app: app, os: d && /^apple/i.test(d.manufacturer || "") ? "ios" : "android", light: light };
 }
 
-/* A wall device's page: the same for this device and another one (another one's page has its name as its title, no Calibrate and no Preview, and, for
-   an administrator, Remove). The rows follow decision D-79; they are shown while wall mode is on for the device. */
+/* The app of a device as its dropdown names it. */
+function wallAppName(app) {
+  var d = wallAppDevice(app);
+  return d ? d.name_by_user || d.name : String(app).replace(/^mobile_app_/, "");
+}
+
+/* The apps, the ones that fit the device first: an iPad's for an iPad, an iPhone's for an iPhone, one that is not Apple's for Android; among those, the one named after who is signed in here. */
+function wallAppsFor(d) {
+  var user = wallSlug(String((((H() || {}).user || {}).name || "").split(" ")[0]));
+  function score(app) {
+    var dev = wallAppDevice(app) || {},
+      what = (dev.model || "") + " " + (dev.name || ""),
+      apple = dev.manufacturer === "Apple",
+      fits = !d ? false : d.os_hint === "ios" ? (d.kind === "tablet" ? /iPad/i : /iPhone/i).test(what) : d.os_hint === "android" && !!dev.name && !apple;
+    return (fits ? 2 : 0) + (user && app.indexOf("mobile_app_" + user) === 0 ? 1 : 0);
+  }
+  return wallApps().sort(function (a, b) {
+    return score(b) - score(a) || (a < b ? -1 : 1);
+  });
+}
+
+/* Whether this page may use a camera at all: browsers give one only to secure pages (https). */
+function wallCameraAllowed() {
+  var m = navigator.mediaDevices;
+  return !!m && typeof m.getUserMedia === "function";
+}
+
+/* Whether a binary sensor says that someone is there: by its class, or by its id when it has none. The Home Assistant app gives its Camera motion no class until it has seen something for the first time. */
+function wallIsPresence(id) {
+  var c = A(id).device_class;
+  return id.indexOf("binary_sensor.") === 0 && (c ? ["motion", "occupancy", "presence"].indexOf(c) >= 0 : /(^|[._])(motion|occupancy|presence)(_|$)/.test(id));
+}
+
+/* Home Assistant's sensors that say someone is there. The device's own (its app reports what its camera sees move) comes first, those of other phones and tablets last. */
+function wallSensors(s, d) {
+  var h = H() || {},
+    own = wallOwnSensor(s, d);
+  function rank(id) {
+    var e = (h.entities || {})[id];
+    return id === own ? 0 : e && e.platform === "mobile_app" ? 2 : 1;
+  }
+  return Object.keys(h.states || {})
+    .filter(function (id) {
+      var e = (h.entities || {})[id];
+      return wallIsPresence(id) && !(e && e.hidden);
+    })
+    .sort(function (a, b) {
+      return rank(a) - rank(b) || entName(a).localeCompare(entName(b));
+    });
+}
+
+/* The motion sensor of the device's own Home Assistant app; "" when it gives none (it is off in the app until it is switched on there). */
+function wallOwnSensor(s, d) {
+  var h = H() || {},
+    dev = wallAppDevice(s.app || (d && d.kind !== "browser" ? wallAppsFor(d)[0] : ""));
+  return (
+    (dev &&
+      Object.keys(h.entities || {}).filter(function (id) {
+        return h.entities[id].device_id === dev.id && !!S(id) && wallIsPresence(id);
+      })[0]) ||
+    ""
+  );
+}
+
+/* A wall device's page: the same for this device and another one (another one's page has its name as its title, no Calibrate and no Preview, and, for an administrator, Remove). While wall mode is
+   on it has what it shows, when, the brightness, and the rest folded away; a row that would do nothing on the device is not there (decisions D-79 and D-83). */
 function wallDevicePage(b, id) {
   var box = mk("div"),
     mine = id === WALLDEV.id;
@@ -358,69 +423,95 @@ function wallDevicePage(b, id) {
     }
     if (!wallActive().length) box.appendChild(hintRow(_T("no_photos_are_set_up_yet_so_the_cloc")));
   }
-  function brightnessRows(s) {
-    box.appendChild(
-      sliderRow({
-        icon: "bright",
-        name: _T("wall_max"),
-        min: 5,
-        max: 100,
-        step: 1,
-        get: function () {
-          return cur().max;
-        },
-        fmt: function (v) {
-          return v + "%";
-        },
-        commit: function (v) {
-          set({ max: Math.round(v) });
-        },
-      })
-    );
-    box.appendChild(toggle("bright", _T("wall_auto"), "auto", _T("wall_auto_sub")));
-    if (!s.auto)
-      box.appendChild(
-        sliderRow({
-          icon: "bright",
-          name: _T("brightness"),
-          min: 1,
-          max: 100,
-          step: 1,
-          get: function () {
-            return cur().level;
-          },
-          fmt: function (v) {
-            return v + "%";
-          },
-          commit: function (v) {
-            set({ level: Math.round(v) });
-          },
-        })
-      );
-    box.appendChild(toggle("bright", _T("wall_button"), "button", _T("wall_button_sub")));
-  }
-  function appRow() {
+  function weatherRow() {
     box.appendChild(
       optRow(
-        _T("wall_app"),
-        [""].concat(wallApps()),
+        _T("weather"),
+        [""].concat(
+          Object.keys((H() || {}).states || {})
+            .filter(function (k) {
+              return k.indexOf("weather.") === 0;
+            })
+            .sort()
+        ),
         function () {
-          return cur().app;
+          return cur().weather;
         },
         function (v) {
-          set(wallAppChoice(v));
+          set({ weather: v });
         },
-        "phone",
+        "bright",
         function (v) {
-          if (!v) return _T("none");
-          var d = wallAppDevice(v);
-          return d ? d.name_by_user || d.name : v.replace(/^mobile_app_/, "");
+          return v ? entName(v) : _T("default");
         }
       )
     );
   }
-  function presenceRows(s) {
-    box.appendChild(toggle("person", _T("wall_presence"), "presence", _T("wall_presence_sub")));
+  function showsRows(s, d) {
+    box.appendChild(sep(_T("wall_sec_shows"), "tv"));
+    box.appendChild(
+      dropRow(
+        _T("wall_screen"),
+        WALL_SCREENS,
+        function () {
+          return cur().screen;
+        },
+        function (v) {
+          set({ screen: v });
+        },
+        "tv",
+        wallScreenName
+      )
+    );
+    /* the photo screens without the forecast show no weather */
+    if (s.screen === "clock" || s.screen === "weather" || s.screen === "photos_clock_forecast") weatherRow();
+    photoRows(s);
+    /* another device's page cannot see whether its dashboard is inside Home Assistant; it nearly always is */
+    if (mine && !wallHost() && !s.full) return;
+    box.appendChild(toggle("expand", _T("wall_full"), "full", _T("wall_full_sub")));
+    if (s.full && d && d.os_hint === "ios") box.appendChild(hintRow(_T("wall_full_ios")));
+  }
+  function whenRows(s, d) {
+    box.appendChild(sep(_T("wall_sec_when"), "clock"));
+    segField(
+      box,
+      _T("wall_start_after"),
+      [
+        ["60", _T("1_min")],
+        ["120", _T("2_min")],
+        ["300", _T("5_min")],
+        ["600", _T("10_min")],
+      ],
+      String(s.idle),
+      function (v) {
+        set({ idle: +v });
+      }
+    );
+    if (d && d.os_hint === "ios") box.appendChild(hintRow(_T("wall_ios_lock")));
+    /* nobody there: never, a sensor of Home Assistant, or this device's camera */
+    var camera = !mine || wallCameraAllowed(),
+      sensors = wallSensors(s, d);
+    box.appendChild(
+      optRow(
+        _T("wall_who"),
+        [""].concat(s.sensor && sensors.indexOf(s.sensor) < 0 ? [s.sensor] : [], sensors, camera || (s.presence && !s.sensor) ? ["camera"] : []),
+        function () {
+          return !cur().presence ? "" : cur().sensor || "camera";
+        },
+        function (v) {
+          set(!v ? { presence: false } : v === "camera" ? { presence: true, sensor: "" } : { presence: true, sensor: v });
+        },
+        "person",
+        function (v) {
+          return !v ? _T("wall_who_never") : v === "camera" ? _T("wall_who_camera") : entName(v);
+        }
+      )
+    );
+    var byCamera = s.presence && !s.sensor;
+    if (mine && !camera && (byCamera || !s.presence)) box.appendChild(hintRow(_T("wall_camera_https")));
+    else if (byCamera && mine && !PRESENCE.available && presenceReasonText(PRESENCE.reason)) box.appendChild(hintRow(presenceReasonText(PRESENCE.reason)));
+    if (!s.sensor && d && d.kind !== "browser" && !wallOwnSensor(s, d)) box.appendChild(hintRow(_T("wall_app_motion")));
+    if (s.sensor && ["on", "off"].indexOf((S(s.sensor) || {}).state) < 0) box.appendChild(hintRow(_T("wall_sensor_gone")));
     if (!s.presence) return;
     /* whole minutes from 1 to 60 on the slider, kept in seconds */
     box.appendChild(
@@ -441,6 +532,9 @@ function wallDevicePage(b, id) {
         },
       })
     );
+    if (byCamera && camera) calibrationRows(s);
+  }
+  function calibrationRows(s) {
     if (mine)
       box.appendChild(
         pill("target", _T("wall_calibrate"), {
@@ -463,7 +557,6 @@ function wallDevicePage(b, id) {
           },
         })
       );
-    if (mine && !PRESENCE.available && presenceReasonText(PRESENCE.reason)) box.appendChild(hintRow(presenceReasonText(PRESENCE.reason)));
     var at = s.calib && s.calib.at ? new Date(s.calib.at) : null;
     box.appendChild(
       hintRow(
@@ -475,16 +568,102 @@ function wallDevicePage(b, id) {
       )
     );
   }
-  function draw() {
-    var d = wallDevice(id),
-      s = cur();
-    /* another device's page is an administrator's; one removed meanwhile has nothing to show */
-    if (!mine && (!ISADMIN || !d)) {
-      box.appendChild(hintRow(_T("wall_device_gone")));
-      return;
-    }
-    if (d)
+  function percentRow(name, min, get, commit) {
+    return sliderRow({
+      icon: "bright",
+      name: name,
+      min: min,
+      max: 100,
+      step: 1,
+      get: get,
+      fmt: function (v) {
+        return v + "%";
+      },
+      commit: commit,
+    });
+  }
+  function brightnessRows(s, d) {
+    box.appendChild(sep(_T("brightness"), "bright"));
+    segField(
+      box,
+      _T(s.auto ? "wall_auto_sub" : "wall_fixed_sub"),
+      [
+        ["auto", _T("wall_auto_short")],
+        ["fixed", _T("wall_fixed_short")],
+      ],
+      s.auto ? "auto" : "fixed",
+      function (v) {
+        set({ auto: v === "auto" });
+      }
+    );
+    if (s.auto)
       box.appendChild(
+        percentRow(
+          _T("wall_max"),
+          5,
+          function () {
+            return cur().max;
+          },
+          function (v) {
+            set({ max: Math.round(v) });
+          }
+        )
+      );
+    else
+      box.appendChild(
+        percentRow(
+          _T("brightness"),
+          1,
+          function () {
+            return Math.min(cur().level, cur().max);
+          },
+          function (v) {
+            /* Maximum is the automatic brightness's: it must not hold a fixed one down */
+            set({ level: Math.round(v), max: Math.max(cur().max, Math.round(v)) });
+          }
+        )
+      );
+    box.appendChild(toggle("moon", _T("dim_at_night"), "dim_night", _T("wall_night_sub")));
+    realRows(s, d);
+  }
+  /* The device's real brightness, which only the Home Assistant app on it can set. A computer has no such app. */
+  function realRows(s, d) {
+    var apps = wallAppsFor(d);
+    if (!s.app && (!apps.length || !d || d.kind === "browser")) return;
+    box.appendChild(
+      pill("phone", _T("wall_real"), {
+        on: function () {
+          return !!cur().app;
+        },
+        sub: function () {
+          return _T(cur().app ? "wall_real_on" : "wall_real_off");
+        },
+        tap: function () {
+          set(wallAppChoice(cur().app ? "" : apps[0]));
+        },
+      })
+    );
+    if (!s.app) return;
+    box.appendChild(
+      optRow(
+        _T("wall_app"),
+        apps.indexOf(s.app) < 0 ? [s.app].concat(apps) : apps,
+        function () {
+          return cur().app;
+        },
+        function (v) {
+          set(wallAppChoice(v));
+        },
+        "phone",
+        wallAppName
+      )
+    );
+    if (s.os === "ios") box.appendChild(hintRow(_T("wall_ios_kiosk")));
+  }
+  function moreRows(d) {
+    var rows = [toggle("eye", _T("wall_protect"), "protect", _T("wall_protect_sub")), toggle("bright", _T("wall_button"), "button", _T("wall_button_sub"))];
+    if (d)
+      rows.push(
         textRow(
           "edit",
           _T("device_name"),
@@ -495,6 +674,36 @@ function wallDevicePage(b, id) {
           40
         )
       );
+    return rows;
+  }
+  function removeRow() {
+    return pill("trash", _T("wall_remove_device"), {
+      tap: function () {
+        confirmDlg(
+          _T("wall_remove_device_q"),
+          function () {
+            Promise.resolve(window.HA.wall.remove(id)).then(
+              function () {
+                backStep();
+              },
+              function () {
+                toast(_T("wall_save_failed"));
+              }
+            );
+          },
+          _T("wg_remove")
+        );
+      },
+    });
+  }
+  function draw() {
+    var d = wallDevice(id),
+      s = cur();
+    /* another device's page is an administrator's; one removed meanwhile has nothing to show */
+    if (!mine && (!ISADMIN || !d)) {
+      box.appendChild(hintRow(_T("wall_device_gone")));
+      return;
+    }
     box.appendChild(
       pill("tv", _T("wall_mode"), {
         on: function () {
@@ -507,64 +716,6 @@ function wallDevicePage(b, id) {
       })
     );
     if (s.on) {
-      segField(
-        box,
-        _T("wall_start_after"),
-        [
-          ["60", _T("1_min")],
-          ["120", _T("2_min")],
-          ["300", _T("5_min")],
-          ["600", _T("10_min")],
-        ],
-        String(s.idle),
-        function (v) {
-          set({ idle: +v });
-        }
-      );
-      box.appendChild(
-        dropRow(
-          _T("wall_screen"),
-          WALL_SCREENS,
-          function () {
-            return cur().screen;
-          },
-          function (v) {
-            set({ screen: v });
-          },
-          "tv",
-          wallScreenName
-        )
-      );
-      photoRows(s);
-      /* the photo screens without the forecast show no weather */
-      if (s.screen === "clock" || s.screen === "weather" || s.screen === "photos_clock_forecast")
-        box.appendChild(
-          optRow(
-            _T("weather"),
-            [""].concat(
-              Object.keys((H() || {}).states || {})
-                .filter(function (k) {
-                  return k.indexOf("weather.") === 0;
-                })
-                .sort()
-            ),
-            function () {
-              return cur().weather;
-            },
-            function (v) {
-              set({ weather: v });
-            },
-            "bright",
-            function (v) {
-              return v ? entName(v) : _T("default");
-            }
-          )
-        );
-      box.appendChild(toggle("eye", _T("wall_protect"), "protect", _T("wall_protect_sub")));
-      brightnessRows(s);
-      appRow();
-      presenceRows(s);
-      box.appendChild(toggle("moon", _T("dim_at_night"), "dim_night", _T("darker_screen_and_clock_while_the_su")));
       if (mine)
         box.appendChild(
           pill("play", _T("preview_wall_mode"), {
@@ -574,28 +725,18 @@ function wallDevicePage(b, id) {
             },
           })
         );
+      showsRows(s, d);
+      whenRows(s, d);
+      brightnessRows(s, d);
     }
-    if (!mine && ISADMIN)
-      box.appendChild(
-        pill("trash", _T("wall_remove_device"), {
-          tap: function () {
-            confirmDlg(
-              _T("wall_remove_device_q"),
-              function () {
-                Promise.resolve(window.HA.wall.remove(id)).then(
-                  function () {
-                    backStep();
-                  },
-                  function () {
-                    toast(_T("wall_save_failed"));
-                  }
-                );
-              },
-              _T("wg_remove")
-            );
-          },
-        })
-      );
+    if (!d || (!s.on && mine)) return;
+    var rows = s.on ? moreRows(d) : [];
+    if (!mine && ISADMIN) rows.push(removeRow());
+    foldBlock(box, "wall:" + id, _T("more"), rows.length, function (body) {
+      rows.forEach(function (r) {
+        body.appendChild(r);
+      });
+    });
   }
   wallPageOpen(box, draw);
 }
@@ -669,6 +810,7 @@ function wallApply() {
   if (!WALL.booted) return;
   var s = wallMine();
   wallSetup(s);
+  wallFullNow();
   if (!s.on) {
     wallStop();
     return;
@@ -677,7 +819,8 @@ function wallApply() {
     WALL.sender = wallSender(function () {
       return Date.now();
     });
-  if (s.presence) {
+  /* the camera is opened only when no sensor was chosen in its place */
+  if (s.presence && !s.sensor) {
     WALL.presence = true;
     WALL.presenceAt = Date.now();
     presenceStart(s, wallPresenceChanged);
@@ -730,9 +873,18 @@ function wallStop() {
 /* Presence for the level: close when presence is off or the camera is not available (never black without a working camera), and close too while
    someone has touched the screen within Turn off after, whatever the camera sees (nobody, or the room when it cannot find their face). */
 function wallPresenceNow(s) {
-  if (!s.presence || !PRESENCE.available) return "close";
+  if (!s.presence) return "close";
   if (Date.now() - WALL.inputAt < s.off_after * 1000) return "close";
-  return PRESENCE.state;
+  if (s.sensor) return wallSensorPresence(s);
+  return PRESENCE.available ? PRESENCE.state : "close";
+}
+
+/* What a motion or presence sensor of Home Assistant says: someone is there while it is on and for Turn off after since it went off, then nobody. One that is gone or says nothing never
+   turns the screen black. How close someone is it cannot tell, so the wall screen does not wait for them to leave, as it does with the camera. */
+function wallSensorPresence(s) {
+  var st = S(s.sensor),
+    since = st && st.state === "off" ? Date.parse(st.last_changed) : NaN;
+  return isFinite(since) && Date.now() - since >= s.off_after * 1000 ? "nobody" : "close";
 }
 
 /* Presence changed: the brightness button's value no longer holds, the level follows, and the wall screen may come now that nobody is close. */
@@ -756,11 +908,25 @@ function wallLoop() {
   }
   var level = wallLevel(s, wallPresenceNow(s), room, night, WALL.manual === null ? undefined : WALL.manual);
   WALL.level = level;
-  wallDarken(wallDarkness(level, !!wallLink(s)), level === 0);
+  wallShade(s);
   var sent = WALL.sender.send(level, s);
   /* the sender forgets a value that failed and sends it again on a later tick */
   if (sent) sent.then(null, function () {});
   if (!WALL.el && !WALL.idle) wallIdleArm();
+}
+
+/* Full screen as this device has it set, the bar at the top in the colour of what is shown: the dashboard's, or black with the wall screen and a black page. */
+function wallFullNow() {
+  var s = wallMine();
+  wallFull(s.on && s.full, WALL.el || WALL.black ? "#000000" : getComputedStyle(document.body).getPropertyValue("--f-bg").trim() || "#000000");
+}
+
+/* The dark layer for the level now: over the wall screen only, never over the dashboard someone is using; black, with nobody there, covers both. */
+function wallShade(s) {
+  if (!s.on || !WALL.sender) return;
+  var black = WALL.level === 0;
+  wallDarken(black ? 1 : WALL.el ? wallDarkness(WALL.level, !!wallLink(s)) : 0, black);
+  wallFullNow();
 }
 
 function wallDarken(opacity, black) {
@@ -847,6 +1013,7 @@ function wallShow() {
     true
   );
   WALL.tick = setInterval(wallTick, 1000);
+  wallShade(s);
 }
 
 /* The brightness button of the light popup, at the bottom right of the wall screen, moving within the corner with screen protection. Its value is the
@@ -917,6 +1084,7 @@ function wallClose() {
   WALL.el.remove();
   WALL.el = WALL.screen = WALL.bri = null;
   WALL.tick = 0;
+  wallShade(wallMine());
 }
 
 /* Back to the dashboard: a tap on the wall screen, a key, or a door call (which also wakes a black screen). Start after counts again from now. */
@@ -950,6 +1118,10 @@ function wallBoot() {
   wallOnChange(function () {
     wallApply();
     wallPagesRedraw();
+  });
+  /* the dashboard is left for another page of Home Assistant: its sidebar comes back */
+  window.addEventListener("pagehide", function () {
+    wallFull(false);
   });
   /* without the list of wall devices this device's wall mode stays off (wallMine's defaults) until it arrives */
   wallDevicesBoot().then(null, function () {});

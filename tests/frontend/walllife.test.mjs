@@ -18,8 +18,8 @@ const settle = async () => {
 
 const ID = "abcdef0123456789abcdef01";
 const DEFAULTS = {
-  on: false, idle: 120, screen: "clock", weather: "", protect: true, auto: true, max: 80, level: 60, button: false,
-  app: "", os: "", light: "", presence: false, off_after: 600, dim_night: true, calib: null,
+  on: false, idle: 120, screen: "clock", weather: "", protect: true, auto: true, max: 80, level: 60, button: false, full: false,
+  app: "", os: "", light: "", presence: false, sensor: "", off_after: 600, dim_night: true, calib: null,
 };
 
 function removeListener(o, type, fn, opt) {
@@ -128,7 +128,7 @@ class El {
 
 /* app/wall.js and the files it stands on, on a pretend page: this device (registered or not) in a pretend integration, a pretend Home Assistant app,
    pretend presence and a pretend clock that the test moves on. */
-function page({ settings = null, others = [], prefs = {}, states = {}, presence = { state: "room", available: false, luma: null, reason: "off" }, realBri = false } = {}) {
+function page({ settings = null, others = [], prefs = {}, states = {}, presence = { state: "room", available: false, luma: null, reason: "off" }, realBri = false, host = null } = {}) {
   const clock = { t: Date.parse("2030-01-10T12:00:00") };
   const timers = [];
   let seq = 0;
@@ -208,6 +208,7 @@ function page({ settings = null, others = [], prefs = {}, states = {}, presence 
       removeListener(this, type, fn, opt);
     },
   };
+  win.parent = host || win;
   const body = new El("body");
   const doc = { body, listeners: [], activeElement: null, addEventListener: win.addEventListener, removeEventListener: win.removeEventListener, createElement: (t) => new El(t) };
   body.parentNode = null;
@@ -267,6 +268,7 @@ function page({ settings = null, others = [], prefs = {}, states = {}, presence 
       return e;
     },
     svg: () => "",
+    getComputedStyle: () => ({ getPropertyValue: () => " #0d0f13" }),
     capturePointer: () => {},
     /* the weather words the clock screen's line uses */
     wxNum: (v) => (typeof v === "number" ? v : null),
@@ -283,7 +285,7 @@ function page({ settings = null, others = [], prefs = {}, states = {}, presence 
     return e;
   };
   vm.createContext(sandbox);
-  for (const f of ["walldevices.js", "wallbright.js", "wallscreens.js", "wall.js"]) vm.runInContext(read(f), sandbox, { filename: f });
+  for (const f of ["walldevices.js", "wallbright.js", "wallscreens.js", "wallfull.js", "wall.js"]) vm.runInContext(read(f), sandbox, { filename: f });
   if (realBri) vm.runInContext(BRI_CONTROL, sandbox, { filename: "lightpanel.js" });
 
   /* an event through the window, the document and the element's ancestors (capture, then bubble), as the browser sends it */
@@ -459,11 +461,53 @@ test("the loop sends the level for presence and the room's light; the button's v
   assert.equal(p.brightness().at(-1), expect("close"));
 });
 
-test("without an app link the page darkening does all the dimming", async () => {
-  const p = page({ settings: { on: true, idle: 600, auto: false, level: 40, max: 80 } });
+test("without an app link the dark layer does all the dimming, over the wall screen only, never over the dashboard someone uses", async () => {
+  const p = page({ settings: { on: true, idle: 60, auto: false, level: 40, max: 80 } });
   await p.boot();
+  p.advance(10000);
   assert.equal(p.brightness().length, 0, "no app link: nothing sent");
-  assert.equal(Number(dark(p).style.opacity).toFixed(3), (0.85 * (1 - 0.4)).toFixed(3));
+  assert.equal(dark(p).style.opacity, "0", "the dashboard is in use");
+  p.advance(51000);
+  assert.ok(wall(p));
+  assert.equal(Number(dark(p).style.opacity).toFixed(3), (0.85 * (1 - 0.4)).toFixed(3), "at once with the wall screen");
+  p.tap(wall(p));
+  assert.equal(wall(p), null);
+  assert.equal(dark(p).style.opacity, "0", "and gone with it");
+});
+
+test("a motion sensor in place of the camera: black once nobody was there for Turn off after, awake again with motion, and the camera stays closed", async () => {
+  const at = Date.parse("2030-01-10T12:00:00");
+  const states = { "binary_sensor.hall": { state: "on", last_changed: new Date(at).toISOString(), attributes: { device_class: "motion" } } };
+  const p = page({ settings: { on: true, idle: 60, presence: true, sensor: "binary_sensor.hall", off_after: 300 }, states });
+  await p.boot();
+  assert.equal(p.log.presenceStarts, 0, "no camera is opened");
+  p.advance(61000);
+  assert.ok(wall(p), "motion does not keep the wall screen away: a sensor cannot tell how close someone is");
+  p.advance(600000);
+  assert.ok(!dark(p).cls.has("black"), "motion all along");
+  const say = (state) => (states["binary_sensor.hall"] = { state, last_changed: new Date(p.clock.t).toISOString(), attributes: {} });
+  say("off");
+  p.advance(290000);
+  assert.ok(!dark(p).cls.has("black"));
+  p.advance(14000);
+  assert.ok(dark(p).cls.has("black"), "300 s after the last motion");
+  say("on");
+  p.advance(2000);
+  assert.ok(!dark(p).cls.has("black"), "motion wakes it");
+  say("off");
+  p.advance(310000);
+  assert.ok(dark(p).cls.has("black"));
+  p.fire(dark(p), "pointerdown");
+  assert.ok(!dark(p).cls.has("black"), "so does a touch");
+});
+
+test("a sensor that is gone or says nothing never turns the screen black", async () => {
+  for (const state of [undefined, { state: "unavailable", last_changed: "2030-01-01T00:00:00Z", attributes: {} }, { state: "off", attributes: {} }]) {
+    const p = page({ settings: { on: true, idle: 60, presence: true, sensor: "binary_sensor.hall", off_after: 60 }, states: state ? { "binary_sensor.hall": state } : {} });
+    await p.boot();
+    p.advance(3600000);
+    assert.ok(!dark(p).cls.has("black"), JSON.stringify(state));
+  }
 });
 
 test("switching wall mode off undoes Android's own settings, stops presence and takes everything away; a door call closes the wall screen", async () => {
@@ -742,4 +786,77 @@ test("a door call or a redraw while the wall's slider is open leaves nothing beh
   p.advance(1000);
   p.tap(p.pageButton);
   assert.equal(p.pageClicks(), before + 4);
+});
+
+/* Home Assistant's page around the dashboard: its element, its theme colour, its sidebar switch and, in its app, the messages to the app. */
+function homeAssistant({ kiosk = false, app = true } = {}) {
+  const props = { "--app-theme-color": "#03a9f4" };
+  const meta = { content: "#03a9f4", getAttribute: () => meta.content, setAttribute: (k, v) => (meta.content = v) };
+  const root = { hass: { kioskMode: kiosk, auth: app ? { external: { fireMessage: (m) => log.push(m.type) } } : {} } };
+  const log = [];
+  const style = { getPropertyValue: (k) => props[k] || "", setProperty: (k, v) => (props[k] = v), removeProperty: (k) => delete props[k] };
+  return {
+    log, props, meta, root,
+    document: { documentElement: { style }, querySelector: (q) => (q === "home-assistant" ? root : meta) },
+    CustomEvent: class { constructor(type, o) { this.type = type; this.detail = o.detail; } },
+    dispatchEvent(ev) {
+      assert.equal(ev.type, "hass-kiosk-mode");
+      root.hass = { ...root.hass, kioskMode: ev.detail.enable };
+      log.push("sidebar " + (ev.detail.enable ? "hidden" : "back"));
+    },
+  };
+}
+
+test("full screen hides Home Assistant's sidebar and colours the bar at the top, black with the wall screen, and puts both back", async () => {
+  const host = homeAssistant();
+  const p = page({ settings: { on: true, idle: 60, full: true }, host });
+  await p.boot();
+  assert.deepEqual(host.log, ["sidebar hidden", "theme-update"]);
+  assert.equal(host.props["--app-theme-color"], "#0d0f13");
+  p.advance(30000);
+  assert.equal(host.log.length, 2, "only a change says something");
+  p.advance(31000);
+  assert.ok(wall(p));
+  assert.equal(host.props["--app-theme-color"], "#000000");
+  assert.equal(host.meta.content, "#000000");
+  p.tap(wall(p));
+  assert.equal(host.props["--app-theme-color"], "#0d0f13");
+  host.props["--app-theme-color"] = "#ff0000"; // another theme was chosen meanwhile
+  p.advance(2000);
+  assert.equal(host.props["--app-theme-color"], "#0d0f13");
+  p.store.devices[0].settings.full = false;
+  p.push();
+  assert.equal(host.root.hass.kioskMode, false);
+  assert.equal(host.props["--app-theme-color"], "#ff0000", "the theme's own colour as it is now");
+  assert.equal(host.meta.content, "#03a9f4");
+});
+
+test("the sidebar comes back when wall mode is switched off or the dashboard is left, and one that was hidden before stays hidden", async () => {
+  for (const leave of [(p) => { p.store.devices[0].settings.on = false; p.push(); }, (p) => p.sandbox.window.listeners.filter((l) => l.type === "pagehide").forEach((l) => l.fn({}))]) {
+    const host = homeAssistant({ app: false });
+    const p = page({ settings: { on: true, full: true }, host });
+    await p.boot();
+    assert.equal(host.root.hass.kioskMode, true);
+    leave(p);
+    assert.equal(host.root.hass.kioskMode, false);
+    assert.equal(host.props["--app-theme-color"], "#03a9f4");
+  }
+  const mine = homeAssistant({ kiosk: true });
+  const q = page({ settings: { on: true, full: true }, host: mine });
+  await q.boot();
+  q.store.devices[0].settings.full = false;
+  q.push();
+  assert.equal(mine.root.hass.kioskMode, true, "the app's own kiosk mode had hidden it");
+});
+
+test("without full screen, or outside Home Assistant, nothing around the dashboard is touched", async () => {
+  const host = homeAssistant();
+  const p = page({ settings: { on: true, idle: 60 }, host });
+  await p.boot();
+  p.advance(120000);
+  assert.deepEqual(host.log, []);
+  const alone = page({ settings: { on: true, idle: 60, full: true } });
+  await alone.boot();
+  alone.advance(61000);
+  assert.ok(wall(alone));
 });

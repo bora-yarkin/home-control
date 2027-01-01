@@ -35,6 +35,7 @@ MAX_DEVICES = 50
 _DEVICE_ID = re.compile(r"^[a-z0-9]{16,40}$")
 _NOTIFY = re.compile(r"^mobile_app_[a-z0-9_]{1,64}$")
 _SENSOR = re.compile(r"^sensor\.[a-z0-9_]{1,128}$")
+_BINARY = re.compile(r"^binary_sensor\.[a-z0-9_]{1,128}\Z")
 _WEATHER = re.compile(r"^weather\.[a-z0-9_]{1,128}$")
 KINDS = ("tablet", "phone", "browser")
 OS_HINTS = ("android", "ios", "other")
@@ -50,15 +51,17 @@ DEFAULTS: dict[str, Any] = {
     "max": 80,
     "level": 60,
     "button": False,
+    "full": False,
     "app": "",
     "os": "",
     "light": "",
     "presence": False,
+    "sensor": "",
     "off_after": 600,
     "dim_night": True,
     "calib": None,
 }
-_BOOLS = ("on", "protect", "auto", "button", "presence", "dim_night")
+_BOOLS = ("on", "protect", "auto", "button", "full", "presence", "dim_night")
 _CHOICES: dict[str, tuple[Any, ...]] = {
     "idle": (60, 120, 300, 600),
     "screen": SCREENS,
@@ -66,7 +69,7 @@ _CHOICES: dict[str, tuple[Any, ...]] = {
 }
 _RANGES = {"max": (5, 100), "level": (1, 100)}
 _MINUTES = {"off_after": (1, 60)}  # whole minutes from low to high, kept in seconds
-_PATTERNS = {"app": _NOTIFY, "light": _SENSOR, "weather": _WEATHER}
+_PATTERNS = {"app": _NOTIFY, "light": _SENSOR, "sensor": _BINARY, "weather": _WEATHER}
 
 
 def _is_int(value: Any) -> bool:

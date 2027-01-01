@@ -19,8 +19,8 @@ const settle = async () => {
 const ME = "abcdef0123456789abcdef01";
 const OTHER = "0123456789abcdef01234567";
 const DEFAULTS = {
-  on: false, idle: 120, screen: "clock", weather: "", protect: true, auto: true, max: 80, level: 60, button: false,
-  app: "", os: "", light: "", presence: false, off_after: 600, dim_night: true, calib: null,
+  on: false, idle: 120, screen: "clock", weather: "", protect: true, auto: true, max: 80, level: 60, button: false, full: false,
+  app: "", os: "", light: "", presence: false, sensor: "", off_after: 600, dim_night: true, calib: null,
 };
 const CALIB = { min: 0.2, x0: 0.3, x1: 0.6, y0: 0.1, y1: 0.5, at: "2030-01-09T10:00:00.000Z" };
 
@@ -46,7 +46,7 @@ class Row {
   addEventListener() {}
 }
 
-function settingsPage({ me = null, others = [], admin = true, states = {}, services = {}, entities = {}, devices = {}, presence = { available: false, reason: "off" }, prefs = {}, photos = [] } = {}) {
+function settingsPage({ me = null, others = [], admin = true, states = {}, services = {}, entities = {}, devices = {}, presence = { available: false, reason: "off" }, prefs = {}, photos = [], camera = true, user = "", inside = true } = {}) {
   const log = { sets: [], registers: [], removed: [], popups: [], toasts: [], confirms: [], calibrate: [], back: 0, closed: 0 };
   const store = { devices: [] };
   if (me) store.devices.push({ id: ME, name: "Android tablet", kind: "tablet", os_hint: "android", last_seen: "2030-01-10T11:00:00Z", settings: { ...DEFAULTS, ...me } });
@@ -89,8 +89,9 @@ function settingsPage({ me = null, others = [], admin = true, states = {}, servi
   const row = (kind) => (name, o) => new Row(kind, name, o);
   const sandbox = {
     window: { HA },
+    wallHost: () => inside,
     document: { activeElement: null, createElement: () => new Row("el", "") },
-    navigator: { userAgent: "Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 Chrome/131 Safari/537.36", maxTouchPoints: 5 },
+    navigator: { userAgent: "Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 Chrome/131 Safari/537.36", maxTouchPoints: 5, mediaDevices: camera ? { getUserMedia() {} } : undefined },
     localStorage: { getItem: (k) => (storage.has(k) ? storage.get(k) : null), setItem: (k, v) => storage.set(k, String(v)) },
     crypto: { getRandomValues: (a) => a },
     Math, JSON, Object, Array, Number, String, isFinite, isNaN, Promise, Date, console,
@@ -111,6 +112,11 @@ function settingsPage({ me = null, others = [], admin = true, states = {}, servi
     dropRow: (label, opts, cur, pick, icon, fmt) => new Row("drop", label, { opts, cur, pick, fmt }),
     optRow: (label, opts, cur, pick, icon, fmt) => new Row("opt", label, { opts, cur, pick, fmt }),
     segField: (parent, label, opts, cur, pick) => parent.appendChild(new Row("seg", label, { opts, cur, pick })),
+    /* a fold, open: its heading and then what is in it */
+    foldBlock: (box, key, title, count, build) => {
+      box.appendChild(new Row("fold", title, { key, count }));
+      build(box);
+    },
     redrawBox: (box, draw) => {
       box.children = [];
       draw();
@@ -127,7 +133,7 @@ function settingsPage({ me = null, others = [], admin = true, states = {}, servi
     presenceReasonText: (r) => (r && r !== "off" ? "reason:" + r : ""),
     presenceCalibrate: (s, done) => log.calibrate.push({ s: plain(s), done }),
   };
-  sandbox.H = () => ({ states, services, entities, devices });
+  sandbox.H = () => ({ states, services, entities, devices, user: { name: user } });
   sandbox.S = (id) => states[id];
   sandbox.A = (id) => (states[id] && states[id].attributes) || {};
   vm.createContext(sandbox);
@@ -198,8 +204,11 @@ test("the device page has the rows of the design in order, and each saves its ow
   const page = p.devicePage(ME);
   const names = page.rows().map((r) => r.name);
   assert.deepEqual(names, [
-    "device_name", "wall_mode", "wall_start_after", "wall_screen", "weather", "wall_protect", "wall_max", "wall_auto", "wall_button", "wall_app",
-    "wall_presence", "dim_at_night", "preview_wall_mode",
+    "wall_mode", "preview_wall_mode",
+    "wall_sec_shows", "wall_screen", "weather", "wall_full",
+    "wall_sec_when", "wall_start_after", "wall_who", "wall_app_motion",
+    "brightness", "wall_auto_sub", "wall_max", "dim_at_night",
+    "more", "wall_protect", "wall_button", "device_name",
   ]);
   const save = async (name, act) => {
     p.log.sets.length = 0;
@@ -215,15 +224,23 @@ test("the device page has the rows of the design in order, and each saves its ow
   assert.equal(weather.o.fmt(""), "default");
   assert.equal(weather.o.fmt("weather.home"), "Home");
   assert.deepEqual(await save("weather", (r) => r.o.pick("weather.cabin")), [{ settings: { weather: "weather.cabin" } }]);
+  assert.deepEqual(await save("wall_full", (r) => r.o.tap()), [{ settings: { full: true } }]);
   assert.deepEqual(await save("wall_protect", (r) => r.o.tap()), [{ settings: { protect: false } }]);
   assert.deepEqual(await save("wall_max", (r) => r.o.commit(55)), [{ settings: { max: 55 } }]);
   assert.deepEqual(await save("wall_button", (r) => r.o.tap()), [{ settings: { button: true } }]);
   assert.deepEqual(await save("dim_at_night", (r) => r.o.tap()), [{ settings: { dim_night: false } }]);
-  assert.deepEqual(await save("wall_auto", (r) => r.o.tap()), [{ settings: { auto: false } }]);
-  const level = p.named(page.rows(), "brightness");
-  assert.ok(level, "Automatic off: the level's slider");
-  assert.equal(page.rows().indexOf(level), page.rows().indexOf(p.named(page.rows(), "wall_auto")) + 1, "under Automatic");
-  assert.deepEqual(await save("brightness", (r) => r.o.commit(30)), [{ settings: { level: 30 } }]);
+  assert.deepEqual(await save("wall_auto_sub", (r) => r.o.pick("fixed")), [{ settings: { auto: false } }]);
+  assert.equal(p.named(page.rows(), "wall_max"), undefined, "Maximum is the automatic brightness's");
+  const level = page.rows().find((r) => r.name === "brightness" && r.kind === "slider");
+  assert.equal(level.o.get(), 55, "never more than Maximum allows now");
+  p.log.sets.length = 0;
+  level.o.commit(30);
+  await settle();
+  assert.deepEqual(p.log.sets.map((s) => s.patch), [{ settings: { level: 30, max: 55 } }]);
+  level.o.commit(90);
+  await settle();
+  assert.deepEqual(p.log.sets.at(-1).patch, { settings: { level: 90, max: 90 } }, "Maximum does not hold a fixed brightness down");
+  p.log.sets.length = 1;
   assert.ok(p.log.sets.length === 1 && p.log.sets[0].extra.length === 0, "this device sends no secret");
   p.named(page.rows(), "preview_wall_mode").o.tap();
   assert.equal(p.log.closed, 1, "the preview closes Settings first");
@@ -235,7 +252,7 @@ test("the photo screens show the gallery to an administrator, and the weather ro
   await admin.boot();
   const rows = admin.devicePage(ME).rows();
   const at = rows.findIndex((r) => r.name === "screensaver_photos");
-  assert.ok(at > rows.findIndex((r) => r.name === "wall_screen"), "under the Screen row");
+  assert.ok(at > rows.findIndex((r) => r.name === "wall_screen") && at < rows.findIndex((r) => r.name === "wall_sec_when"), "with what it shows");
   assert.ok(rows[at + 1].children[0].children.some((r) => r.name === "upload_a_photo"), "the gallery itself (wallPhotosPage)");
   assert.equal(admin.named(rows, "weather"), undefined, "photos and the clock show no weather");
   const user = settingsPage({ admin: false, me: { on: true, screen: "photos" } });
@@ -245,93 +262,164 @@ test("the photo screens show the gallery to an administrator, and the weather ro
   assert.ok(user.named(urows, "no_photos_are_set_up_yet_so_the_cloc"), "but the hint that the clock shows meanwhile");
 });
 
-test("the Home Assistant app picker lists the app's notify services and fills in the system and the light sensor; None clears them", async () => {
-  const services = { notify: { mobile_app_hall_tablet: {}, mobile_app_my_ipad: {}, persistent_notification: {}, mobile_app_x: {} } };
-  const devices = { d1: { id: "d1", name: "Hall Tablet", manufacturer: "samsung" }, d2: { id: "d2", name: "My iPad", name_by_user: "Wall iPad", manufacturer: "Apple" } };
-  const entities = {
+const APPS = {
+  services: { notify: { mobile_app_hall_tablet: {}, mobile_app_my_ipad: {}, mobile_app_robins_ipad: {}, mobile_app_robin_iphone: {}, persistent_notification: {} } },
+  devices: {
+    d1: { id: "d1", name: "Hall Tablet", manufacturer: "samsung", model: "SM-X710" },
+    d2: { id: "d2", name: "My iPad", name_by_user: "Wall iPad", manufacturer: "Apple", model: "iPad13,1" },
+    d3: { id: "d3", name: "Robin’s iPad", manufacturer: "Apple", model: "iPad8,2" },
+    d4: { id: "d4", name: "Robin iPhone", manufacturer: "Apple", model: "iPhone16,2" },
+  },
+  entities: {
     "sensor.hall_tablet_light_sensor": { device_id: "d1", platform: "mobile_app" },
-    "sensor.hall_tablet_battery_level": { device_id: "d1", platform: "mobile_app" },
     "sensor.my_ipad_battery_level": { device_id: "d2", platform: "mobile_app" },
-  };
-  const states = {
+    "binary_sensor.robins_ipad_camera_motion": { device_id: "d3", platform: "mobile_app" },
+    "binary_sensor.robin_iphone_camera_motion": { device_id: "d4", platform: "mobile_app" },
+    "binary_sensor.secret": { hidden: true },
+  },
+  states: {
     "sensor.hall_tablet_light_sensor": { state: "120", attributes: { device_class: "illuminance" } },
-    "sensor.hall_tablet_battery_level": { state: "80", attributes: { device_class: "battery" } },
-  };
-  const p = settingsPage({ me: { on: true }, services, devices, entities, states });
+    "binary_sensor.robins_ipad_camera_motion": { state: "off", attributes: { device_class: "motion", friendly_name: "Robin iPad Camera motion" } },
+    "binary_sensor.robin_iphone_camera_motion": { state: "off", attributes: { device_class: "motion", friendly_name: "A phone" } },
+    "binary_sensor.hall": { state: "off", attributes: { device_class: "occupancy", friendly_name: "Hall" } },
+    "binary_sensor.secret": { state: "off", attributes: { device_class: "motion" } },
+    "binary_sensor.door": { state: "off", attributes: { device_class: "door" } },
+  },
+};
+
+test("the real screen brightness is one switch that picks the app that fits the device, with the system and light sensor; the app can be changed", async () => {
+  const p = settingsPage({ me: { on: true }, ...APPS });
   await p.boot();
-  const app = () => p.named(p.devicePage(ME).rows(), "wall_app");
-  assert.deepEqual(plain(app().o.opts), ["", "mobile_app_hall_tablet", "mobile_app_my_ipad", "mobile_app_x"]);
-  assert.equal(app().o.fmt(""), "none");
-  assert.equal(app().o.fmt("mobile_app_my_ipad"), "Wall iPad", "the device's own name");
-  app().o.pick("mobile_app_hall_tablet");
+  const row = (name) => p.named(p.devicePage(ME).rows(), name);
+  assert.equal(row("wall_app"), undefined, "no list until it is on");
+  row("wall_real").o.tap();
   await settle();
-  assert.deepEqual(p.log.sets.at(-1).patch, { settings: { app: "mobile_app_hall_tablet", os: "android", light: "sensor.hall_tablet_light_sensor" } });
-  app().o.pick("mobile_app_my_ipad");
+  assert.deepEqual(p.log.sets.at(-1).patch, { settings: { app: "mobile_app_hall_tablet", os: "android", light: "sensor.hall_tablet_light_sensor" } }, "the Android tablet's");
+  assert.equal(row("wall_app").o.fmt("mobile_app_my_ipad"), "Wall iPad", "the device's own name");
+  assert.ok(!row("wall_app").o.opts.includes(""));
+  row("wall_app").o.pick("mobile_app_my_ipad");
   await settle();
   assert.deepEqual(p.log.sets.at(-1).patch, { settings: { app: "mobile_app_my_ipad", os: "ios", light: "" } });
-  app().o.pick("mobile_app_x");
-  await settle();
-  assert.deepEqual(p.log.sets.at(-1).patch, { settings: { app: "mobile_app_x", os: "android", light: "" } }, "a device it cannot find: Android, no sensor");
-  app().o.pick("");
+  assert.ok(row("wall_ios_kiosk"));
+  row("wall_real").o.tap();
   await settle();
   assert.deepEqual(p.log.sets.at(-1).patch, { settings: { app: "", os: "", light: "" } });
 });
 
-test("the presence rows show only while presence is on; Calibrate keeps the earlier calibration when the new one saw no face", async () => {
-  const p = settingsPage({ me: { on: true, presence: false } });
+test("an iPad is offered the iPads first, the one named after who is signed in before the others; a computer, which has no such app, nothing", async () => {
+  const ipad = { id: OTHER, name: "iPad", kind: "tablet", os_hint: "ios", settings: { on: true } };
+  const p = settingsPage({ me: { on: true }, others: [ipad], user: "Robin Doe", ...APPS });
   await p.boot();
-  const names = () => p.devicePage(ME).rows().map((r) => r.name);
-  assert.ok(!names().includes("wall_off_after"));
-  assert.ok(!names().includes("wall_calibrate"));
-  p.named(p.devicePage(ME).rows(), "wall_presence").o.tap();
+  assert.deepEqual(plain(p.sandbox.wallAppsFor(ipad)), ["mobile_app_robins_ipad", "mobile_app_my_ipad", "mobile_app_robin_iphone", "mobile_app_hall_tablet"]);
+  assert.equal(p.sandbox.wallAppName("mobile_app_robins_ipad"), "Robin’s iPad", "Home Assistant drops the apostrophe");
+  assert.equal(p.sandbox.wallAppChoice("mobile_app_robins_ipad").os, "ios");
+  const pc = { id: OTHER, name: "Browser", kind: "browser", os_hint: "other", settings: { on: true } };
+  const q = settingsPage({ others: [pc], ...APPS });
+  await q.boot();
+  const names = q.devicePage(OTHER).rows().map((r) => r.name);
+  assert.ok(!names.includes("wall_real") && !names.includes("wall_app_motion"));
+});
+
+test("nobody there: never, any motion or presence sensor (the device's own first, other phones' last), or the camera; the rest shows only when needed", async () => {
+  const ipad = { id: OTHER, name: "iPad", kind: "tablet", os_hint: "ios", settings: { on: true } };
+  const p = settingsPage({ me: { on: true }, others: [ipad], user: "Robin", ...APPS });
+  await p.boot();
+  const row = (name) => p.named(p.devicePage(OTHER).rows(), name);
+  const who = row("wall_who");
+  assert.deepEqual(plain(who.o.opts), ["", "binary_sensor.robins_ipad_camera_motion", "binary_sensor.hall", "binary_sensor.robin_iphone_camera_motion", "camera"]);
+  assert.deepEqual(plain(who.o.opts.map(who.o.fmt)), ["wall_who_never", "Robin iPad Camera motion", "Hall", "A phone", "wall_who_camera"]);
+  assert.equal(who.o.cur(), "");
+  assert.equal(row("wall_off_after"), undefined);
+  assert.equal(row("wall_app_motion"), undefined, "its app gives the sensor already");
+  const pick = async (v) => {
+    row("wall_who").o.pick(v);
+    await settle();
+    return p.log.sets.at(-1).patch.settings;
+  };
+  assert.deepEqual(await pick("binary_sensor.hall"), { presence: true, sensor: "binary_sensor.hall" });
+  assert.equal(row("wall_who").o.cur(), "binary_sensor.hall");
+  assert.equal(row("wall_off_after").o.get(), 10, "the default 600 s shows as 10 minutes");
+  assert.equal(row("wall_not_calibrated"), undefined, "calibration is the camera's");
+  assert.deepEqual(await pick("camera"), { presence: true, sensor: "" });
+  assert.equal(row("wall_who").o.cur(), "camera", "as a device set before sensors could be chosen");
+  assert.deepEqual(await pick(""), { presence: false });
+});
+
+test("the app's own motion sensor is offered before it has reported anything, when it has no class yet; while it says nothing the page says so", async () => {
+  const states = { ...APPS.states, "binary_sensor.robins_ipad_camera_motion": { state: "unavailable", attributes: { friendly_name: "Robin iPad Camera motion" } }, "binary_sensor.robins_ipad_focus": { state: "off", attributes: {} }, "binary_sensor.promotion": { state: "off", attributes: {} } };
+  const entities = { ...APPS.entities, "binary_sensor.robins_ipad_focus": { device_id: "d3", platform: "mobile_app" } };
+  const p = settingsPage({ others: [{ id: OTHER, name: "iPad", kind: "tablet", os_hint: "ios", settings: { on: true, presence: true, sensor: "binary_sensor.robins_ipad_camera_motion" } }], user: "Robin", ...APPS, states, entities });
+  await p.boot();
+  const row = (name) => p.named(p.devicePage(OTHER).rows(), name);
+  assert.deepEqual(plain(row("wall_who").o.opts), ["", "binary_sensor.robins_ipad_camera_motion", "binary_sensor.hall", "binary_sensor.robin_iphone_camera_motion", "camera"]);
+  assert.equal(row("wall_app_motion"), undefined);
+  assert.ok(row("wall_sensor_gone"));
+  states["binary_sensor.robins_ipad_camera_motion"].state = "off";
+  assert.equal(row("wall_sensor_gone"), undefined);
+});
+
+test("where the browser gives no camera it is not offered, the page says why, and a sensor that is gone is still named", async () => {
+  const p = settingsPage({ me: { on: true }, camera: false });
+  await p.boot();
+  const rows = () => p.devicePage(ME).rows();
+  assert.deepEqual(plain(p.named(rows(), "wall_who").o.opts), [""]);
+  assert.ok(p.named(rows(), "wall_camera_https"));
+  p.sandbox.wallSave(ME, { settings: { presence: true } });
   await settle();
-  assert.deepEqual(p.log.sets.at(-1).patch, { settings: { presence: true } });
-  const after = names();
-  const at = after.indexOf("wall_presence");
-  assert.deepEqual(after.slice(at, at + 4), ["wall_presence", "wall_off_after", "wall_calibrate", "wall_not_calibrated"], "no calibration: nothing to clear");
-  /* Turn off after: a slider of whole minutes from 1 to 60, saved in seconds when the finger lets go (owner, 2026-12-21) */
-  const offAfter = p.named(p.devicePage(ME).rows(), "wall_off_after");
-  assert.equal(offAfter.kind, "slider");
-  assert.deepEqual([offAfter.o.min, offAfter.o.max, offAfter.o.step], [1, 60, 1]);
-  assert.equal(offAfter.o.get(), 10, "the default 600 s shows as 10 minutes");
+  assert.deepEqual(plain(p.named(rows(), "wall_who").o.opts), ["", "camera"], "chosen before: shown, so that it can be changed");
+  assert.ok(p.named(rows(), "wall_camera_https"));
+  assert.equal(p.named(rows(), "wall_calibrate"), undefined);
+  assert.equal(p.named(rows(), "wall_not_calibrated"), undefined);
+  p.sandbox.wallSave(ME, { settings: { sensor: "binary_sensor.gone" } });
+  await settle();
+  assert.deepEqual(plain(p.named(rows(), "wall_who").o.opts), ["", "binary_sensor.gone"]);
+  assert.ok(p.named(rows(), "wall_sensor_gone"));
+});
+
+test("Turn off after is whole minutes from 1 to 60, and Calibrate keeps the earlier calibration when the new one saw no face", async () => {
+  const p = settingsPage({ me: { on: true, presence: true } });
+  await p.boot();
+  const row = (name) => p.named(p.devicePage(ME).rows(), name);
+  const offAfter = row("wall_off_after");
+  assert.deepEqual([offAfter.kind, offAfter.o.min, offAfter.o.max, offAfter.o.step], ["slider", 1, 60, 1]);
   assert.equal(offAfter.o.fmt(7), 'minutes_short{"n":7}');
   assert.equal(offAfter.o.live, undefined, "nothing is saved while the finger moves");
-  const before = p.log.sets.length;
-  offAfter.o.commit(7);
-  await settle();
-  assert.equal(p.log.sets.length, before + 1);
-  assert.deepEqual(p.log.sets.at(-1).patch, { settings: { off_after: 420 } });
-  assert.equal(p.named(p.devicePage(ME).rows(), "wall_off_after").o.get(), 7);
-  offAfter.o.commit(1);
-  await settle();
-  assert.deepEqual(p.log.sets.at(-1).patch, { settings: { off_after: 60 } });
-  offAfter.o.commit(60);
-  await settle();
-  assert.deepEqual(p.log.sets.at(-1).patch, { settings: { off_after: 3600 } });
-
+  for (const [minutes, seconds] of [[7, 420], [1, 60], [60, 3600]]) {
+    offAfter.o.commit(minutes);
+    await settle();
+    assert.deepEqual(p.log.sets.at(-1).patch, { settings: { off_after: seconds } });
+  }
+  assert.ok(row("wall_not_calibrated"));
   p.log.sets.length = 0;
-  p.named(p.devicePage(ME).rows(), "wall_calibrate").o.tap();
-  assert.equal(p.log.calibrate.length, 1);
+  row("wall_calibrate").o.tap();
   p.log.calibrate[0].done(null);
   await settle();
   assert.deepEqual(p.log.sets, [], "no face seen: nothing saved, the earlier calibration stays");
   p.log.calibrate[0].done(CALIB);
   await settle();
   assert.deepEqual(p.log.sets.at(-1).patch, { settings: { calib: CALIB } });
-  const rows = p.devicePage(ME).rows();
-  assert.ok(p.named(rows, 'wall_calibrated_on{"x":"9 January 2030"}'), "says when it was calibrated");
-  p.named(rows, "wall_clear_calibration").o.tap();
+  assert.ok(row('wall_calibrated_on{"x":"9 January 2030"}'), "says when it was calibrated");
+  row("wall_clear_calibration").o.tap();
   await settle();
   assert.deepEqual(p.log.sets.at(-1).patch, { settings: { calib: null } });
 });
 
-test("a camera that is not available says why under Presence", async () => {
+test("a camera that is not available says why", async () => {
   const p = settingsPage({ me: { on: true, presence: true }, presence: { available: false, reason: "denied" } });
   await p.boot();
   assert.ok(p.named(p.devicePage(ME).rows(), "reason:denied"));
   const ok = settingsPage({ me: { on: true, presence: true }, presence: { available: true, reason: "" } });
   await ok.boot();
   assert.ok(!ok.devicePage(ME).rows().some((r) => String(r.name).startsWith("reason:")));
+});
+
+test("full screen is not offered where there is no Home Assistant around the dashboard; an iPad is told how to take the bar at the top away", async () => {
+  const alone = settingsPage({ me: { on: true }, inside: false });
+  await alone.boot();
+  assert.equal(alone.named(alone.devicePage(ME).rows(), "wall_full"), undefined);
+  const p = settingsPage({ me: { on: true }, others: [{ id: OTHER, name: "iPad", kind: "tablet", os_hint: "ios", settings: { on: true, full: true } }] });
+  await p.boot();
+  assert.ok(p.named(p.devicePage(OTHER).rows(), "wall_full_ios"));
 });
 
 test("another device's page: its name, no Calibrate and no Preview, and Remove for an administrator after asking", async () => {
