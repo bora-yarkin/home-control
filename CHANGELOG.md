@@ -4,10 +4,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+## [0.60.0] - 2027-01-02
+
 ### Added
 
 - Wall mode: the screen can go black when nobody is there by **any motion, occupancy or presence sensor** of Home Assistant, not only by the device's own camera. The Home Assistant app's *Camera motion* sensor works also where the browser gives no camera, as on a page without https; it comes first in the list on its own device.
-
 - **Open the sidebar** at the top of the settings popup, for administrators and everyone else, where Home Assistant's sidebar is out of sight: on a phone, where a slide from the edge does not reach it, and in full screen.
 - Wall mode: **Full screen**, for each device. Home Assistant's sidebar goes away on the dashboard and the wall screen alike, and the bar at the top takes the dashboard's colour, black with the wall screen. Both come back when it is switched off or the dashboard is left. In the Home Assistant app, *Hide status bar* in its Kiosk mode takes that bar away too.
 
