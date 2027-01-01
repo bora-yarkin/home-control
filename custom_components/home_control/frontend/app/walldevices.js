@@ -13,10 +13,12 @@ var WALL_DEFAULTS = {
   max: 80,
   level: 60,
   button: false,
+  full: false,
   app: "",
   os: "",
   light: "",
   presence: false,
+  sensor: "",
   off_after: 600,
   dim_night: true,
   calib: null,
@@ -63,7 +65,7 @@ function wallClean(s) {
   Object.keys(WALL_DEFAULTS).forEach(function (k) {
     out[k] = WALL_DEFAULTS[k];
   });
-  ["on", "protect", "auto", "button", "presence", "dim_night"].forEach(function (k) {
+  ["on", "protect", "auto", "button", "full", "presence", "dim_night"].forEach(function (k) {
     if (typeof g[k] === "boolean") out[k] = g[k];
   });
   var choices = { idle: [60, 120, 300, 600], screen: WALL_SCREENS, os: ["", "android", "ios"] };
@@ -76,7 +78,7 @@ function wallClean(s) {
   });
   /* whole minutes from 1 to 60, kept in seconds */
   if (typeof g.off_after === "number" && g.off_after % 60 === 0 && g.off_after >= 60 && g.off_after <= 3600) out.off_after = g.off_after;
-  var patterns = { app: /^mobile_app_[a-z0-9_]{1,64}$/, light: /^sensor\.[a-z0-9_]{1,128}$/, weather: /^weather\.[a-z0-9_]{1,128}$/ };
+  var patterns = { app: /^mobile_app_[a-z0-9_]{1,64}$/, light: /^sensor\.[a-z0-9_]{1,128}$/, sensor: /^binary_sensor\.[a-z0-9_]{1,128}$/, weather: /^weather\.[a-z0-9_]{1,128}$/ };
   Object.keys(patterns).forEach(function (k) {
     if (typeof g[k] === "string" && patterns[k].test(g[k])) out[k] = g[k];
   });

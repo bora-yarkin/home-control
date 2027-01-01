@@ -175,6 +175,29 @@ var STG_INDEX = [
 var MANUAL_URL = "https://github.com/bora-yarkin/home-control/blob/main/docs/manual/README.md";
 
 /* Settings: a list of categories, each opening as its own popup page. The search box finds a category or one of its pages. */
+/* Opens Home Assistant's sidebar. The dashboard fills its page, so a slide from the edge of a phone lands on the dashboard and not on Home Assistant. Null where the sidebar stands beside the
+   dashboard anyway, and where there is no Home Assistant around it. */
+function sidebarRow() {
+  var host = wallHost();
+  if (!host) return null;
+  var h = host.root.hass,
+    ext = h.auth && h.auth.external,
+    /* the width from which Home Assistant keeps its sidebar beside the page */
+    away = h.kioskMode || h.dockedSidebar === "always_hidden" || host.w.matchMedia("(max-width: 870px)").matches || !!(ext && ext.config && ext.config.hasSidebar);
+  if (!away) return null;
+  return pill("sidebar", _T("open_sidebar"), {
+    kind: "other",
+    sub: function () {
+      return _T("open_sidebar_sub");
+    },
+    tap: function () {
+      closeSheet();
+      /* from the dashboard's own frame, so that it passes the part of Home Assistant that listens */
+      window.frameElement.dispatchEvent(new host.w.CustomEvent("hass-toggle-menu", { detail: { open: true }, bubbles: true, composed: true }));
+    },
+  });
+}
+
 function settingsRoot(b) {
   var w = mk("div", "sqw pane", svg("search")),
     inp = mk("input", "sq"),
@@ -188,6 +211,8 @@ function settingsRoot(b) {
   b.appendChild(w);
   b.appendChild(res);
   b.appendChild(list);
+  var side = sidebarRow();
+  if (side) list.appendChild(side);
   CAT_GROUPS.forEach(function (g) {
     var cats = CATS.filter(function (c) {
       return catGroup(c[0]) === g[0] && (!c[4] || c[4]());

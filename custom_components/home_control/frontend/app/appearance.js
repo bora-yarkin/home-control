@@ -191,7 +191,13 @@ function dropRow(label, opts, cur, pick, icon, fmt) {
 }
 
 function appearancePage(b) {
-  var box = mk("div");
+  var box = mk("div"),
+    /* this is the settings popup of someone who is not an administrator */
+    side = ISADMIN ? null : sidebarRow();
+  if (side) {
+    side.refresh();
+    b.appendChild(side);
+  }
   b.appendChild(box);
   function draw() {
     box.appendChild(

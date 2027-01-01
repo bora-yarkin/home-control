@@ -82,6 +82,7 @@ var IC = {
   up: "<path d='M12 19V5M6 11l6-6 6 6'/>",
   down: "<path d='M12 5v14M6 13l6 6 6-6'/>",
   left: "<path d='M19 12H5M11 6l-6 6 6 6'/>",
+  sidebar: "<rect x='3' y='5' width='18' height='14' rx='2.5'/><path d='M9 5v14'/>",
   right: "<path d='M5 12h14M13 6l6 6-6 6'/>",
   cctv: "<path d='M3 8l12-3 2 6-12 3zM17 10l4-1M9 15v4h6'/>",
   chev: "<path d='M6 9l6 6 6-6'/>",

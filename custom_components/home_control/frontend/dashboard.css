@@ -55,7 +55,7 @@ main{position:fixed;inset:0;z-index:1;overflow-y:auto;touch-action:pan-y;padding
 .sel .nm{font-size:var(--fs-m);font-weight:700;display:block}
 .sel .sb{font-size:var(--fs-s);color:var(--ink2);display:block;margin-top:1px}
 .sel .chev svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.menu{position:fixed;z-index:60;padding:6px;max-height:300px;overflow-y:auto;transform-origin:var(--ox,50%) 0;animation:menuIn .24s cubic-bezier(.2,.9,.3,1) both}
+.menu{position:fixed;z-index:60;padding:6px;overflow-y:auto;transform-origin:var(--ox,50%) 0;animation:menuIn .24s cubic-bezier(.2,.9,.3,1) backwards}
 .menu.pane{overflow-y:auto;overscroll-behavior:contain}
 .menu.up{transform-origin:var(--ox,50%) 100%;animation-name:menuInUp}
 .menu.pane{position:fixed}
@@ -1166,12 +1166,7 @@ body.rwall .hsky{display:none}
 .hdr .hstat .gb.off b::before{margin-right:5px}
 .hdr:has(.hsky.on) .hstat .gb{background:rgba(255,255,255,.09)!important;border-color:rgba(255,255,255,.3)!important;text-shadow:0 1px 2px rgba(0,0,0,.35),0 1px 10px rgba(0,0,0,.35)}
 .pill.danger .ic,.pill.danger .ic[data-k],.pill.danger[data-k] .ic{color:#ff6b62}
-/* Siri and HomeKit: the two switches under a scene's name. */
-.shr{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:8px}
-.shr-c{display:inline-flex;align-items:center;gap:2px;font-size:var(--fs-s);color:var(--ink2);cursor:pointer;-webkit-user-select:none;user-select:none}
-.shr-c .swt{margin-left:8px}
-.shr-c.dim{opacity:.5}
-.shr-c:focus-visible{outline-offset:3px}
+/* Siri and HomeKit: the picture to scan for pairing. */
 .hkqr{display:flex;justify-content:center;padding:14px;margin-bottom:var(--sp);border-radius:var(--r-row);background:#fff}
 .hkqr img{width:min(240px,70%);height:auto;display:block}
 

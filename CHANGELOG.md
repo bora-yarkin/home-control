@@ -4,6 +4,37 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+## [0.60.0] - 2027-01-02
+
+### Added
+
+- Wall mode: the screen can go black when nobody is there by **any motion, occupancy or presence sensor** of Home Assistant, not only by the device's own camera. The Home Assistant app's *Camera motion* sensor works also where the browser gives no camera, as on a page without https; it comes first in the list on its own device.
+- **Open the sidebar** at the top of the settings popup, for administrators and everyone else, where Home Assistant's sidebar is out of sight: on a phone, where a slide from the edge does not reach it, and in full screen.
+- Wall mode: **Full screen**, for each device. Home Assistant's sidebar goes away on the dashboard and the wall screen alike, and the bar at the top takes the dashboard's colour, black with the wall screen. Both come back when it is switched off or the dashboard is left. In the Home Assistant app, *Hide status bar* in its Kiosk mode takes that bar away too.
+
+### Changed
+
+- Wall mode's page of a device has sections (What it shows, When, Brightness) and folds the rest away. A row that would do nothing on the device is not shown, and the page says why a camera cannot be used. *Home Assistant app* is now *Control the real screen brightness*, a switch that finds the device's app by itself.
+
+### Fixed
+
+- Wall mode darkened the whole dashboard, also while it was in use. The dark layer is now over the wall screen only.
+- A device whose name has an apostrophe ("Robin's iPad") was not matched to its Home Assistant app: its name was shown as `robins_ipad`, and an iPad was sent Android's commands.
+- A dropdown is as tall as its list when the screen has the room, and scrolls only when it does not. It was never taller than about seven rows, so a TV's last apps had to be scrolled to.
+
+## [0.59.0] - 2027-01-01
+
+### Added
+
+- *Siri and HomeKit*: **a scene's switch can stay on while the scene plays**, for any scene: live scenes, auto scenes, scenes of steps, and scenes of any integration. It follows the scene also when it was started elsewhere, where the integration says which scene is the current one; otherwise it stays on until another scene starts or something the scene set changes. Switching it off turns the scene's lights off. Without the setting it lets go after a second, as before.
+- **All lights off** as one switch in the Home app, for any light group or any room. It is on while the lights are all off.
+- **Any number setting as a dimmer** in the Home app (`number` and `input_number`): a TV's backlight, a volume, a speed.
+
+### Changed
+
+- *Siri and HomeKit* is a new page: it lists only what is in the Home app, by room, with a search. Everything else is behind *Add to the Home app*, a list for each kind with its rooms folded. A tap on a row opens its settings and *Remove*.
+- A scene added from now on is a switch that Home Control makes, hidden in Home Assistant. Scenes that are in the Home app already stay as they are until they are changed there.
+
 ## [0.58.1] - 2026-12-29
 
 ### Fixed

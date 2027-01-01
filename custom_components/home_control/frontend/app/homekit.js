@@ -5,19 +5,6 @@
 /* The sensors HomeKit has an accessory for. */
 var HK_SENSORS = ["temperature", "humidity", "illuminance", "pm25", "pm10", "aqi", "carbon_dioxide", "carbon_monoxide"];
 
-var HK_GROUPS = [
-  ["tvs", "hk_group_tvs", "tv"],
-  ["lights", "hk_group_lights", "lights"],
-  ["climate", "hk_group_climate", "ac"],
-  ["fans", "hk_group_fans", "fan"],
-  ["purifiers", "hk_group_purifiers", "purifier"],
-  ["covers", "hk_group_covers", "swap"],
-  ["locks", "hk_group_locks", "lock"],
-  ["switches", "hk_group_switches", "plug"],
-  ["sensors", "hk_group_sensors", "thermo"],
-  ["other", "hk_group_other", "info"],
-];
-
 /* The domains the picker for "another entity" offers: those HomeKit has an accessory for (the integration refuses the rest). */
 var HK_PICK = ["light", "switch", "fan", "climate", "media_player", "cover", "lock", "humidifier", "vacuum", "valve", "water_heater", "sensor", "binary_sensor", "input_boolean", "script", "scene", "alarm_control_panel"];
 
@@ -126,56 +113,12 @@ function hkSetTvHome(it, on, done) {
     .catch(shareFail);
 }
 
-function hkRow(it, redraw) {
-  var row = pill(it.icon, it.name, {
-      sub: function () {
-        return it.what + (hkExposed(it) ? " · " + _T("homekit") : "");
-      },
-    }),
-    controls = mk("div", "shr");
-  controls.appendChild(
-    shareSwitch(
-      _T("homekit"),
-      function () {
-        return hkExposed(it);
-      },
-      function () {
-        return !!SHARE.bridge;
-      },
-      function () {
-        hkSetDevice(it, !hkExposed(it), redraw);
-      }
-    )
-  );
-  if (it.tv)
-    controls.appendChild(
-      shareSwitch(
-        _T("hk_info_is_home"),
-        function () {
-          return !!SHARE.tv[it.entity];
-        },
-        function () {
-          return hkExposed(it);
-        },
-        function () {
-          if (!hkExposed(it)) {
-            toast(_T("hk_add_the_tv_first"));
-            return;
-          }
-          hkSetTvHome(it, !SHARE.tv[it.entity], redraw);
-        }
-      )
-    );
-  row.querySelector(".tx").appendChild(controls);
-  return row;
-}
-
 /* A picture that is the pairing picture of the bridge and nothing else: a path of Home Assistant's own, with no way to leave it. */
 function hkQrOk(u) {
   return typeof u === "string" && /^\/api\/homekit\/pairingqr\?[A-Za-z0-9]+-[a-f0-9]+$/.test(u);
 }
 
-/* The bridge: making it when there is none, then whether it is paired and, until it is, what to enter or scan in the Home app. */
+/* The bridge at the top of the page: making it when there is none and, until it is paired, what to enter or scan in the Home app. A paired bridge says nothing here. */
 function hkBridgeBlock(box, redraw) {
   if (!SHARE.bridge) {
     if (SHARE.bridges) {
@@ -207,14 +150,6 @@ function hkBridgeBlock(box, redraw) {
     return;
   }
   var p = SHARE.bridge.pairing || {};
-  box.appendChild(
-    pill("home", SHARE.bridge.title, {
-      kind: "other",
-      sub: function () {
-        return p.paired ? _T("hk_paired") : p.running ? _T("hk_not_paired") : _T("hk_starting");
-      },
-    })
-  );
   if (!p.paired && p.pin) {
     box.appendChild(hintRow(_T("hk_pair_hint")));
     box.appendChild(pill("lock", p.pin, { kind: "other", sub: function () { return _T("hk_code"); } }));
@@ -229,37 +164,16 @@ function hkBridgeBlock(box, redraw) {
   }
 }
 
-function hkDeviceGroups(box, redraw) {
-  var items = hkDevices();
-  HK_GROUPS.forEach(function (g) {
-    var list = items.filter(function (it) {
-      return it.group === g[0];
-    });
-    if (!list.length) return;
-    box.appendChild(sep(_T(g[1]) + " · " + list.length, g[2]));
-    list.forEach(function (it) {
-      box.appendChild(hkRow(it, redraw));
-    });
-  });
-  if (SHARE.bridge)
-    box.appendChild(
-      pill("plus", _T("hk_add_another"), {
-        kind: "other",
-        sub: function () {
-          return _T("hk_add_another_sub");
-        },
-        tap: function () {
-          pickEntity(_T("hk_add_another"), HK_PICK, null, function (id) {
-            HA.sharing
-              .expose(SHARE.bridge.entry_id, id, true)
-              .then(function () {
-                SHARE.bridge.exposed[id] = true;
-                if (SHARE.bridge.listed.indexOf(id) < 0) SHARE.bridge.listed.push(id);
-                redraw();
-              })
-              .catch(shareFail);
-          });
-        },
-      })
-    );
+/* Which bridge it is and whether it is paired, at the end of the page. */
+function hkBridgeRow(box) {
+  if (!SHARE.bridge) return;
+  var p = SHARE.bridge.pairing || {};
+  box.appendChild(
+    pill("home", SHARE.bridge.title, {
+      kind: "other",
+      sub: function () {
+        return p.paired ? _T("hk_paired") : p.running ? _T("hk_not_paired") : _T("hk_starting");
+      },
+    })
+  );
 }
