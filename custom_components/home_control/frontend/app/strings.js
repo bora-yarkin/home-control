@@ -14,6 +14,8 @@ var EN = {
   "wall_full": "Full screen",
   "wall_full_sub": "Hides Home Assistant’s sidebar, and the bar at the top takes the dashboard’s colour",
   "wall_full_ios": "To take the bar at the top away too, turn on Hide status bar in the Home Assistant app’s Kiosk mode.",
+  "open_sidebar": "Open the sidebar",
+  "open_sidebar_sub": "Home Assistant’s menu and other pages",
   "wall_sec_when": "When",
   "wall_who": "Go black when nobody is there",
   "wall_who_never": "Never",

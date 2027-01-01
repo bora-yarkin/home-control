@@ -14,6 +14,8 @@ LANGS["tr"] = {
   "wall_full": "Tam ekran",
   "wall_full_sub": "Home Assistant'ın kenar çubuğunu gizler; üstteki çubuk panonun rengini alır",
   "wall_full_ios": "Üstteki çubuğu da kaldırmak için Home Assistant uygulamasında Kiosk mode altında Hide status bar'ı açın.",
+  "open_sidebar": "Kenar çubuğunu aç",
+  "open_sidebar_sub": "Home Assistant menüsü ve diğer sayfalar",
   "wall_sec_when": "Ne zaman",
   "wall_who": "Kimse yokken karart",
   "wall_who_never": "Hiçbir zaman",
