@@ -345,6 +345,19 @@ test("nobody there: never, any motion or presence sensor (the device's own first
   assert.deepEqual(await pick(""), { presence: false });
 });
 
+test("the app's own motion sensor is offered before it has reported anything, when it has no class yet; while it says nothing the page says so", async () => {
+  const states = { ...APPS.states, "binary_sensor.robins_ipad_camera_motion": { state: "unavailable", attributes: { friendly_name: "Robin iPad Camera motion" } }, "binary_sensor.robins_ipad_focus": { state: "off", attributes: {} }, "binary_sensor.promotion": { state: "off", attributes: {} } };
+  const entities = { ...APPS.entities, "binary_sensor.robins_ipad_focus": { device_id: "d3", platform: "mobile_app" } };
+  const p = settingsPage({ others: [{ id: OTHER, name: "iPad", kind: "tablet", os_hint: "ios", settings: { on: true, presence: true, sensor: "binary_sensor.robins_ipad_camera_motion" } }], user: "Robin", ...APPS, states, entities });
+  await p.boot();
+  const row = (name) => p.named(p.devicePage(OTHER).rows(), name);
+  assert.deepEqual(plain(row("wall_who").o.opts), ["", "binary_sensor.robins_ipad_camera_motion", "binary_sensor.hall", "binary_sensor.robin_iphone_camera_motion", "camera"]);
+  assert.equal(row("wall_app_motion"), undefined);
+  assert.ok(row("wall_sensor_gone"));
+  states["binary_sensor.robins_ipad_camera_motion"].state = "off";
+  assert.equal(row("wall_sensor_gone"), undefined);
+});
+
 test("where the browser gives no camera it is not offered, the page says why, and a sensor that is gone is still named", async () => {
   const p = settingsPage({ me: { on: true }, camera: false });
   await p.boot();

@@ -22,7 +22,7 @@ LANGS["tr"] = {
   "wall_who_camera": "Bu cihazın kamerası",
   "wall_camera_https": "Kamera burada kullanılamaz: tarayıcılar kameraya yalnızca güvenli (https) sayfalarda izin verir. Bunun yerine bir algılayıcı seçin.",
   "wall_app_motion": "Home Assistant uygulaması bu cihazın kamerasının gördüğü hareketi bildirebilir. Uygulamanın algılayıcı ayarlarında Camera motion'ı açın; bu listede görünür.",
-  "wall_sensor_gone": "Bu algılayıcı şu anda Home Assistant'ta yok, bu yüzden ekran açık kalır.",
+  "wall_sensor_gone": "Bu algılayıcı şu anda bir şey bildirmiyor, bu yüzden ekran açık kalır. Home Assistant uygulamasınınki, uygulama açıkken ve kamerayı kullanabiliyorken bildirir.",
   "wall_ios_lock": "Bu cihaz önce kendini kilitliyorsa Home Assistant uygulamasında Kiosk mode altında Keep screen on'u açın.",
   "wall_auto_short": "Otomatik",
   "wall_fixed_short": "Sabit",

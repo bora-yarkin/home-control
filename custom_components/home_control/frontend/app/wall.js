@@ -335,6 +335,12 @@ function wallCameraAllowed() {
   return !!m && typeof m.getUserMedia === "function";
 }
 
+/* Whether a binary sensor says that someone is there: by its class, or by its id when it has none. The Home Assistant app gives its Camera motion no class until it has seen something for the first time. */
+function wallIsPresence(id) {
+  var c = A(id).device_class;
+  return id.indexOf("binary_sensor.") === 0 && (c ? ["motion", "occupancy", "presence"].indexOf(c) >= 0 : /(^|[._])(motion|occupancy|presence)(_|$)/.test(id));
+}
+
 /* Home Assistant's sensors that say someone is there. The device's own (its app reports what its camera sees move) comes first, those of other phones and tablets last. */
 function wallSensors(s, d) {
   var h = H() || {},
@@ -346,7 +352,7 @@ function wallSensors(s, d) {
   return Object.keys(h.states || {})
     .filter(function (id) {
       var e = (h.entities || {})[id];
-      return id.indexOf("binary_sensor.") === 0 && ["motion", "occupancy", "presence"].indexOf(A(id).device_class) >= 0 && !(e && e.hidden);
+      return wallIsPresence(id) && !(e && e.hidden);
     })
     .sort(function (a, b) {
       return rank(a) - rank(b) || entName(a).localeCompare(entName(b));
@@ -360,7 +366,7 @@ function wallOwnSensor(s, d) {
   return (
     (dev &&
       Object.keys(h.entities || {}).filter(function (id) {
-        return id.indexOf("binary_sensor.") === 0 && h.entities[id].device_id === dev.id && A(id).device_class === "motion";
+        return h.entities[id].device_id === dev.id && !!S(id) && wallIsPresence(id);
       })[0]) ||
     ""
   );
@@ -505,7 +511,7 @@ function wallDevicePage(b, id) {
     if (mine && !camera && (byCamera || !s.presence)) box.appendChild(hintRow(_T("wall_camera_https")));
     else if (byCamera && mine && !PRESENCE.available && presenceReasonText(PRESENCE.reason)) box.appendChild(hintRow(presenceReasonText(PRESENCE.reason)));
     if (!s.sensor && d && d.kind !== "browser" && !wallOwnSensor(s, d)) box.appendChild(hintRow(_T("wall_app_motion")));
-    if (s.sensor && !S(s.sensor)) box.appendChild(hintRow(_T("wall_sensor_gone")));
+    if (s.sensor && ["on", "off"].indexOf((S(s.sensor) || {}).state) < 0) box.appendChild(hintRow(_T("wall_sensor_gone")));
     if (!s.presence) return;
     /* whole minutes from 1 to 60 on the slider, kept in seconds */
     box.appendChild(

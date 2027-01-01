@@ -22,7 +22,7 @@ var EN = {
   "wall_who_camera": "This device’s camera",
   "wall_camera_https": "The camera can’t be used here: browsers allow it only on secure (https) pages. Choose a sensor instead.",
   "wall_app_motion": "The Home Assistant app can tell what this device’s camera sees move. Turn on Camera motion in the app’s sensor settings, and it appears in this list.",
-  "wall_sensor_gone": "This sensor is not in Home Assistant now, so the screen stays on.",
+  "wall_sensor_gone": "This sensor reports nothing right now, so the screen stays on. One of the Home Assistant app reports while the app is open and may use the camera.",
   "wall_ios_lock": "If this device locks itself first, turn on Keep screen on in the Home Assistant app: Kiosk mode.",
   "wall_auto_short": "Automatic",
   "wall_fixed_short": "Fixed",
