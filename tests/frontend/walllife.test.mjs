@@ -19,7 +19,7 @@ const settle = async () => {
 const ID = "abcdef0123456789abcdef01";
 const DEFAULTS = {
   on: false, idle: 120, screen: "clock", weather: "", protect: true, auto: true, max: 80, level: 60, button: false,
-  app: "", os: "", light: "", presence: false, off_after: 600, dim_night: true, calib: null,
+  app: "", os: "", light: "", presence: false, sensor: "", off_after: 600, dim_night: true, calib: null,
 };
 
 function removeListener(o, type, fn, opt) {
@@ -459,11 +459,53 @@ test("the loop sends the level for presence and the room's light; the button's v
   assert.equal(p.brightness().at(-1), expect("close"));
 });
 
-test("without an app link the page darkening does all the dimming", async () => {
-  const p = page({ settings: { on: true, idle: 600, auto: false, level: 40, max: 80 } });
+test("without an app link the dark layer does all the dimming, over the wall screen only, never over the dashboard someone uses", async () => {
+  const p = page({ settings: { on: true, idle: 60, auto: false, level: 40, max: 80 } });
   await p.boot();
+  p.advance(10000);
   assert.equal(p.brightness().length, 0, "no app link: nothing sent");
-  assert.equal(Number(dark(p).style.opacity).toFixed(3), (0.85 * (1 - 0.4)).toFixed(3));
+  assert.equal(dark(p).style.opacity, "0", "the dashboard is in use");
+  p.advance(51000);
+  assert.ok(wall(p));
+  assert.equal(Number(dark(p).style.opacity).toFixed(3), (0.85 * (1 - 0.4)).toFixed(3), "at once with the wall screen");
+  p.tap(wall(p));
+  assert.equal(wall(p), null);
+  assert.equal(dark(p).style.opacity, "0", "and gone with it");
+});
+
+test("a motion sensor in place of the camera: black once nobody was there for Turn off after, awake again with motion, and the camera stays closed", async () => {
+  const at = Date.parse("2030-01-10T12:00:00");
+  const states = { "binary_sensor.hall": { state: "on", last_changed: new Date(at).toISOString(), attributes: { device_class: "motion" } } };
+  const p = page({ settings: { on: true, idle: 60, presence: true, sensor: "binary_sensor.hall", off_after: 300 }, states });
+  await p.boot();
+  assert.equal(p.log.presenceStarts, 0, "no camera is opened");
+  p.advance(61000);
+  assert.ok(wall(p), "motion does not keep the wall screen away: a sensor cannot tell how close someone is");
+  p.advance(600000);
+  assert.ok(!dark(p).cls.has("black"), "motion all along");
+  const say = (state) => (states["binary_sensor.hall"] = { state, last_changed: new Date(p.clock.t).toISOString(), attributes: {} });
+  say("off");
+  p.advance(290000);
+  assert.ok(!dark(p).cls.has("black"));
+  p.advance(14000);
+  assert.ok(dark(p).cls.has("black"), "300 s after the last motion");
+  say("on");
+  p.advance(2000);
+  assert.ok(!dark(p).cls.has("black"), "motion wakes it");
+  say("off");
+  p.advance(310000);
+  assert.ok(dark(p).cls.has("black"));
+  p.fire(dark(p), "pointerdown");
+  assert.ok(!dark(p).cls.has("black"), "so does a touch");
+});
+
+test("a sensor that is gone or says nothing never turns the screen black", async () => {
+  for (const state of [undefined, { state: "unavailable", last_changed: "2030-01-01T00:00:00Z", attributes: {} }, { state: "off", attributes: {} }]) {
+    const p = page({ settings: { on: true, idle: 60, presence: true, sensor: "binary_sensor.hall", off_after: 60 }, states: state ? { "binary_sensor.hall": state } : {} });
+    await p.boot();
+    p.advance(3600000);
+    assert.ok(!dark(p).cls.has("black"), JSON.stringify(state));
+  }
 });
 
 test("switching wall mode off undoes Android's own settings, stops presence and takes everything away; a door call closes the wall screen", async () => {

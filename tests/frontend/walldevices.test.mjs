@@ -15,7 +15,7 @@ const settle = async () => {
 
 const DEFAULTS = {
   on: false, idle: 120, screen: "clock", weather: "", protect: true, auto: true, max: 80, level: 60, button: false,
-  app: "", os: "", light: "", presence: false, off_after: 600, dim_night: true, calib: null,
+  app: "", os: "", light: "", presence: false, sensor: "", off_after: 600, dim_night: true, calib: null,
 };
 
 /* app/walldevices.js on a pretend page: a shared local storage (two dashboards on one device share it), and a pretend integration. */

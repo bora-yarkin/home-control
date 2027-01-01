@@ -4,8 +4,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+### Added
+
+- Wall mode: the screen can go black when nobody is there by **any motion, occupancy or presence sensor** of Home Assistant, not only by the device's own camera. The Home Assistant app's *Camera motion* sensor works also where the browser gives no camera, as on a page without https; it comes first in the list on its own device.
+
+### Changed
+
+- Wall mode's page of a device has sections (What it shows, When, Brightness) and folds the rest away. A row that would do nothing on the device is not shown, and the page says why a camera cannot be used. *Home Assistant app* is now *Control the real screen brightness*, a switch that finds the device's app by itself.
+
 ### Fixed
 
+- Wall mode darkened the whole dashboard, also while it was in use. The dark layer is now over the wall screen only.
+- A device whose name has an apostrophe ("Robin's iPad") was not matched to its Home Assistant app: its name was shown as `robins_ipad`, and an iPad was sent Android's commands.
 - A dropdown is as tall as its list when the screen has the room, and scrolls only when it does not. It was never taller than about seven rows, so a TV's last apps had to be scrolled to.
 
 ## [0.59.0] - 2027-01-01
