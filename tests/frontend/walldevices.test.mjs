@@ -14,7 +14,7 @@ const settle = async () => {
 };
 
 const DEFAULTS = {
-  on: false, idle: 120, screen: "clock", weather: "", protect: true, auto: true, max: 80, level: 60, button: false,
+  on: false, idle: 120, screen: "clock", weather: "", protect: true, auto: true, max: 80, level: 60, button: false, full: false,
   app: "", os: "", light: "", presence: false, sensor: "", off_after: 600, dim_night: true, calib: null,
 };
 

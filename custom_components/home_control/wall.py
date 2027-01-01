@@ -51,6 +51,7 @@ DEFAULTS: dict[str, Any] = {
     "max": 80,
     "level": 60,
     "button": False,
+    "full": False,
     "app": "",
     "os": "",
     "light": "",
@@ -60,7 +61,7 @@ DEFAULTS: dict[str, Any] = {
     "dim_night": True,
     "calib": None,
 }
-_BOOLS = ("on", "protect", "auto", "button", "presence", "dim_night")
+_BOOLS = ("on", "protect", "auto", "button", "full", "presence", "dim_night")
 _CHOICES: dict[str, tuple[Any, ...]] = {
     "idle": (60, 120, 300, 600),
     "screen": SCREENS,

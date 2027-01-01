@@ -441,7 +441,7 @@ function wallDevicePage(b, id) {
       )
     );
   }
-  function showsRows(s) {
+  function showsRows(s, d) {
     box.appendChild(sep(_T("wall_sec_shows"), "tv"));
     box.appendChild(
       dropRow(
@@ -460,6 +460,10 @@ function wallDevicePage(b, id) {
     /* the photo screens without the forecast show no weather */
     if (s.screen === "clock" || s.screen === "weather" || s.screen === "photos_clock_forecast") weatherRow();
     photoRows(s);
+    /* another device's page cannot see whether its dashboard is inside Home Assistant; it nearly always is */
+    if (mine && !wallHost() && !s.full) return;
+    box.appendChild(toggle("expand", _T("wall_full"), "full", _T("wall_full_sub")));
+    if (s.full && d && d.os_hint === "ios") box.appendChild(hintRow(_T("wall_full_ios")));
   }
   function whenRows(s, d) {
     box.appendChild(sep(_T("wall_sec_when"), "clock"));
@@ -715,7 +719,7 @@ function wallDevicePage(b, id) {
             },
           })
         );
-      showsRows(s);
+      showsRows(s, d);
       whenRows(s, d);
       brightnessRows(s, d);
     }
@@ -800,6 +804,7 @@ function wallApply() {
   if (!WALL.booted) return;
   var s = wallMine();
   wallSetup(s);
+  wallFullNow();
   if (!s.on) {
     wallStop();
     return;
@@ -904,11 +909,18 @@ function wallLoop() {
   if (!WALL.el && !WALL.idle) wallIdleArm();
 }
 
+/* Full screen as this device has it set, the bar at the top in the colour of what is shown: the dashboard's, or black with the wall screen and a black page. */
+function wallFullNow() {
+  var s = wallMine();
+  wallFull(s.on && s.full, WALL.el || WALL.black ? "#000000" : getComputedStyle(document.body).getPropertyValue("--f-bg").trim() || "#000000");
+}
+
 /* The dark layer for the level now: over the wall screen only, never over the dashboard someone is using; black, with nobody there, covers both. */
 function wallShade(s) {
   if (!s.on || !WALL.sender) return;
   var black = WALL.level === 0;
   wallDarken(black ? 1 : WALL.el ? wallDarkness(WALL.level, !!wallLink(s)) : 0, black);
+  wallFullNow();
 }
 
 function wallDarken(opacity, black) {
@@ -1100,6 +1112,10 @@ function wallBoot() {
   wallOnChange(function () {
     wallApply();
     wallPagesRedraw();
+  });
+  /* the dashboard is left for another page of Home Assistant: its sidebar comes back */
+  window.addEventListener("pagehide", function () {
+    wallFull(false);
   });
   /* without the list of wall devices this device's wall mode stays off (wallMine's defaults) until it arrives */
   wallDevicesBoot().then(null, function () {});

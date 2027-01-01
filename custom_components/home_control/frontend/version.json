@@ -3,7 +3,7 @@
     "en": "English",
     "tr": "Türkçe"
   },
-  "version": 663,
+  "version": 664,
   "files": [
     "integrations.js",
     "app/core.js",
@@ -65,6 +65,7 @@
     "app/wallbright.js",
     "app/wallscreens.js",
     "app/presence.js",
+    "app/wallfull.js",
     "app/wall.js",
     "app/backups.js",
     "app/security.js",

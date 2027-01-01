@@ -25,6 +25,7 @@ DEFAULTS = {
     "max": 80,
     "level": 60,
     "button": False,
+    "full": False,
     "app": "",
     "os": "",
     "light": "",

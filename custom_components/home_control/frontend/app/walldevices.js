@@ -13,6 +13,7 @@ var WALL_DEFAULTS = {
   max: 80,
   level: 60,
   button: false,
+  full: false,
   app: "",
   os: "",
   light: "",
@@ -64,7 +65,7 @@ function wallClean(s) {
   Object.keys(WALL_DEFAULTS).forEach(function (k) {
     out[k] = WALL_DEFAULTS[k];
   });
-  ["on", "protect", "auto", "button", "presence", "dim_night"].forEach(function (k) {
+  ["on", "protect", "auto", "button", "full", "presence", "dim_night"].forEach(function (k) {
     if (typeof g[k] === "boolean") out[k] = g[k];
   });
   var choices = { idle: [60, 120, 300, 600], screen: WALL_SCREENS, os: ["", "android", "ios"] };

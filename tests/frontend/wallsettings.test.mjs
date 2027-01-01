@@ -19,7 +19,7 @@ const settle = async () => {
 const ME = "abcdef0123456789abcdef01";
 const OTHER = "0123456789abcdef01234567";
 const DEFAULTS = {
-  on: false, idle: 120, screen: "clock", weather: "", protect: true, auto: true, max: 80, level: 60, button: false,
+  on: false, idle: 120, screen: "clock", weather: "", protect: true, auto: true, max: 80, level: 60, button: false, full: false,
   app: "", os: "", light: "", presence: false, sensor: "", off_after: 600, dim_night: true, calib: null,
 };
 const CALIB = { min: 0.2, x0: 0.3, x1: 0.6, y0: 0.1, y1: 0.5, at: "2030-01-09T10:00:00.000Z" };
@@ -46,7 +46,7 @@ class Row {
   addEventListener() {}
 }
 
-function settingsPage({ me = null, others = [], admin = true, states = {}, services = {}, entities = {}, devices = {}, presence = { available: false, reason: "off" }, prefs = {}, photos = [], camera = true, user = "" } = {}) {
+function settingsPage({ me = null, others = [], admin = true, states = {}, services = {}, entities = {}, devices = {}, presence = { available: false, reason: "off" }, prefs = {}, photos = [], camera = true, user = "", inside = true } = {}) {
   const log = { sets: [], registers: [], removed: [], popups: [], toasts: [], confirms: [], calibrate: [], back: 0, closed: 0 };
   const store = { devices: [] };
   if (me) store.devices.push({ id: ME, name: "Android tablet", kind: "tablet", os_hint: "android", last_seen: "2030-01-10T11:00:00Z", settings: { ...DEFAULTS, ...me } });
@@ -89,6 +89,7 @@ function settingsPage({ me = null, others = [], admin = true, states = {}, servi
   const row = (kind) => (name, o) => new Row(kind, name, o);
   const sandbox = {
     window: { HA },
+    wallHost: () => inside,
     document: { activeElement: null, createElement: () => new Row("el", "") },
     navigator: { userAgent: "Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 Chrome/131 Safari/537.36", maxTouchPoints: 5, mediaDevices: camera ? { getUserMedia() {} } : undefined },
     localStorage: { getItem: (k) => (storage.has(k) ? storage.get(k) : null), setItem: (k, v) => storage.set(k, String(v)) },
@@ -204,7 +205,7 @@ test("the device page has the rows of the design in order, and each saves its ow
   const names = page.rows().map((r) => r.name);
   assert.deepEqual(names, [
     "wall_mode", "preview_wall_mode",
-    "wall_sec_shows", "wall_screen", "weather",
+    "wall_sec_shows", "wall_screen", "weather", "wall_full",
     "wall_sec_when", "wall_start_after", "wall_who", "wall_app_motion",
     "brightness", "wall_auto_sub", "wall_max", "dim_at_night",
     "more", "wall_protect", "wall_button", "device_name",
@@ -223,6 +224,7 @@ test("the device page has the rows of the design in order, and each saves its ow
   assert.equal(weather.o.fmt(""), "default");
   assert.equal(weather.o.fmt("weather.home"), "Home");
   assert.deepEqual(await save("weather", (r) => r.o.pick("weather.cabin")), [{ settings: { weather: "weather.cabin" } }]);
+  assert.deepEqual(await save("wall_full", (r) => r.o.tap()), [{ settings: { full: true } }]);
   assert.deepEqual(await save("wall_protect", (r) => r.o.tap()), [{ settings: { protect: false } }]);
   assert.deepEqual(await save("wall_max", (r) => r.o.commit(55)), [{ settings: { max: 55 } }]);
   assert.deepEqual(await save("wall_button", (r) => r.o.tap()), [{ settings: { button: true } }]);
@@ -396,6 +398,15 @@ test("a camera that is not available says why", async () => {
   const ok = settingsPage({ me: { on: true, presence: true }, presence: { available: true, reason: "" } });
   await ok.boot();
   assert.ok(!ok.devicePage(ME).rows().some((r) => String(r.name).startsWith("reason:")));
+});
+
+test("full screen is not offered where there is no Home Assistant around the dashboard; an iPad is told how to take the bar at the top away", async () => {
+  const alone = settingsPage({ me: { on: true }, inside: false });
+  await alone.boot();
+  assert.equal(alone.named(alone.devicePage(ME).rows(), "wall_full"), undefined);
+  const p = settingsPage({ me: { on: true }, others: [{ id: OTHER, name: "iPad", kind: "tablet", os_hint: "ios", settings: { on: true, full: true } }] });
+  await p.boot();
+  assert.ok(p.named(p.devicePage(OTHER).rows(), "wall_full_ios"));
 });
 
 test("another device's page: its name, no Calibrate and no Preview, and Remove for an administrator after asking", async () => {
