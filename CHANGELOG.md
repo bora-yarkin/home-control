@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+## [0.59.0] - 2027-01-01
+
 ### Added
 
 - *Siri and HomeKit*: **a scene's switch can stay on while the scene plays**, for any scene: live scenes, auto scenes, scenes of steps, and scenes of any integration. It follows the scene also when it was started elsewhere, where the integration says which scene is the current one; otherwise it stays on until another scene starts or something the scene set changes. Switching it off turns the scene's lights off. Without the setting it lets go after a second, as before.
