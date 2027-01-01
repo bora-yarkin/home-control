@@ -14,7 +14,7 @@ Tap the gear in the header. There's a search box.
 | Lights and scenes | Light groups | Home Assistant light groups |
 | | Areas | Light positions for live scenes |
 | | Effects | Effect catalogues and imports |
-| | Siri and HomeKit | Publish live scenes as `scene` entities and choose what HomeKit gets |
+| | Siri and HomeKit | What the Home app has: add scenes, *all lights off*, devices and numbers as dimmers, and choose whether a scene's switch stays on while it plays |
 | Alerts and notifications | My alerts | Your own lines in Attention |
 | | Notifications | Low battery, offline, vacuum trouble and your own alerts, made as automations (`dashboard_n_…`) |
 | People and access | Users and access | Full access, view only, ask first or hidden, per room or device |

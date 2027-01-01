@@ -17,7 +17,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
-from . import homekit, published, syncactions, tvhome, wall
+from . import accessories, homekit, published, syncactions, tvhome, wall
 from .const import (
     CONF_ADMIN_ONLY,
     CONF_ICON,
@@ -38,7 +38,7 @@ from .live import websocket as live_websocket
 
 FRONTEND = Path(__file__).parent / "frontend"
 STATIC_REGISTERED = f"{DOMAIN}_static_registered"
-PLATFORMS = [Platform.SCENE, Platform.SENSOR]
+PLATFORMS = [Platform.LIGHT, Platform.SCENE, Platform.SENSOR, Platform.SWITCH]
 
 
 def _dashboard_version() -> int:
@@ -80,6 +80,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
     entry.runtime_data = await live_setup.async_setup(hass, entry)
     await published.async_setup(hass, entry)
+    await accessories.async_setup(hass, entry)
     await tvhome.async_setup(hass, entry)
     await syncactions.async_setup(hass, entry)
     await wall.async_setup(hass, entry)
@@ -88,6 +89,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         live_websocket.async_register(hass)
         effects_websocket.async_register(hass)
         homekit.async_register(hass)
+        accessories.async_register(hass)
         published.async_register(hass)
         tvhome.async_register(hass)
         syncactions.async_register(hass)

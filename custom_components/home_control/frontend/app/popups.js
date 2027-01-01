@@ -509,6 +509,29 @@ var POPUP_DEFS = {
   "stg-share": function (id) {
     return { title: _T("siri_and_homekit"), icon: "mic", build: sharePage };
   },
+  "share-add": function (id) {
+    var titles = { scene: "hk_add_scene", off: "hk_add_off", device: "hk_add_device", number: "hk_add_number" };
+    return {
+      title: _T(titles[id] || "hk_add"),
+      icon: "plus",
+      build: function (b) {
+        if (titles[id]) shareAddKind(b, id);
+        else shareAddPage(b);
+      },
+    };
+  },
+  "share-item": function (id) {
+    var it = shareShown().filter(function (x) {
+      return x.entity === id;
+    })[0];
+    return {
+      title: it ? it.name : _T("homekit"),
+      icon: it ? it.icon : "plug",
+      build: function (b) {
+        shareItemPage(b, id);
+      },
+    };
+  },
   "share-how": function (id) {
     return {
       title: _T("run_it_from_shortcuts"),
