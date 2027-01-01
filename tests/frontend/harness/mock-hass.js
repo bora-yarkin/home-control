@@ -323,7 +323,7 @@ export function makeHass(query, home = null) {
   }
 
   // What the Siri and HomeKit page changes: the entities on the pretend HomeKit Bridge's list, and the entities of published live scenes.
-  const sharing = { made: query.get("bridge") !== "none", published: {}, types: {}, tv: {}, exposed: new Set(Object.keys(states).filter((id) => id.startsWith("scene.")).slice(0, 2)) };
+  const sharing = { made: query.get("bridge") !== "none", published: {}, types: {}, tv: {}, accessories: [], exposed: new Set(Object.keys(states).filter((id) => id.startsWith("scene.")).slice(0, 2)) };
 
   // Weather forecasts (weather/subscribe_forecast, decisions D-65 and D-66): invented from the entity's own readings, sent at once and again when the sky control calls
   // hass.pushForecast(). hass.setHourPrecipitation(mm) sets this hour's amount, which the sky reads as how hard it falls.
@@ -468,6 +468,32 @@ export function makeHass(query, home = null) {
                 ]
               : [],
           });
+        // What the integration makes for the Home app (?made=0 answers as one from before it, which does not know the commands).
+        case "home_control/homekit_accessories": return query.get("made") === "0" ? Promise.reject({ code: "unknown_command" }) : Promise.resolve({ items: sharing.accessories.map((m) => ({ ...m })) });
+        case "home_control/homekit_accessory_make": {
+          const n = sharing.accessories.length + 1;
+          const domain = msg.kind === "number" ? "light" : "switch";
+          const made = { id: "acc" + n, kind: msg.kind, name: msg.name, source: msg.source || "", area: msg.area || "", keep_on: !!msg.keep_on, entity_id: domain + ".made_" + n, room: msg.area || ((entities.find((e) => e.entity_id === msg.source) || {}).area_id || ""), found: true };
+          sharing.accessories.push(made);
+          sharing.exposed.add(made.entity_id);
+          sharing.exposed.delete(msg.source);
+          states[made.entity_id] = { entity_id: made.entity_id, state: "off", attributes: { friendly_name: msg.name }, last_changed: new Date().toISOString(), last_updated: new Date().toISOString(), context: { id: "made" } };
+          entities.push(reg(made.entity_id, "home_control", made.id, null, { area_id: made.room || null, hidden_by: "integration" }));
+          hass.states = { ...states };
+          return Promise.resolve({ id: made.id, items: sharing.accessories.map((m) => ({ ...m })) });
+        }
+        case "home_control/homekit_accessory_change": {
+          const made = sharing.accessories.find((m) => m.id === msg.accessory_id);
+          if (msg.name !== undefined) made.name = msg.name;
+          if (msg.keep_on !== undefined) made.keep_on = msg.keep_on;
+          return Promise.resolve({ items: sharing.accessories.map((m) => ({ ...m })) });
+        }
+        case "home_control/homekit_accessory_delete": {
+          const made = sharing.accessories.find((m) => m.id === msg.accessory_id);
+          sharing.accessories = sharing.accessories.filter((m) => m !== made);
+          sharing.exposed.delete(made.entity_id);
+          return Promise.resolve({ items: sharing.accessories.map((m) => ({ ...m })) });
+        }
         case "home_control/homekit_create": sharing.made = true; sharing.exposed.clear(); return Promise.resolve({ entry_id: "hk1" });
         case "home_control/tv_home": return Promise.resolve({ calls: { ...sharing.tv } });
         case "home_control/tv_home_set": if (msg.call) sharing.tv[msg.entity_id] = msg.call; else delete sharing.tv[msg.entity_id]; return Promise.resolve({ calls: { ...sharing.tv } });

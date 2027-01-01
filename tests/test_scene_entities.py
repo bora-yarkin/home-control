@@ -9,6 +9,7 @@ from homeassistant.components.frontend.storage import async_system_store
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import entity_registry as er
+from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import async_mock_service
 
 from custom_components.home_control import homekit
@@ -56,6 +57,8 @@ async def home(hass):
         ar.async_get(hass).async_create(name)
     for entity_id in ("light.a", "light.b", "light.c"):
         hass.states.async_set(entity_id, "on", COLOUR)
+    # Home Control has lights of its own: the light integration is there before its action is recorded, or its own would take the recorder's place.
+    assert await async_setup_component(hass, "light", {})
     return async_mock_service(hass, "light", "turn_on")
 
 

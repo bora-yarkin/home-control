@@ -126,6 +126,8 @@ class Published:
         self._platform: EntityPlatform | None = None
         self._entities: dict[str, SceneEntity] = {}
         self._changing = asyncio.Lock()
+        # The lights each scene of steps or colours was last played on.
+        self._played: dict[str, list[str]] = {}
 
     async def async_attach(self, platform: EntityPlatform) -> None:
         """The scene platform is ready: every scene gets its entity."""
@@ -207,6 +209,10 @@ class Published:
     def live_entity_ids(self) -> dict[str, str]:
         return {e.wanted.scene_id: e.entity_id for e in self._entities.values() if e.wanted.kind == LIVE and e.hass is not None}
 
+    def lights_played(self, entity_id: str) -> list[str]:
+        """The lights a scene of the dashboard was last played on, by its entity; none for a scene that is not the dashboard's or was not played yet."""
+        return next((list(self._played.get(key, ())) for key, e in self._entities.items() if e.entity_id == entity_id), [])
+
     async def async_run(self, wanted: Wanted, context: Context | None) -> None:
         """Plays a scene on the lights of its room."""
         led_here = _RUNNING.get()
@@ -239,6 +245,7 @@ class Published:
             follow = effects.follow(dashboard.chosen_effect(scene.id), scene.name, lights, place)
             actions += [Action(0, "light", "turn_on", {"entity_id": ids, "effect": name}) for name, ids in follow]
         self._leave_live_scenes(home, lights)
+        self._played[wanted.unique] = individuals(home, lights)
         now = [a for a in actions if a.at <= 0]
         later = sorted((a for a in actions if a.at > 0), key=lambda a: a.at)
         for action in now:

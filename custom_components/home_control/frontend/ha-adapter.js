@@ -536,6 +536,11 @@ window.HA={
    return ws(msg);
   },
   createBridge:function(){return ws({type:"home_control/homekit_create"})},
+  /* What Home Control makes for the Home app: a switch for a scene, all lights off, a dimmer for a number. */
+  accessories:function(){return ws({type:"home_control/homekit_accessories"})},
+  makeAccessory:function(what){return ws(Object.assign({type:"home_control/homekit_accessory_make"},what))},
+  changeAccessory:function(id,what){return ws(Object.assign({type:"home_control/homekit_accessory_change",accessory_id:id},what))},
+  deleteAccessory:function(id){return ws({type:"home_control/homekit_accessory_delete",accessory_id:id})},
   tvHome:function(){return ws({type:"home_control/tv_home"})},
   setTvHome:function(entityId,call){return ws({type:"home_control/tv_home_set",entity_id:entityId,call:call})}
  },

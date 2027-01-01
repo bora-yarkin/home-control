@@ -4,6 +4,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+### Added
+
+- *Siri and HomeKit*: **a scene's switch can stay on while the scene plays**, for any scene: live scenes, auto scenes, scenes of steps, and scenes of any integration. It follows the scene also when it was started elsewhere, where the integration says which scene is the current one; otherwise it stays on until another scene starts or something the scene set changes. Switching it off turns the scene's lights off. Without the setting it lets go after a second, as before.
+- **All lights off** as one switch in the Home app, for any light group or any room. It is on while the lights are all off.
+- **Any number setting as a dimmer** in the Home app (`number` and `input_number`): a TV's backlight, a volume, a speed.
+
+### Changed
+
+- *Siri and HomeKit* is a new page: it lists only what is in the Home app, by room, with a search. Everything else is behind *Add to the Home app*, a list for each kind with its rooms folded. A tap on a row opens its settings and *Remove*.
+- A scene added from now on is a switch that Home Control makes, hidden in Home Assistant. Scenes that are in the Home app already stay as they are until they are changed there.
+
 ## [0.58.1] - 2026-12-29
 
 ### Fixed
