@@ -578,6 +578,19 @@ function openMenu(anchor, options, current, pick, fmt, multi) {
   placeMenu(m, anchor);
 }
 
+/* Where a menu of `height` goes for a button from `top` to `bottom` on a screen of `screen`, `inset` of it unusable at the bottom (a phone's home bar): below when it fits, else above when it
+   fits, else the side with more room, as tall as that room. So a list scrolls only when the screen cannot hold it. */
+function menuSpot(height, top, bottom, screen, inset) {
+  var gap = 6,
+    edge = 8,
+    below = screen - (inset || 0) - edge - bottom - gap,
+    above = top - gap - edge,
+    up = height > below && (height <= above || above > below),
+    room = Math.max(120, up ? above : below),
+    h = Math.min(height, room);
+  return { up: up, height: h, top: up ? Math.max(edge, top - gap - h) : bottom + gap };
+}
+
 /* A floating layer over the page, opened from `anchor`: as wide as it, starting at its edge, below it or above when there is no room. A tap away closes it. */
 function placeMenu(m, anchor) {
   document.body.appendChild(m);
@@ -586,17 +599,14 @@ function placeMenu(m, anchor) {
     aw = anchor.offsetWidth,
     ax = r.left + (r.width - aw) / 2;
   m.style.width = aw + "px";
-  var mh = m.offsetHeight,
-    left = Math.max(8, Math.min(window.innerWidth - m.offsetWidth - 8, ax)),
-    top = r.bottom + 6,
-    up = false;
-  if (top + mh > window.innerHeight - 8) {
-    top = Math.max(8, r.top - mh - 6);
-    up = true;
-  }
+  var left = Math.max(8, Math.min(window.innerWidth - m.offsetWidth - 8, ax)),
+    inset = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--sab")) || 0,
+    spot = menuSpot(m.offsetHeight, r.top, r.bottom, window.innerHeight, inset);
+  /* the icon picker scrolls a list of its own inside */
+  if (spot.height < m.offsetHeight && !m.classList.contains("idd-panel")) m.style.maxHeight = spot.height + "px";
   m.style.left = left + "px";
-  m.style.top = top + "px";
-  if (up) m.classList.add("up");
+  m.style.top = spot.top + "px";
+  if (spot.up) m.classList.add("up");
   m.style.setProperty(
     "--ox",
     Math.max(0, Math.min(100, ((ax + aw / 2 - left) / Math.max(1, m.offsetWidth)) * 100)) +

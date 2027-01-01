@@ -55,7 +55,7 @@ main{position:fixed;inset:0;z-index:1;overflow-y:auto;touch-action:pan-y;padding
 .sel .nm{font-size:var(--fs-m);font-weight:700;display:block}
 .sel .sb{font-size:var(--fs-s);color:var(--ink2);display:block;margin-top:1px}
 .sel .chev svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.menu{position:fixed;z-index:60;padding:6px;max-height:300px;overflow-y:auto;transform-origin:var(--ox,50%) 0;animation:menuIn .24s cubic-bezier(.2,.9,.3,1) both}
+.menu{position:fixed;z-index:60;padding:6px;overflow-y:auto;transform-origin:var(--ox,50%) 0;animation:menuIn .24s cubic-bezier(.2,.9,.3,1) backwards}
 .menu.pane{overflow-y:auto;overscroll-behavior:contain}
 .menu.up{transform-origin:var(--ox,50%) 100%;animation-name:menuInUp}
 .menu.pane{position:fixed}

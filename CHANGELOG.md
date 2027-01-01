@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+### Fixed
+
+- A dropdown is as tall as its list when the screen has the room, and scrolls only when it does not. It was never taller than about seven rows, so a TV's last apps had to be scrolled to.
+
 ## [0.59.0] - 2027-01-01
 
 ### Added
